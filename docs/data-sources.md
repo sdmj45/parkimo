@@ -60,7 +60,13 @@
 - 前端：`web/scripts/build-place-tiles.mjs` 在 dev/build/check 前把 places.json 切成 0.1° 分块（`static/places/`，不提交）；首页缩放 ≥ 10 才按视野请求。完整数据只在服务端用（`$lib/server/places`）。
 - OSM 批量导入（`osm-` 前缀）只出现在地图卡片，不生成详情页/城市页/导出文件，避免静态文件数超过 Cloudflare Pages 20000 上限和 25 MiB 单文件限制。
 
-### 本环境被拦截、需人工或换网络处理
+### 域名放行后新增（`scripts/add_idf_opendata.py`）
+- GPSO「Parkings」（51 条，Licence Ouverte）→ places（去重后新增 9 条，`gpso-` 前缀）；Rueil-Malmaison 的地下/立体停车场；GPSO「zones-de-stationnement」→ 8 个市镇的路边规则（Boulogne-Billancourt、Issy、Vanves、Chaville、Sèvres、Meudon、Ville-d'Avray、Marnes-la-Coquette），只写数据里有的时段/限时，**价格、节假日、8 月数据集未提供，已在说明里注明**。
+- 官网直读（遵守 robots.txt、低频）：Nanterre（高）、Versailles（低：页面三张价格表与分区的对应关系无法从文本确定，且未写收费日）。
+- 未采到：Saint-Denis 官网（www.ville-saint-denis.fr 仍被代理 403）、Boulogne 官网价格页（找不到官方页，第三方互相矛盾）、Argenteuil（418，拒绝自动访问）、Montreuil、Courbevoie、Vélizy 2 不可达；93/78/91/95/77 省级开放数据门户域名不通或没有可用的停车数据集（data.hauts-de-seine.fr 不存在，实际是 opendata.hauts-de-seine.fr，已用）。
+- Hauts-de-Seine `fr-219200243-stationnement`（5139 个点，Clichy 路边车位，类型只有 PAYANT 等）未导入：无时段、无价格。
+
+### 仍被拦截 / 待处理
 | 数据源/页面 | 状态 |
 |---|---|
 | data.hauts-de-seine.fr / opendata.hauts-de-seine.fr、data.seinesaintdenis.fr、data.yvelines.fr、data.essonne.fr、data.val-doise.fr、data.seine-et-marne.fr、data.iledefrance.fr、data.seineouest.fr（GPSO「Parkings」数据集，Licence Ouverte） | 代理 403，未绕过 |

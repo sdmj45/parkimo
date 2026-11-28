@@ -221,5 +221,122 @@
     "checked": "2026-11-28",
     "confidence": "high",
     "source_date": "2026-08-31"
+  },
+  {
+    "id": "gpso-issy-les-moulineaux",
+    "scope": "Issy-les-Moulineaux",
+    "label": "Stationnement sur voirie à Issy-les-Moulineaux",
+    "note": "Zones (données ouvertes GPSO) : Payant — Zone moyenne durée (orange) : lundi au samedi 9h–19h30, durée max 5h30 ; Payant — Zone moyenne durée (salon) : lundi au samedi 9h–19h30, durée max 5h30 ; Payant — Zone courte durée (rouge) : lundi au samedi 9h–19h30, durée max 2h30 ; Payant — Zone courte durée (salon) : lundi au samedi 9h–19h30, durée max 2h30. Payant aussi le dimanche (jours fériés compris) en cas de Grand Salon, dans les zones concernées. Le jeu de données ne précise ni les tarifs, ni les jours fériés, ni le mois d'août : se référer au guide de la ville et à la signalisation.",
+    "sources": [
+      "https://www.seineouest.fr/app/uploads/2025/02/Guide_stationnement_ILM_2025.pdf",
+      "https://data.seineouest.fr/explore/dataset/zones-de-stationnement/"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "high"
+  },
+  {
+    "id": "gpso-vanves",
+    "scope": "Vanves",
+    "label": "Stationnement sur voirie à Vanves",
+    "note": "Zones (données ouvertes GPSO) : Payant — Zone moyenne durée (orange) : lundi au samedi 9h–19h30, durée max 5h30 ; Payant — Zone moyenne durée (salon) : lundi au samedi 9h–19h30, durée max 5h30 ; Payant — Zone courte durée (rouge) : lundi au samedi 9h–19h30, durée max 2h30. Payant aussi le dimanche (jours fériés compris) en cas de Grand Salon, dans les zones concernées. Le jeu de données ne précise ni les tarifs, ni les jours fériés, ni le mois d'août : se référer au guide de la ville et à la signalisation.",
+    "sources": [
+      "https://www.seineouest.fr/app/uploads/2025/02/Guide_stationnement_VAN-2025.pdf",
+      "https://data.seineouest.fr/explore/dataset/zones-de-stationnement/"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "high"
+  },
+  {
+    "id": "gpso-chaville",
+    "scope": "Chaville",
+    "label": "Stationnement sur voirie à Chaville",
+    "note": "Zones (données ouvertes GPSO) : Payant — Zone moyenne durée (orange) : lundi au samedi 9h–19h30 (gratuit de 13h à 14h), durée max 5h30 ; Payant — Zone courte durée (rouge) : lundi au samedi 9h–19h30 (gratuit de 13h à 14h), durée max 2h30. Le jeu de données ne précise ni les tarifs, ni les jours fériés, ni le mois d'août : se référer au guide de la ville et à la signalisation.",
+    "sources": [
+      "https://www.seineouest.fr/app/uploads/2025/02/Guide_stationnement_CHA_2025.pdf",
+      "https://data.seineouest.fr/explore/dataset/zones-de-stationnement/"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "high"
+  },
+  {
+    "id": "gpso-ville-d'avray",
+    "scope": "Ville-d'Avray",
+    "label": "Stationnement sur voirie à Ville-d'Avray",
+    "note": "Zones (données ouvertes GPSO) : Payant — Zone moyenne durée (orange) : lundi au samedi 9h–19h30 (gratuit de 13h à 14h), durée max 5h30 ; Payant — Zone moyenne durée (orange) : lundi au samedi 9h–19h30, durée max 5h ; Payant — Zone courte durée (rouge) : lundi au samedi 9h–19h30 (gratuit de 13h à 14h), durée max 2h30. Le jeu de données ne précise ni les tarifs, ni les jours fériés, ni le mois d'août : se référer au guide de la ville et à la signalisation.",
+    "sources": [
+      "https://www.seineouest.fr/app/uploads/2025/02/Guide_stationnement_VDA-2025.pdf",
+      "https://data.seineouest.fr/explore/dataset/zones-de-stationnement/"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "high"
+  },
+  {
+    "id": "gpso-meudon",
+    "scope": "Meudon",
+    "label": "Stationnement sur voirie à Meudon",
+    "note": "Zones (données ouvertes GPSO) : Gratuit réglementé — Zone bleue (bleue) : dimanche au dimanche 7h–14h, durée max 1h ; Gratuit réglementé — Zone bleue (bleue) : lundi au samedi 8h–19h, durée max 1h ; Payant — Zone moyenne durée (marron) : lundi au samedi 9h–19h30, durée max 5h30 ; Payant — Zone moyenne durée (orange) : lundi au samedi 9h–19h30, durée max 5h30 ; Payant — Zone courte durée (rouge) : lundi au samedi 9h–19h30, durée max 2h30. Le jeu de données ne précise ni les tarifs, ni les jours fériés, ni le mois d'août : se référer au guide de la ville et à la signalisation.",
+    "sources": [
+      "https://www.seineouest.fr/app/uploads/2025/02/Guide_stationnement_MEU_2025.pdf",
+      "https://data.seineouest.fr/explore/dataset/zones-de-stationnement/"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "high"
+  },
+  {
+    "id": "gpso-sèvres",
+    "scope": "Sèvres",
+    "label": "Stationnement sur voirie à Sèvres",
+    "note": "Zones (données ouvertes GPSO) : Payant — Zone moyenne durée (marron) : lundi au samedi 9h–19h30, durée max 5h30 ; Payant — Zone moyenne durée (orange) : lundi au samedi 9h–19h30, durée max 5h ; Payant — Zone moyenne durée (orange) : lundi au samedi 9h–19h30, durée max 5h30 ; Payant — Zone courte durée (rouge) : lundi au samedi 9h–19h30, durée max 2h30 ; Payant — Zone moyenne durée (rouge) : lundi au samedi 9h–19h30, durée max 2h30. Le jeu de données ne précise ni les tarifs, ni les jours fériés, ni le mois d'août : se référer au guide de la ville et à la signalisation.",
+    "sources": [
+      "https://www.seineouest.fr/app/uploads/2025/04/Guide_stationnement_SEV_2025-1.pdf",
+      "https://data.seineouest.fr/explore/dataset/zones-de-stationnement/"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "high"
+  },
+  {
+    "id": "gpso-boulogne-billancourt",
+    "scope": "Boulogne-Billancourt",
+    "label": "Stationnement sur voirie à Boulogne-Billancourt",
+    "note": "Zones (données ouvertes GPSO) : Gratuit réglementé — Zone bleue (bleue) : lundi au dimanche 9h–19h, durée max 30 minutes ; Payant — Zone moyenne durée (orange) : lundi au samedi 9h–19h30, durée max 5h30 ; Payant — Zone courte durée (rouge) : lundi au samedi 9h–19h30, durée max 2h30. Le jeu de données ne précise ni les tarifs, ni les jours fériés, ni le mois d'août : se référer au guide de la ville et à la signalisation.",
+    "sources": [
+      "https://www.seineouest.fr/app/uploads/2025/04/Guide_stationnement_BB_voiture_2025.pdf",
+      "https://data.seineouest.fr/explore/dataset/zones-de-stationnement/"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "high"
+  },
+  {
+    "id": "gpso-marnes-la-coquette",
+    "scope": "Marnes-la-Coquette",
+    "label": "Stationnement sur voirie à Marnes-la-Coquette",
+    "note": "Zones (données ouvertes GPSO) : Payant — Zone longue durée (gare) : lundi au samedi 9h–19h, durée max 10h. Le jeu de données ne précise ni les tarifs, ni les jours fériés, ni le mois d'août : se référer au guide de la ville et à la signalisation.",
+    "sources": [
+      "https://data.seineouest.fr/explore/dataset/zones-de-stationnement/"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "high"
+  },
+  {
+    "id": "versailles-voirie",
+    "scope": "Versailles",
+    "label": "Stationnement sur voirie à Versailles",
+    "note": "Voirie payante de 9h à 12h30 et de 14h à 19h (page officielle ; jours de la semaine, dimanche, jours fériés et août non précisés sur cette page). Tarifs au 1er janvier 2025, minimum 0,60 € par quart d'heure, trois grilles pour les zones verte, orange et rouge (l'association grille/zone n'a pas pu être établie de façon sûre à la lecture du texte : voir la page). Grille à plus longue durée : 1re heure 2,20 €, 2e 2,60 €, forfait 4 h 8 €, forfait 8 h 15 14 €. Grille intermédiaire : 2,20 €, puis 3,10 €, 4,30 €, 6,20 € les heures suivantes, forfait 4 h 15 40 €. Grille courte durée (jusqu'à 6 h) : 2,20 € puis 2,60 €, 2,80 €, 3,00 €, 3,20 €, 3,40 €, forfaits 28 € et 40 €. FPS 40 € (28 € si payé sous 5 jours). Abonnement résident : 34,50 €/mois ou 294 €/an. Parkings de l'avenue de l'Europe et de l'avenue de Sceaux : 8h–19h tous les jours.",
+    "sources": [
+      "https://www.versailles.fr/349/se-deplacer/stationnements-et-parkings/tarifs-de-stationnement.htm"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "low"
+  },
+  {
+    "id": "nanterre-voirie",
+    "scope": "Nanterre",
+    "label": "Stationnement sur voirie à Nanterre",
+    "note": "Zone rouge (2 h max) : payant du lundi au samedi, 9h–12h et 14h–18h, 15 min gratuites ; 1 h = 1,60 € (la page écrit « 2h = 35 € », qui ressemble à un forfait : à vérifier sur place). Zone jaune (3 h 30 max) : du lundi au vendredi, 9h–12h et 14h–18h, 15 min gratuites ; 1 h 1,60 €, 2 h 3,70 €, 3 h 6,60 €. Zone verte (7 h 30 max) : du lundi au vendredi, 9h–12h et 14h–18h30, 30 min gratuites ; 1 h 1,50 €, 2 h 3,70 €, 3 h 5,40 €, 7 h 8,20 €. FPS 35 €. Paiement via l'application EasyPark à partir du 1er avril 2026 (avant : Flowbird). La page ne précise ni les jours fériés ni le mois d'août.",
+    "sources": [
+      "https://www.nanterre.fr/annuaires/catalogue-des-demarches/detail/payer-son-stationnement-a-nanterre"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "high"
   }
 ]
