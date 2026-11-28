@@ -8,8 +8,24 @@
 	import { layers, namedTheme } from 'protomaps-themes-base';
 	import { MAP_CENTER, PMTILES_URL } from '$lib/config';
 	import { FEE_COLOR, type Place } from '$lib/places';
+	import { LAYERS, LAYER_COLOR, LAYER_MIN_ZOOM, cellsFor, loadCell, toGeoJSON, type LayerName, type LayerFeature } from '$lib/layers';
 
-	let { items, selectedId = null, onselect }: { items: Place[]; selectedId?: string | null; onselect: (id: string) => void } = $props();
+	let { items, selectedId = null, onselect, activeLayers = [], onlayerselect, onzoom }: { items: Place[]; selectedId?: string | null; onselect: (id: string) => void; activeLayers?: LayerName[]; onlayerselect?: (layer: LayerName, f: LayerFeature) => void; onzoom?: (z: number) => void } = $props();
+	let ready = false;
+	const loaded: Record<string, Map<string, LayerFeature>> = { ev: new Map(), pmr: new Map(), delivery: new Map() };
+
+	async function refreshLayers() {
+		if (!map || !ready) return;
+		onzoom?.(map.getZoom());
+		if (map.getZoom() < LAYER_MIN_ZOOM) return;
+		const b = map.getBounds();
+		for (const l of activeLayers) {
+			for (const key of await cellsFor(l, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()])) {
+				for (const f of await loadCell(l, key)) loaded[l].set(f.id, f);
+			}
+			(map.getSource('layer-' + l) as maplibregl.GeoJSONSource | undefined)?.setData(toGeoJSON([...loaded[l].values()]));
+		}
+	}
 	let el: HTMLDivElement;
 	let map: maplibregl.Map | undefined;
 
@@ -55,6 +71,15 @@
 					'circle-stroke-width': 2, 'circle-stroke-color': '#fff'
 				}
 			});
+			for (const l of LAYERS) {
+				map!.addSource('layer-' + l, { type: 'geojson', data: toGeoJSON([]) });
+				map!.addLayer({ id: 'layer-' + l, type: 'circle', source: 'layer-' + l, layout: { visibility: activeLayers.includes(l) ? 'visible' : 'none' },
+					paint: { 'circle-radius': l === 'ev' ? 6 : 4.5, 'circle-color': LAYER_COLOR[l], 'circle-stroke-width': 1.5, 'circle-stroke-color': '#fff' } }, 'places');
+				map!.on('click', 'layer-' + l, (e) => { const f = e.features?.[0]; if (f) { e.originalEvent.cancelBubble = true; onlayerselect?.(l, f.properties as unknown as LayerFeature); } });
+			}
+			ready = true;
+			map!.on('moveend', refreshLayers);
+			refreshLayers();
 			map!.on('click', 'places', (e) => { const id = e.features?.[0]?.properties?.id; if (id) onselect(id); });
 			map!.on('mouseenter', 'places', () => (map!.getCanvas().style.cursor = 'pointer'));
 			map!.on('mouseleave', 'places', () => (map!.getCanvas().style.cursor = ''));
@@ -68,6 +93,12 @@
 	$effect(() => {
 		const src = map?.getSource('places') as maplibregl.GeoJSONSource | undefined;
 		src?.setData(geojson(items));
+	});
+	$effect(() => {
+		const act = activeLayers; // 先读取以建立依赖
+		if (!map || !ready) return;
+		for (const l of LAYERS) if (map.getLayer('layer-' + l)) map.setLayoutProperty('layer-' + l, 'visibility', act.includes(l) ? 'visible' : 'none');
+		refreshLayers();
 	});
 	$effect(() => {
 		if (map?.getLayer('places')) map.setPaintProperty('places', 'circle-radius', ['case', ['==', ['get', 'id'], selectedId ?? ''], 11, 7]);

@@ -45,3 +45,9 @@
 - `osm_analyze.py`：统计 OSM 停车场、字段完整度、商超 150 m 内停车场。
 - `download_resumable.sh`：断点续传下载。
 - 注意：脚本里的输出目录是本次会话的临时目录，复用前请改路径。
+
+## 5. 按视野加载的图层（2026-11-28 起）
+- `scripts/build_layers.py <irve.csv> <paris_sp.json>` 生成 `web/static/layers/{ev,pmr,delivery}/{cx}_{cy}.json`（0.05° 网格）和 `index.json`。前端缩放 ≥ 12 才按视野请求格子。
+- 充电桩：全国 IRVE 库按 BBOX 过滤后以 `id_station_itinerance` 聚合成站（约 2440 个，原约 2.5 万行 pdc）；巴黎 Bélib' 已包含在内，不再单独加载 `ELECTRIQUE` 路边记录。
+- 无障碍（GIG/GIC，4666 段）和送货区（LIVRAISON，9291 段）仅巴黎有数据（opendata.paris.fr，分页 `records` + `order_by=id_old`；`exports/json` 对大查询会被代理断开）。送货区无时段字段，页面只显示位置和车位数，"时段见路牌"。
+- 重新生成：下载 IRVE CSV（见第 1 节），用上面的分页取巴黎数据，再运行脚本。

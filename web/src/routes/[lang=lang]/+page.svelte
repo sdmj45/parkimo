@@ -5,19 +5,24 @@
 	import Map from '$lib/components/Map.svelte';
 	import { places, FEE_COLOR, nowStatus } from '$lib/places';
 	import { t, type Lang } from '$lib/i18n';
+	import { LAYERS, LAYER_COLOR, LAYER_MIN_ZOOM, type LayerName, type LayerFeature } from '$lib/layers';
 
 	const lang = $derived(page.params.lang as Lang);
 	const types = ['garage', 'park_ride', 'mall', 'supermarket', 'municipal', 'other'];
 	let type = $state('all');
 	let freeNow = $state(false);
 	let selectedId = $state<string | null>(null);
+	let active = $state<LayerName[]>([]);
+	let zoom = $state(11.5);
+	let lsel = $state<{ layer: LayerName; f: LayerFeature } | null>(null);
+	const toggle = (l: LayerName) => (active = active.includes(l) ? active.filter((x) => x !== l) : [...active, l]);
 
 	const items = $derived(places.filter((p) => (type === 'all' || p.type === type) && (!freeNow || nowStatus(p) === 'free')));
 	const selected = $derived(places.find((p) => p.id === selectedId));
 </script>
 
 <Seo {lang} path="" title={SITE_NAME} description={t(lang, 'tagline')} />
-<Map {items} {selectedId} onselect={(id) => (selectedId = id)} />
+<Map {items} {selectedId} onselect={(id) => { selectedId = id; lsel = null; }} activeLayers={active} onzoom={(z) => (zoom = z)} onlayerselect={(layer, f) => { lsel = { layer, f }; selectedId = null; }} />
 
 <div class="panel">
 	<div class="filters">
@@ -26,8 +31,26 @@
 			<button class:on={type === k} onclick={() => (type = k)}>{t(lang, k)}</button>
 		{/each}
 		<label><input type="checkbox" bind:checked={freeNow} /> {t(lang, 'freeNow')}</label>
+		{#each LAYERS as l}
+			<button class:on={active.includes(l)} style={active.includes(l) ? `background:${LAYER_COLOR[l]};border-color:${LAYER_COLOR[l]}` : ''} onclick={() => toggle(l)}>{t(lang, 'layer_' + l)}</button>
+		{/each}
 		<span class="count">{items.length} {t(lang, 'count')}</span>
 	</div>
+	{#if active.length && zoom < LAYER_MIN_ZOOM}<div class="card sub">{t(lang, 'zoomHint')}</div>{/if}
+	{#if lsel}
+		{@const f = lsel.f}
+		<div class="card">
+			<strong>{lsel.layer === 'ev' ? (f.n || t(lang, 'layer_ev')) : t(lang, 'layer_' + lsel.layer)}</strong>
+			<div class="sub">{f.a ?? ''}</div>
+			{#if lsel.layer === 'ev'}
+				<div class="sub">{f.o ?? ''} · {f.k} {t(lang, 'points')}{#if f.w} · max {f.w} kW{/if}{#if f.t} · {f.t}{/if}</div>
+				<div class="sub">{t(lang, 'hours')}: {f.h ?? t(lang, 'noData')} · {t(lang, 'access')}: {f.c ?? t(lang, 'noData')}</div>
+			{:else}
+				<div class="sub">{t(lang, 'spaces')}: {f.k ?? t(lang, 'noData')}{#if f.r} · {f.r}{/if}</div>
+			{/if}
+			<div class="sub">{t(lang, 'checked')}: {f.d ?? t(lang, 'noData')} · {lsel.layer === 'ev' ? 'IRVE / data.gouv.fr' : 'opendata.paris.fr'}</div>
+		</div>
+	{/if}
 	{#if selected}
 		<div class="card">
 			<strong>{selected.name}</strong>
