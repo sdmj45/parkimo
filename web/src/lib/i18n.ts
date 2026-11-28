@@ -2,7 +2,7 @@ export const LANGS = ['fr', 'en', 'zh'] as const;
 export type Lang = (typeof LANGS)[number];
 export const LANG_NAMES: Record<Lang, string> = { fr: 'Français', en: 'English', zh: '中文' };
 
-const dict = {
+export const dict = {
 	fr: {
 		fbThanks: 'Merci ! Votre signalement sera examiné.', fb_wrong_info: 'Information erronée', fb_closed: 'Parking fermé', fb_missing: 'Information manquante', fb_other: 'Autre', fbMessage: 'Décrivez la correction (source si possible)', fbContact: 'Contact (facultatif)', fbSend: 'Envoyer', fbError: 'Échec de l\'envoi, réessayez.',
 		now_free: 'Gratuit en ce moment', now_paid: 'Payant en ce moment', now_closed: 'Fermé en ce moment', now_unknown: 'Statut actuel à vérifier', until: 'jusqu\'à',

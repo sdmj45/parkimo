@@ -1,0 +1,15 @@
+# 测试与性能记录
+
+- 单元/集成：`cd web && npm test`（规则引擎、营业时间解析、费用估算、三语键一致、管理员鉴权、纠错闭环 Miniflare 端到端）。
+- 端到端（Playwright）：`cd web && npm run e2e`；本环境用 `PW_CHROMIUM=/opt/pw-browsers/chromium npm run e2e`。CI 里 `e2e` 任务会装浏览器后运行。覆盖：三语首页、地图渲染、详情页费用估算、巴黎分区页、FAQ/法律页、sitemap/robots/manifest、离线打开。
+- 数据校验：`python3 scripts/validate_data.py`，见 docs/data-quality.md。
+
+## Lighthouse（2026-11-28，本地 preview，首页 /fr，模拟移动端）
+性能 80、无障碍 91→修复触控目标后待复测、最佳实践 96、SEO 100。LCP 3.3 s、TBT 290 ms、CLS 0.009。
+- 控制台报错只有 OSM 瓦片被沙箱网络拒绝（ERR_TUNNEL_CONNECTION_FAILED），线上不会出现。
+- 主要耗时是 maplibre 约 200 KB 未使用的 JS：后续可对地图做动态导入、首屏先渲染筛选条。未改，因为会动到地图加载流程，需要真机复测。
+- 无障碍剩余：maplibre 自带的署名链接"链接在文本块中无下划线"，属于第三方控件。
+
+## PWA 离线
+service worker 改为：安装时只预缓存应用外壳（首页三语、FAQ、法律页、哈希资源、manifest、图标），其余页面和数据（停车场详情、街区页、places/layers 切片）访问后按需缓存（上限 400 条）；页面网络优先，离线时回退缓存或对应语言首页。之前会一次预缓存约 4300 个文件（41 MB），已避免。
+离线时地图底图需要联网（PMTiles 在远端），已访问过的区域依赖浏览器缓存。
