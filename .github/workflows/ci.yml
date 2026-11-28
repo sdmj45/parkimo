@@ -20,3 +20,13 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+  data-quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/validate_data.py --report data-quality-report.md
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: data-quality-report
+          path: data-quality-report.md
