@@ -197,5 +197,29 @@
     ],
     "checked": "2026-11-28",
     "confidence": "medium"
+  },
+  {
+    "id": "saint-maur-voirie",
+    "scope": "Saint-Maur-des-Fossés",
+    "label": "Stationnement sur voirie à Saint-Maur-des-Fossés",
+    "note": "Trois régimes : zone blanche gratuite (limitée à 24 h) ; zone bleue (5 200 places) gratuite avec disque bleu 1h30, du lundi au vendredi de 9h à 19h, sans limite de durée le week-end, les jours fériés et en août ; zone rouge (1 440 places près des commerces) payante, limitée à 3 h : 30 min 1 €, 1h 2 €, 1h30 3 €, 2h 4 €, 2h30 12,50 €, 3h 30 € ; une demi-heure gratuite une fois par demi-journée (9h–14h, 14h–19h) ; zone rouge gratuite le dimanche, les jours fériés et en août. Forfait post-stationnement 30 € (17 € si payé sous 4 jours). La page officielle mentionne le macaron 2024 : tarifs à confirmer sur place.",
+    "sources": [
+      "https://www.saint-maur.com/demarches/au-quotidien/stationner-a-saint-maur"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "medium"
+  },
+  {
+    "id": "maisons-alfort-voirie",
+    "scope": "Maisons-Alfort",
+    "label": "Stationnement sur voirie à Maisons-Alfort",
+    "note": "Le stationnement est gratuit sur l'ensemble des emplacements en surface (page mise à jour le 31/08/2026). Des zones bleues résidentielles (Centre-Ville depuis 2023, Alfort depuis janvier 2025) limitent les non-résidents à 1h30 de 9h à 12h et de 14h à 19h, tous les jours sauf dimanche et jours fériés ; abonnement résident annuel gratuit. Le parking souterrain d'Alfort est payant.",
+    "sources": [
+      "https://maisons-alfort.fr/stationnement-les-regles-a-respecter-pour-garantir-le-bien-vivre-ensemble/",
+      "https://maisons-alfort.fr/stationnement-entree-en-vigueur-du-stationnement-en-zones-bleues-residentielles-dans-le-quartier-dalfort/"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "high",
+    "source_date": "2026-08-31"
   }
 ]
