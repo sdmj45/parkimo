@@ -14,6 +14,7 @@
 - 单测（在 web/ 下）：`npx vitest run src/lib/rules.test.ts`；全量：`npm test`
 - 开发/构建（在 web/ 下）：`npm run dev` / `npm run build`
 - 类型检查：`npm run check`
+- 数据校验（仓库根）：`python3 scripts/validate_data.py --report docs/data-quality.md`（错误使 CI 失败，警告只入报告）
 - lint：待配置
 - typecheck：待配置
 - build：待配置
