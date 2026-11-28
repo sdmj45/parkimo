@@ -28,3 +28,4 @@
 | Parking Centre-ville（rue Albert-Guilpin） | Gentilly | 94 | 未查到 | 周三、周六上午（集市日8–12点）1小时免费 | — | 8:00–20:00，周日除外 | 中 | [1](https://www.ville-gentilly.fr/print/pdf/node/629) [2](https://www.saemes.fr/en/parking/parking-gentilly-centre-ville-en) | 取票时即使免费也要取票 |
 | Beaugrenelle | Paris 15e | 75 | 未查到 | 购物满30€自动送2小时（需注册 My Beaugrenelle 会员、登记车牌并扫描小票） | — | 24h/24、7天（入口 5 quai André-Citroën） | 高 | [1](https://beaugrenelle-paris.com/fr/autre/service-parking) | 官方页未给出价格和车位数 |
 | Val d'Europe | Serris | 77 | 7000 | 官方页：7000 个车位免费 | — | 未查到 | 高 | [1](https://val-d-europe.klepierre.fr/services/parking) | 坐标取自官方页面；官方页未写开放时间 |
+| Le Spot Évry（Évry 2） | Évry-Courcouronnes | 91 | 5300 | 官方页：停车免费（页面带星号，条件未写，待核实） | — | 未查到 | 中 | [1](https://www.lespotevry.fr/acces) | 坐标由地址库按 2 boulevard de l'Europe 地理编码（近似）；官方页未写开放时间 |

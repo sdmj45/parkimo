@@ -84,3 +84,8 @@
 - 补上 20 个 P+R（Effia）的现场价目（30 分钟、1/3/6/12/24 小时）。
 - 没补：Indigo 的 7 个页面没有价格表（动态加载，读不到）；Effia 的 Bois-le-Roi Nord、Gagny、Herblay 页面没有价格表，Le Raincy 页面 404。这些保持"暂无数据"。
 - 订阅价、Navigo 月票价不进价目表。
+
+### 重定向域名放行后（第二轮）
+- Évry 2（Le Spot Évry，www.lespotevry.fr）：官方页写停车免费、5300 位（带星号，条件未写）；已录入，置信度中，坐标由地址库近似。
+- Bay 2：重定向目标 www.centre-commercial.fr 对自动访问返回 403，未绕过，待人工查看。
+- Saint-Denis（93）：`ville-saint-denis.fr` 现在 301 跳到 `www.saintdenis.fr`，该站内容是 Saint-Denis de La Réunion 的「Commune nouvelle」，不是 93 的市政站，不采用；93 的路边规则仍待人工提供官方页面。
