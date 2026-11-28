@@ -89,3 +89,9 @@
 - Évry 2（Le Spot Évry，www.lespotevry.fr）：官方页写停车免费、5300 位（带星号，条件未写）；已录入，置信度中，坐标由地址库近似。
 - Bay 2：重定向目标 www.centre-commercial.fr 对自动访问返回 403，未绕过，待人工查看。
 - Saint-Denis（93）：`ville-saint-denis.fr` 现在 301 跳到 `www.saintdenis.fr`，该站内容是 Saint-Denis de La Réunion 的「Commune nouvelle」，不是 93 的市政站，不采用；93 的路边规则仍待人工提供官方页面。
+
+## 7. 扩展到法国全国（2026-11-28）
+- 显示范围：法国本土（`BBOX` = 41.2–51.2N, -5.6–9.8E，在 `config.ts`、`add_idf_places.py`、`build_layers.py`、`validate_data.py` 保持一致）。
+- 全国停车场：BNLS（全国 826 条）+ Saemes + Indigo（全国）去重后并入 places（1327 个，其中大区外约 600 个）。**全国没有统一的 P+R 开放库**（IDFM 的 P+R 只覆盖大区）。
+- 全国充电桩：IRVE 全国库 48720 站，分块 0.1°（4765 个文件，28 MB）；前端按每层的 `cell` 字段读取（`layers.ts`）。
+- 静态文件预算：Cloudflare Pages 上限 20000 个文件。只给法兰西岛内的非 OSM 地点生成详情页/城市页（`web/src/lib/detailRule.mjs`），其他地点只在地图卡片显示并链接到来源；当前构建约 8700 个文件。

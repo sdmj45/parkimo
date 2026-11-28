@@ -4,7 +4,7 @@ export const LAYERS: LayerName[] = ['ev', 'pmr', 'delivery'];
 export const LAYER_COLOR: Record<LayerName, string> = { ev: '#0ea5e9', pmr: '#7c3aed', delivery: '#ea580c' };
 export const LAYER_MIN_ZOOM = 12;
 
-type Index = { cell: number; layers: Record<LayerName, { count: number; cells: string[] }> };
+type Index = { cell: number; layers: Record<LayerName, { count: number; cells: string[]; cell?: number }> };
 export type LayerFeature = { id: string; x: number; y: number; [k: string]: unknown };
 
 let indexP: Promise<Index> | null = null;
@@ -16,8 +16,9 @@ export async function cellsFor(layer: LayerName, b: [number, number, number, num
 	const idx = await index();
 	const have = new Set(idx.layers[layer].cells);
 	const out: string[] = [];
-	for (let cx = Math.floor(b[0] / idx.cell); cx <= Math.floor(b[2] / idx.cell); cx++)
-		for (let cy = Math.floor(b[1] / idx.cell); cy <= Math.floor(b[3] / idx.cell); cy++) if (have.has(`${cx}_${cy}`)) out.push(`${cx}_${cy}`);
+	const cell = idx.layers[layer].cell ?? idx.cell;
+	for (let cx = Math.floor(b[0] / cell); cx <= Math.floor(b[2] / cell); cx++)
+		for (let cy = Math.floor(b[1] / cell); cy <= Math.floor(b[3] / cell); cy++) if (have.has(`${cx}_${cy}`)) out.push(`${cx}_${cy}`);
 	return out;
 }
 

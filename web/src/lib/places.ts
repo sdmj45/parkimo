@@ -7,6 +7,8 @@ export type Place = {
 	freeRule?: string; rateNote?: string | null; rate?: Record<string, number>; hours?: string | null; usage?: string;
 	confidence: 'high' | 'medium' | 'low'; sources: string[]; checked?: string; notes?: string | null; geo?: string;
 	schedule?: Schedule;
+	/** 构建时标记：没有静态详情页 */
+	nd?: boolean;
 };
 export const FEE_COLOR: Record<string, string> = { free: '#15803d', conditional: '#b45309', paid: '#dc2626', unknown: '#6b7280' };
 
