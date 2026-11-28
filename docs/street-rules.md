@@ -20,7 +20,13 @@
 - **Vincennes**（高，含"现在状态"计算）：周一至周六 9–18 收费，**含 8 月**，周日和节假日免费；短时区 2.40€/小时、最长 2h（混合区 4h）；居民 2.20€/天、9€/周。
 - **Charenton-le-Pont**（中）：全市周一至周六 9–19 全年收费（含 8 月，含摩托）；各区价格在官方"zones et tarifs"页，未逐项录入。
 
+第三轮（同日）：
+- **Saint-Maur-des-Fossés**（中）：白区免费（限 24h）；蓝区 1h30 免费（周一至周五 9–19，周末、节假日、8 月不限时）；红区 1440 位收费（最长 3h：30 分钟 1€、1h 2€、2h 4€、3h 30€，每半天首 30 分钟免费；周日、节假日、8 月免费）。官方页提到"2024 年 macaron"，疑似未更新，价格需现场确认。
+- **Maisons-Alfort**（高，页面 2026-08-31）：地面停车全部免费；Centre-Ville 与 Alfort 有居民蓝区（非居民限 1h30，周一至周六除节假日 9–12、14–19）；Alfort 地下停车场收费。
+
 未能录入（需用户处理）：
-- **Gentilly**（www.gentilly.fr）、**Le Kremlin-Bicêtre**（www.ville-kb.fr）、**Italie 2**（italie2.com）：本环境代理持续断开（ws_closed），已重试多次。请在你的电脑上直接打开这些网站，把"stationnement"页面链接或 PDF 发给我。
-- **Vitry-sur-Seine**：首页只找到"déplacements"栏目（https://www.vitry94.fr/carrefours/deplacements/），未找到收费规则页。
-- 其余市镇（Fontenay、Saint-Maur、Maisons-Alfort、Champigny 等）未读取。
+- 官网在本环境连不上（代理断开）：**Gentilly**（www.gentilly.fr）、**Le Kremlin-Bicêtre**（www.ville-kb.fr）、**Fontenay-sous-Bois**（www.fontenay-sous-bois.fr，另有 https://mesdemarches.fontenay-sous-bois.fr/）、**Italie 2**（italie2.com）。
+- 官网拒绝自动访问（Cloudflare 403，不绕过）：**Champigny-sur-Marne**（https://www.champigny94.fr/la-ville-et-ses-projets/deplacements-transports）。搜索摘要称"全市地面停车免费，部分中心区为蓝区"，仅供线索，未录入。
+- **Vitry-sur-Seine**：未找到收费规则页，入口 https://www.vitry94.fr/carrefours/deplacements/。
+- 其余市镇（Nogent、Le Perreux、Joinville、Choisy、Orly、Thiais 等）未读取。
+- 商超里仍为"低/中"置信度、官方页没有停车信息的：Val de Fontenay（fontenay.aushopping.com 页面无停车内容）、Westfield Les Ulis 2（官方 services/parking 页为空）、Quais d'Ivry、Carrefour Market Vitry、Lidl/Leclerc Gentilly。
