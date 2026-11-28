@@ -15,7 +15,7 @@
 	const free = $derived(clock.t ? data.items.filter((p) => nowStatus(p, clock.t!) === 'free').length : 0);
 	const street = $derived(streetRuleFor(data.commune.name));
 	const vp = $derived(street ? visitorPrices(street, data.commune.name) : undefined);
-	const desc = $derived(`${title} — ${data.items.length} ${t(lang, 'count')}, ${t(lang, 'tagline')}`);
+	const desc = $derived(data.items.length ? `${title} — ${data.items.length} ${t(lang, 'count')}, ${t(lang, 'tagline')}` : `${street?.label ?? title} — ${street?.note.split('. ')[0] ?? ''}`);
 </script>
 
 <Seo {lang} path="/parking/{data.commune.slug}" {title} description={desc} />
@@ -23,10 +23,10 @@
 <article>
 	<a href="/{lang}">← {t(lang, 'back')}</a>
 	<h1>{title}</h1>
-	<p>{data.items.length} {t(lang, 'count')}{#if free} · {free} {t(lang, 'now_free').toLowerCase()}{/if}</p>
+	{#if data.items.length}<p>{data.items.length} {t(lang, 'count')}{#if free} · {free} {t(lang, 'now_free').toLowerCase()}{/if}</p>{/if}
 	{#if street}
 		<section class="street">
-			<strong>{street.label}</strong>{#if clock.t} — {t(lang, 'now_' + statusAt(street.schedule, clock.t))}{/if}
+			<strong>{street.label}</strong>{#if clock.t && street.schedule} — {t(lang, 'now_' + statusAt(street.schedule, clock.t))}{/if}
 			<p>{street.note}</p>
 			{#if vp}
 				<table>
