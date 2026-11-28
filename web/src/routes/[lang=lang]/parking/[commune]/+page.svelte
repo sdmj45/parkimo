@@ -3,11 +3,17 @@
 	import Seo from '$lib/components/Seo.svelte';
 	import { FEE_COLOR, nowStatus } from '$lib/places';
 	import { t, type Lang } from '$lib/i18n';
+	import { streetRuleFor } from '$lib/seo';
+	import { statusAt } from '$lib/rules';
+	import { onMount } from 'svelte';
+	import { clock, startClock } from '$lib/now.svelte';
+	onMount(startClock);
 
 	let { data } = $props();
 	const lang = $derived(page.params.lang as Lang);
 	const title = $derived(`${t(lang, 'parkingIn')} ${data.commune.name}`);
-	const free = $derived(data.items.filter((p) => nowStatus(p) === 'free').length);
+	const free = $derived(clock.t ? data.items.filter((p) => nowStatus(p, clock.t!) === 'free').length : 0);
+	const street = $derived(streetRuleFor(data.commune.name));
 	const desc = $derived(`${title} — ${data.items.length} ${t(lang, 'count')}, ${t(lang, 'tagline')}`);
 </script>
 
@@ -17,6 +23,13 @@
 	<a href="/{lang}">← {t(lang, 'back')}</a>
 	<h1>{title}</h1>
 	<p>{data.items.length} {t(lang, 'count')}{#if free} · {free} {t(lang, 'now_free').toLowerCase()}{/if}</p>
+	{#if street}
+		<section class="street">
+			<strong>{street.label}</strong>{#if clock.t} — {t(lang, 'now_' + statusAt(street.schedule, clock.t))}{/if}
+			<p>{street.note}</p>
+			<div class="sub">{#each street.sources as s}<a href={s} target="_blank" rel="noopener noreferrer">{new URL(s).hostname}</a> {/each}· {t(lang, 'checked')} {street.checked}</div>
+		</section>
+	{/if}
 	<ul>
 		{#each data.items as p}
 			<li>
@@ -30,6 +43,7 @@
 
 <style>
 	article { max-width: 44rem; margin: 0 auto; padding: 1rem; overflow: auto; height: 100%; box-sizing: border-box; }
+	.street { background: #eff6ff; border-radius: 0.5rem; padding: 0.6rem; margin: 0.5rem 0; }
 	li { margin: 0.5rem 0; } .sub { color: #6b7280; font-size: 0.85rem; display: block; }
 	.badge { color: #fff; border-radius: 0.3rem; padding: 0.05rem 0.4rem; font-size: 0.75rem; margin-left: 0.4rem; }
 </style>

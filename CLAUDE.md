@@ -11,8 +11,7 @@
 - `docs/` — 数据源与调研文档
 
 ## 常用命令（优先最小范围）
-- 单测（单文件/单用例）：待配置
-- 全量测试：待配置
+- 单测（在 web/ 下）：`npx vitest run src/lib/rules.test.ts`；全量：`npm test`
 - 开发/构建（在 web/ 下）：`npm run dev` / `npm run build`
 - 类型检查：`npm run check`
 - lint：待配置

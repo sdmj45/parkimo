@@ -1,5 +1,7 @@
 import { places } from './places';
 import { LANGS } from './i18n';
+import streetRules from './data/street_rules.json';
+import type { Schedule } from './rules';
 
 export const slugify = (s: string) =>
 	s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -21,3 +23,8 @@ export const placesOfCommune = (slug: string) =>
 export const communeSlug = (commune?: string) => (commune ? slugify(commune.replace(/（.*?）|\(.*?\)/g, '')) : '');
 
 export const ALL_LANGS = LANGS;
+
+export type StreetRule = { id: string; scope: string; label: string; schedule: Schedule; note: string; sources: string[]; checked: string; confidence: string };
+/** 路边规则按地点名前缀匹配（如 "Paris 8" → Paris） */
+export const streetRuleFor = (commune: string): StreetRule | undefined =>
+	(streetRules as StreetRule[]).find((r) => commune === r.scope || commune.startsWith(r.scope + ' '));
