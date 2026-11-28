@@ -19,6 +19,7 @@ export const dict = {
 		noData: 'Pas de données', details: 'Détails', back: 'Retour à la carte', approx: 'Position approximative', notes: 'Remarques',
 		calcTitle: 'Estimer le coût', calcDuration: 'Durée', calcExact: 'Coût', calcBetween: 'Entre {a} € et {b} €', calcNone: 'Pas de tarif connu pour cette durée', calcNote: 'Estimation selon les tarifs connus ; ne pas extrapoler entre deux paliers.',
 		favorites: 'Mes favoris', favAdd: 'Ajouter aux favoris', favRemove: 'Retirer des favoris', favEmpty: 'Aucun favori pour le moment.', favOff: 'Cette fonction n\'est pas encore activée.', favNote: 'Les favoris sont enregistrés uniquement sur cet appareil.',
+		remTitle: 'Rappel de fin de stationnement', remLead: 'Prévenir', remSetBtn: 'Activer le rappel', remSet: 'Rappel enregistré.', remNoPerm: 'Notifications refusées : autorisez-les dans le navigateur.', remNote: 'Le rappel s\'affiche seulement si le site ou l\'application est ouvert (même en arrière-plan) ; il est stocké sur cet appareil.', remNotifyTitle: 'Fin de stationnement', remIn: 'dans {n} min', remNow: 'maintenant',
 		count: 'lieux affichés', h1: 'Tarif 1 h', h2: 'Tarif 2 h', h24: 'Tarif 24 h', feedback: 'Signaler une erreur', feedbackSoon: 'Le formulaire de correction arrive bientôt.'
 	},
 	en: {
@@ -37,6 +38,7 @@ export const dict = {
 		noData: 'No data', details: 'Details', back: 'Back to map', approx: 'Approximate location', notes: 'Notes',
 		calcTitle: 'Estimate the cost', calcDuration: 'Duration', calcExact: 'Cost', calcBetween: 'Between {a} € and {b} €', calcNone: 'No known rate for this duration', calcNote: 'Estimate from known rates; values between two steps are shown as a range.',
 		favorites: 'My favourites', favAdd: 'Add to favourites', favRemove: 'Remove from favourites', favEmpty: 'No favourites yet.', favOff: 'This feature is not enabled yet.', favNote: 'Favourites are stored on this device only.',
+		remTitle: 'Parking expiry reminder', remLead: 'Notify me', remSetBtn: 'Set reminder', remSet: 'Reminder saved.', remNoPerm: 'Notifications are blocked: allow them in your browser.', remNote: 'The reminder only shows while the site or app is open (even in the background); it is stored on this device.', remNotifyTitle: 'Parking expiring', remIn: 'in {n} min', remNow: 'now',
 		count: 'places shown', h1: '1 h rate', h2: '2 h rate', h24: '24 h rate', feedback: 'Report an error', feedbackSoon: 'The correction form is coming soon.'
 	},
 	zh: {
@@ -55,6 +57,7 @@ export const dict = {
 		noData: '暂无数据', details: '详情', back: '返回地图', approx: '位置为近似值', notes: '备注',
 		calcTitle: '费用估算', calcDuration: '停车时长', calcExact: '费用', calcBetween: '约 {a} € 至 {b} €', calcNone: '该时长暂无已知价格', calcNote: '按已知价目估算；两档之间只给区间，不做推测。',
 		favorites: '我的收藏', favAdd: '收藏', favRemove: '取消收藏', favEmpty: '还没有收藏。', favOff: '该功能尚未开启。', favNote: '收藏只保存在这台设备上。',
+		remTitle: '停车到期提醒', remLead: '提前', remSetBtn: '设置提醒', remSet: '提醒已保存。', remNoPerm: '通知被拒绝：请在浏览器里允许通知。', remNote: '只有网站或应用开着（含后台）时才会提醒；提醒只保存在这台设备上。', remNotifyTitle: '停车即将到期', remIn: '{n} 分钟后', remNow: '现在',
 		count: '个地点', h1: '1 小时', h2: '2 小时', h24: '24 小时', feedback: '纠错反馈', feedbackSoon: '纠错表单即将上线。'
 	}
 } as const;
