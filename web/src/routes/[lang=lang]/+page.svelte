@@ -5,7 +5,7 @@
 	import { t, type Lang } from '$lib/i18n';
 
 	const lang = $derived(page.params.lang as Lang);
-	const types = ['garage', 'park_ride', 'mall', 'supermarket', 'municipal'];
+	const types = ['garage', 'park_ride', 'mall', 'supermarket', 'municipal', 'other'];
 	let type = $state('all');
 	let freeNow = $state(false);
 	let selectedId = $state<string | null>(null);

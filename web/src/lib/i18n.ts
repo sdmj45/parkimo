@@ -4,6 +4,7 @@ export const LANG_NAMES: Record<Lang, string> = { fr: 'Français', en: 'English'
 
 const dict = {
 	fr: {
+		fbThanks: 'Merci ! Votre signalement sera examiné.', fb_wrong_info: 'Information erronée', fb_closed: 'Parking fermé', fb_missing: 'Information manquante', fb_other: 'Autre', fbMessage: 'Décrivez la correction (source si possible)', fbContact: 'Contact (facultatif)', fbSend: 'Envoyer', fbError: 'Échec de l\'envoi, réessayez.',
 		tagline: 'Trouvez où vous garer, gratuitement ou pas', all: 'Tous', garage: 'Parkings couverts', park_ride: 'Parkings-relais', mall: 'Centres commerciaux',
 		supermarket: 'Supermarchés', municipal: 'Parkings municipaux', other: 'Autres', freeNow: 'Gratuit maintenant', 
 		free: 'Gratuit', conditional: 'Gratuit sous conditions', paid: 'Payant', unknown: 'À vérifier',
@@ -13,6 +14,7 @@ const dict = {
 		count: 'lieux affichés', h1: 'Tarif 1 h', h2: 'Tarif 2 h', h24: 'Tarif 24 h', feedback: 'Signaler une erreur', feedbackSoon: 'Le formulaire de correction arrive bientôt.'
 	},
 	en: {
+		fbThanks: 'Thanks! Your report will be reviewed.', fb_wrong_info: 'Wrong information', fb_closed: 'Closed', fb_missing: 'Missing information', fb_other: 'Other', fbMessage: 'Describe the correction (with a source if possible)', fbContact: 'Contact (optional)', fbSend: 'Send', fbError: 'Could not send, please retry.',
 		tagline: 'Find where to park, free or not', all: 'All', garage: 'Car parks', park_ride: 'Park & Ride', mall: 'Shopping centres',
 		supermarket: 'Supermarkets', municipal: 'Municipal car parks', other: 'Other', freeNow: 'Free now',
 		free: 'Free', conditional: 'Free with conditions', paid: 'Paid', unknown: 'To be verified',
@@ -22,6 +24,7 @@ const dict = {
 		count: 'places shown', h1: '1 h rate', h2: '2 h rate', h24: '24 h rate', feedback: 'Report an error', feedbackSoon: 'The correction form is coming soon.'
 	},
 	zh: {
+		fbThanks: '谢谢！我们会审核你的反馈。', fb_wrong_info: '信息有误', fb_closed: '已关闭', fb_missing: '信息缺失', fb_other: '其他', fbMessage: '请描述需要更正的内容（最好附来源）', fbContact: '联系方式（选填）', fbSend: '提交', fbError: '提交失败，请重试。',
 		tagline: '找到能停车的地方，免费或收费一目了然', all: '全部', garage: '停车场库', park_ride: '换乘停车场 P+R', mall: '商场',
 		supermarket: '超市', municipal: '市政停车场', other: '其他', freeNow: '现在免费',
 		free: '免费', conditional: '有条件免费', paid: '收费', unknown: '待核实',

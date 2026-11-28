@@ -1,0 +1,38 @@
+name: Update OSM parking
+# 每周一 03:00 UTC 下载法兰西岛 OSM 数据，合并停车场并开 PR（需要仓库设置里允许 Actions 创建 PR）
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install osmium
+        run: sudo apt-get update && sudo apt-get install -y osmium-tool
+      - name: Download and filter
+        run: |
+          curl -fL --retry 5 -o idf.osm.pbf https://download.geofabrik.de/europe/france/ile-de-france-latest.osm.pbf
+          osmium tags-filter idf.osm.pbf nwr/amenity=parking -o parking.osm.pbf
+          osmium export parking.osm.pbf --add-unique-id=type_id -f geojson -o parking.geojson
+      - name: Merge into places.json
+        run: |
+          export OSM_DATE=$(date -u +%F)
+          python3 -I scripts/add_osm_places.py parking.geojson
+      - name: Open PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- web/src/lib/data/places.json; then echo "no changes"; exit 0; fi
+          BR=bot/osm-update-$(date -u +%F)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BR"
+          git add web/src/lib/data/places.json
+          git commit -m "数据：每周 OSM 停车场更新"
+          git push origin "$BR"
+          gh pr create --title "数据：每周 OSM 停车场更新 ($(date -u +%F))" --body "自动生成。数据 © OpenStreetMap contributors (ODbL)。合并前请抽查。" --base main --head "$BR"

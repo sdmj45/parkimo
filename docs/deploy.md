@@ -5,3 +5,13 @@
 3. 可选环境变量：`VITE_SITE_NAME`（站名，默认 Parkimo）、`VITE_PMTILES_URL`（Protomaps PMTiles 地址，上线前必须配置，否则用 OSM 开发瓦片）。
 4. 首次部署后得到 `*.pages.dev` 子域名；总域名确定后在 Pages → Custom domains 绑定子域名，无需改代码。
 5. 数据更新：运行 `python3 -I scripts/build_places.py`、`python3 -I scripts/add_idf_places.py` 后提交 `web/src/lib/data/places.json`。
+
+## 纠错反馈（Pages Function + D1 + Turnstile）
+1. 创建 D1 数据库：`npx wrangler d1 create parkimo`，执行 `npx wrangler d1 execute parkimo --remote --file web/db/schema.sql`。
+2. Pages 项目 → Settings → Bindings：添加 D1 绑定，变量名 `DB`。
+3. Cloudflare → Turnstile 新建站点，得到 Site key 和 Secret key。
+4. Pages 环境变量：`VITE_TURNSTILE_SITEKEY` = Site key（构建时）；`TURNSTILE_SECRET` = Secret key（Secret，运行时）。
+5. 未配置时，详情页只显示"即将上线"，API 返回 503，不会接收未验证内容。
+
+## OSM 每周更新
+`.github/workflows/update-osm.yml` 每周一下载 Geofabrik 的法兰西岛数据并开 PR。首次使用需在仓库 Settings → Actions → General 勾选 "Allow GitHub Actions to create and approve pull requests"，可先手动运行（workflow_dispatch）验证。
