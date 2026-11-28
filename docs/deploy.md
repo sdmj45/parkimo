@@ -15,7 +15,7 @@
 4. 到 Actions → Deploy to Cloudflare Pages → Run workflow 手动跑一次；成功后运行摘要里有 `*.pages.dev` 地址。
 
 ### 可选：构建变量（Settings → Secrets and variables → Actions → **Variables** 标签）
-`SITE_NAME`、`SITE_URL`（上线后的真实地址）、`PMTILES_URL`、`TURNSTILE_SITEKEY`、`CONTACT_EMAIL`、`CF_ANALYTICS_TOKEN`；未设置则用代码默认值。
+`BRAND_NAME`、`SITE_URL`（上线后的真实地址）、`PMTILES_URL`、`TURNSTILE_SITEKEY`、`CONTACT_EMAIL`、`CF_ANALYTICS_TOKEN`；未设置则用代码默认值。
 
 ### 可选：运行时 Secret（同一页面 Secrets 标签；设置了才会同步到 Pages，没设置则对应功能保持关闭）
 `TURNSTILE_SECRET`、`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD`、`ADMIN_EMAILS`。
@@ -30,7 +30,7 @@
 ## 手动部署（备选）
 1. Cloudflare 控制台 → Workers & Pages → Create → Pages → Connect to Git，选 `sdmj45/parkimo`。
 2. 构建设置：Root directory `web`；Build command `npm run build`；Output directory `build`；环境变量 `NODE_VERSION=22`。
-3. 可选环境变量：`VITE_SITE_NAME`（站名，默认 Parkimo）、`VITE_PMTILES_URL`（Protomaps PMTiles 地址，上线前必须配置，否则用 OSM 开发瓦片）。
+3. 可选环境变量：`VITE_BRAND_NAME`（主品牌，默认为空；设置后站名显示为“<品牌> Stationnement / Parking / 停车”，未设置则只显示 Stationnement / Parking / 停车）、`VITE_PMTILES_URL`（Protomaps PMTiles 地址，上线前必须配置，否则用 OSM 开发瓦片）。
 4. 首次部署后得到 `*.pages.dev` 子域名；总域名确定后在 Pages → Custom domains 绑定子域名，无需改代码。
 5. 数据更新：运行 `python3 -I scripts/build_places.py`、`python3 -I scripts/add_idf_places.py` 后提交 `web/src/lib/data/places.json`。
 
@@ -70,3 +70,9 @@ Cloudflare → Web Analytics 新建站点，把 token 设为构建变量 `VITE_C
 - `GITHUB_TOKEN`：细粒度令牌，仅限本仓库，权限 Contents 读写（用于 dispatch）。
 - `GITHUB_REPO`：`sdmj45/parkimo`。
 未配置时只更新状态，不开 PR。注意：工作流用默认令牌开的 PR 不会自动跑 CI，合并前请手动触发一次。
+
+
+## 命名与域名约定
+- 网站界面名 = 主品牌 + 用途：设置 GitHub Actions 仓库变量 `BRAND_NAME`（或 Cloudflare 构建变量 `VITE_BRAND_NAME`）即可，例如 `Ouvo` → “Ouvo Stationnement / Ouvo Parking / Ouvo 停车”。改一处全站生效（页头、title、OG 站名、manifest、数据署名、llms.txt）。
+- 子域名用 `parking.<主域名>`，其他网站同理（如 `wc.<主域名>`）。主域名确定后设置 `VITE_SITE_URL=https://parking.<主域名>`。
+- 仓库名、Pages 项目名、D1 库名仍是 parkimo（内部标识，不改）。

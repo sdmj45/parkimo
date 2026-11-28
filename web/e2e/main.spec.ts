@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test('根路径跳转到法语首页，三语切换可用', async ({ page }) => {
 	await page.goto('/fr');
-	await expect(page).toHaveTitle(/Parkimo/i);
+	await expect(page).toHaveTitle(/Stationnement/i);
 	await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
 	await page.goto('/zh');
 	await expect(page.locator('html')).toHaveAttribute('lang', 'zh');
@@ -57,6 +57,6 @@ test('离线：访问过首页后断网仍可打开', async ({ page, context }) 
 	await page.reload(); // 让 service worker 接管
 	await context.setOffline(true);
 	await page.goto('/fr');
-	await expect(page.locator('body')).toContainText(/Parkimo|parking/i);
+	await expect(page.locator('body')).toContainText(/Stationnement|parking/i);
 	await context.setOffline(false);
 });
