@@ -86,3 +86,14 @@ Cloudflare → Web Analytics 新建站点，把 token 设为构建变量 `VITE_C
 
 ### 停车到期提醒（`reminders`）
 用浏览器本地通知，不需要服务器配置。局限：没有推送服务器，只有网页或 PWA 开着（含后台标签页）时才会准点提醒；重新打开时会补发已过点的提醒。需要真机确认：iOS 要先"添加到主屏幕"才支持网页通知。以后如需关屏后也准时提醒，要加 Web Push 服务（VAPID 密钥 + Cloudflare Worker 定时），目前未做。
+
+### 登录和评价（`reviews`）
+需要你在网页上配置（我没法代做）：
+1. **GitHub OAuth 应用**（可选）：GitHub → Settings → Developer settings → OAuth Apps → New。Authorization callback URL 填 `https://<你的域名>/api/auth/callback`。拿到 Client ID 和 Client Secret。
+2. **Google OAuth 客户端**（可选）：Google Cloud Console → APIs & Services → Credentials → OAuth client ID（Web）。Authorized redirect URI 填同一个回调地址；同意屏幕只需要 `openid profile`。
+3. **Cloudflare Pages → Settings → Environment variables**（Secret 类型）：`GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`（只配一个服务商也行，没配的不会显示按钮）；普通变量：`FEATURES=reviews`、`SITE_URL=https://<你的域名>`（回调地址用它拼接）。
+4. 构建变量（GitHub 仓库变量 `FEATURES`）里也加上 `reviews`，否则页面上不显示评价区。
+5. 数据库：`web/migrations/0002_reviews.sql` 只新增 users / sessions / reviews 三张表，下一次部署时由 `wrangler d1 migrations apply` 自动执行，不动现有表。
+6. 审核：评价提交后是"待审核"，在 `/admin` 页面底部"评价审核"通过后才公开显示。管理员鉴权沿用 Cloudflare Access。
+
+设计说明：不保存邮箱，只存服务商用户 id 和显示名（GitHub 用户名或 Google 名字的第一个词）；会话令牌库里只存 SHA-256；Cookie 为 HttpOnly + Secure + SameSite=Lax；写操作要求同源 Origin；每人每天最多 10 条；每人每个地点一条（再次提交会覆盖并重新审核）；登录后只会回到本站详情页。关闭 `FEATURES` 里的 `reviews` 后所有相关接口返回 404。
