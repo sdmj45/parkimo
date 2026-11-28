@@ -10,7 +10,7 @@ PLACES = ROOT / "web/src/lib/data/places.json"
 STREET = ROOT / "web/src/lib/data/street_rules.json"
 TODAY = dt.date.today()
 STALE_DAYS = 365
-BBOX = (48.0, 49.3, 1.4, 3.6)  # 法兰西岛大区外框（lat_min, lat_max, lon_min, lon_max）
+BBOX = (41.2, 51.2, -5.6, 9.8)  # 法国本土外框（lat_min, lat_max, lon_min, lon_max）
 FEES = {"free", "conditional", "paid", "unknown"}
 CONF = {"high", "medium", "low"}
 
@@ -41,7 +41,7 @@ def check_places():
             if p.get(k) in (None, "", []): err(i, f"缺少必填字段 {k}")
         lat, lon = p.get("lat"), p.get("lon")
         if isinstance(lat, (int, float)) and isinstance(lon, (int, float)):
-            if not (BBOX[0] <= lat <= BBOX[1] and BBOX[2] <= lon <= BBOX[3]): err(i, f"坐标超出法兰西岛范围 ({lat}, {lon})")
+            if not (BBOX[0] <= lat <= BBOX[1] and BBOX[2] <= lon <= BBOX[3]): err(i, f"坐标超出法国本土范围 ({lat}, {lon})")
         else: err(i, "坐标不是数字")
         if p.get("fee") not in FEES: err(i, f"fee 取值非法：{p.get('fee')}")
         if p.get("confidence") not in CONF: err(i, f"confidence 取值非法：{p.get('confidence')}")

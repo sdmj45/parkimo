@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""在 places.json 上追加：IDFM Parking Relais、国家停车场库 BNLS、Saemes、Indigo（均限法兰西岛大区外包框）。
+"""在 places.json 上追加：IDFM Parking Relais、国家停车场库 BNLS、Saemes、Indigo（全国（P+R 仅大区））。
 去重：与已有停车场 80 m 内视为同一处，保留先入库的（巴黎开放数据 > BNLS > Saemes > Indigo）。
 幂等：先删除 pr-/bnls-/saemes-/indigo- 前缀再追加。用法: python3 -I scripts/add_idf_places.py"""
 import csv, io, json, math, os, time, urllib.request
@@ -10,8 +10,7 @@ PR = "https://data.iledefrance-mobilites.fr/api/explore/v2.1/catalog/datasets/pa
 INDIGO = "https://www.data.gouv.fr/api/1/datasets/r/c87a5804-ed47-4ffb-8d96-9ce3b559e699"
 BNLS = "https://transport.data.gouv.fr/resources/78899/download"  # 国家停车场库（分号 CSV，utf-8）
 SAEMES = "https://www.data.gouv.fr/api/1/datasets/r/59044c4a-54fb-4617-b752-532303180d25"  # 同 BNLS 格式（latin-1）
-IDF_DEPTS = ("75", "77", "78", "91", "92", "93", "94", "95")
-BBOX = (48.10, 49.25, 1.40, 3.56)  # 法兰西岛大区粗略外包框（lat 下/上, lon 左/右）；与 web/src/lib/config.ts 保持一致
+BBOX = (41.2, 51.2, -5.6, 9.8)  # 法国本土外包框（lat 下/上, lon 左/右）；与 web/src/lib/config.ts 保持一致（P+R 仅大区有数据）
 
 def get(url, tries=10, fmt="json"):
     import subprocess
@@ -64,7 +63,7 @@ def add_bnls(rows, prefix, label):
     """BNLS 格式（国家库 / Saemes）。无价格的字段留空，不猜测。"""
     n = 0
     for x in rows:
-        if (x.get("insee") or "")[:2] not in IDF_DEPTS: continue
+        if not (x.get("insee") or ""): continue
         lat, lon = num(x.get("Ylat")), num(x.get("Xlong"))
         if lat is None or lon is None or not (BBOX[0] <= lat <= BBOX[1] and BBOX[2] <= lon <= BBOX[3]): continue
         if any(dist_m(lat, lon, p["lat"], p["lon"]) < 80 for p in garages): continue
