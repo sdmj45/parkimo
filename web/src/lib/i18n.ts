@@ -21,6 +21,7 @@ export const dict = {
 		favorites: 'Mes favoris', favAdd: 'Ajouter aux favoris', favRemove: 'Retirer des favoris', favEmpty: 'Aucun favori pour le moment.', favOff: 'Cette fonction n\'est pas encore activée.', favNote: 'Les favoris sont enregistrés uniquement sur cet appareil.',
 		remTitle: 'Rappel de fin de stationnement', remLead: 'Prévenir', remSetBtn: 'Activer le rappel', remSet: 'Rappel enregistré.', remNoPerm: 'Notifications refusées : autorisez-les dans le navigateur.', remNote: 'Le rappel s\'affiche seulement si le site ou l\'application est ouvert (même en arrière-plan) ; il est stocké sur cet appareil.', remNotifyTitle: 'Fin de stationnement', remIn: 'dans {n} min', remNow: 'maintenant',
 		revTitle: 'Avis', revNone: 'Aucun avis pour le moment.', revRating: 'Note', revComment: 'Votre avis (facultatif)', revSend: 'Envoyer', revLogout: 'Se déconnecter', revLogin: 'Connectez-vous pour donner votre avis :', revPending: 'Merci ! Votre avis sera publié après modération.', revLimit: 'Trop d\'avis aujourd\'hui, réessayez demain.', revError: 'Échec de l\'envoi, réessayez.', revNote: 'Les avis sont modérés. Nous ne conservons que votre identifiant de connexion et votre prénom ou pseudo, pas votre e-mail.',
+		phTitle: 'Photos', phNone: 'Aucune photo pour le moment.', phAdd: 'Ajouter une photo (JPEG, PNG ou WebP, 3 Mo max)', phType: 'Format non pris en charge (JPEG, PNG ou WebP).', phSize: 'Fichier trop volumineux (3 Mo max).', phPending: 'Merci ! Votre photo sera publiée après modération.', phNote: 'Les photos sont modérées. Ne publiez pas de visages ni de plaques d\'immatriculation lisibles.',
 		count: 'lieux affichés', h1: 'Tarif 1 h', h2: 'Tarif 2 h', h24: 'Tarif 24 h', feedback: 'Signaler une erreur', feedbackSoon: 'Le formulaire de correction arrive bientôt.'
 	},
 	en: {
@@ -41,6 +42,7 @@ export const dict = {
 		favorites: 'My favourites', favAdd: 'Add to favourites', favRemove: 'Remove from favourites', favEmpty: 'No favourites yet.', favOff: 'This feature is not enabled yet.', favNote: 'Favourites are stored on this device only.',
 		remTitle: 'Parking expiry reminder', remLead: 'Notify me', remSetBtn: 'Set reminder', remSet: 'Reminder saved.', remNoPerm: 'Notifications are blocked: allow them in your browser.', remNote: 'The reminder only shows while the site or app is open (even in the background); it is stored on this device.', remNotifyTitle: 'Parking expiring', remIn: 'in {n} min', remNow: 'now',
 		revTitle: 'Reviews', revNone: 'No reviews yet.', revRating: 'Rating', revComment: 'Your review (optional)', revSend: 'Submit', revLogout: 'Log out', revLogin: 'Log in to leave a review:', revPending: 'Thanks! Your review will be published after moderation.', revLimit: 'Too many reviews today, try again tomorrow.', revError: 'Could not send, please retry.', revNote: 'Reviews are moderated. We only keep your login ID and first name or username, not your email.',
+		phTitle: 'Photos', phNone: 'No photos yet.', phAdd: 'Add a photo (JPEG, PNG or WebP, max 3 MB)', phType: 'Unsupported format (JPEG, PNG or WebP).', phSize: 'File too large (max 3 MB).', phPending: 'Thanks! Your photo will be published after moderation.', phNote: 'Photos are moderated. Please do not post identifiable faces or readable licence plates.',
 		count: 'places shown', h1: '1 h rate', h2: '2 h rate', h24: '24 h rate', feedback: 'Report an error', feedbackSoon: 'The correction form is coming soon.'
 	},
 	zh: {
@@ -61,6 +63,7 @@ export const dict = {
 		favorites: '我的收藏', favAdd: '收藏', favRemove: '取消收藏', favEmpty: '还没有收藏。', favOff: '该功能尚未开启。', favNote: '收藏只保存在这台设备上。',
 		remTitle: '停车到期提醒', remLead: '提前', remSetBtn: '设置提醒', remSet: '提醒已保存。', remNoPerm: '通知被拒绝：请在浏览器里允许通知。', remNote: '只有网站或应用开着（含后台）时才会提醒；提醒只保存在这台设备上。', remNotifyTitle: '停车即将到期', remIn: '{n} 分钟后', remNow: '现在',
 		revTitle: '评价', revNone: '还没有评价。', revRating: '评分', revComment: '写点评论（选填）', revSend: '提交', revLogout: '退出登录', revLogin: '登录后才能评价：', revPending: '谢谢！评价审核通过后会显示。', revLimit: '今天评价太多了，明天再试。', revError: '提交失败，请重试。', revNote: '评价会经过审核。我们只保存登录标识和名字或用户名，不保存邮箱。',
+		phTitle: '照片', phNone: '还没有照片。', phAdd: '上传照片（JPEG、PNG 或 WebP，最大 3 MB）', phType: '不支持的格式（仅 JPEG、PNG、WebP）。', phSize: '文件太大（最大 3 MB）。', phPending: '谢谢！照片审核通过后会显示。', phNote: '照片会经过审核。请不要上传能辨认的人脸或清晰的车牌。',
 		count: '个地点', h1: '1 小时', h2: '2 小时', h24: '24 小时', feedback: '纠错反馈', feedbackSoon: '纠错表单即将上线。'
 	}
 } as const;

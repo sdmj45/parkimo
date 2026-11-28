@@ -1,10 +1,10 @@
 // GET /api/auth/callback?code=&state=  → 校验 state，换取令牌，读取用户（只存服务商 id 与显示名，不存邮箱），建立会话
-import { enabled, notFound, json, readCookie, setCookie, createSession, safeReturn, originOf, PROVIDERS, type AuthEnv, type Provider } from '../../_lib/auth';
+import { authEnabled, notFound, json, readCookie, setCookie, createSession, safeReturn, originOf, PROVIDERS, type AuthEnv, type Provider } from '../../_lib/auth';
 
 const first = (s: string | undefined | null) => (s ?? '').trim().split(/\s+/)[0].slice(0, 40);
 
 export const onRequestGet = async ({ request, env }: { request: Request; env: AuthEnv }) => {
-	if (!enabled(env, 'reviews')) return notFound();
+	if (!authEnabled(env)) return notFound();
 	const url = new URL(request.url);
 	const [state, provider, ret] = (readCookie(request, 'oauth_state') ?? '').split('|');
 	const code = url.searchParams.get('code');

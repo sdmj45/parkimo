@@ -1,8 +1,8 @@
 // GET /api/auth/login?provider=github|google&return=/fr/place/xxx  → 跳转到服务商授权页（带一次性 state，存 HttpOnly Cookie）
-import { enabled, notFound, json, randomToken, setCookie, safeReturn, originOf, PROVIDERS, type AuthEnv, type Provider } from '../../_lib/auth';
+import { authEnabled, notFound, json, randomToken, setCookie, safeReturn, originOf, PROVIDERS, type AuthEnv, type Provider } from '../../_lib/auth';
 
 export const onRequestGet = async ({ request, env }: { request: Request; env: AuthEnv }) => {
-	if (!enabled(env, 'reviews')) return notFound();
+	if (!authEnabled(env)) return notFound();
 	const url = new URL(request.url);
 	const provider = url.searchParams.get('provider') as Provider;
 	const cfg = PROVIDERS[provider];

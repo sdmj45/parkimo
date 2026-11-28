@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import ReviewsAdmin from './ReviewsAdmin.svelte';
+	import PhotosAdmin from './PhotosAdmin.svelte';
 	type Item = { id: number; place_id: string; kind: string; message: string; contact: string | null; lang: string | null; status: string; created_at: string };
 	let status = $state('new');
 	let items = $state<Item[]>([]);
@@ -62,6 +63,7 @@
 		</div>
 	{/each}
 	<ReviewsAdmin />
+	<PhotosAdmin />
 </article>
 
 <style>
