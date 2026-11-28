@@ -7,3 +7,5 @@ export const MAP_CENTER: [number, number] = [2.3522, 48.8566];
 export const BBOX = { south: 48.69, north: 48.91, west: 2.22, east: 2.62 };
 // Cloudflare Turnstile 站点密钥（公开值）；未配置时纠错表单显示"即将上线"
 export const TURNSTILE_SITEKEY: string = import.meta.env.VITE_TURNSTILE_SITEKEY || '';
+// 站点绝对地址（用于 sitemap、canonical、hreflang）；上线后在构建环境设置 VITE_SITE_URL，例如 https://xxx.pages.dev
+export const SITE_URL: string = (import.meta.env.VITE_SITE_URL || 'https://parkimo.pages.dev').replace(/\/$/, '');

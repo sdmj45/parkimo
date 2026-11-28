@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import Seo from '$lib/components/Seo.svelte';
+	import { SITE_NAME } from '$lib/config';
 	import Map from '$lib/components/Map.svelte';
 	import { places, FEE_COLOR, nowStatus } from '$lib/places';
 	import { t, type Lang } from '$lib/i18n';
@@ -14,6 +16,7 @@
 	const selected = $derived(places.find((p) => p.id === selectedId));
 </script>
 
+<Seo {lang} path="" title={SITE_NAME} description={t(lang, 'tagline')} />
 <Map {items} {selectedId} onselect={(id) => (selectedId = id)} />
 
 <div class="panel">

@@ -15,3 +15,8 @@
 
 ## OSM 每周更新
 `.github/workflows/update-osm.yml` 每周一下载 Geofabrik 的法兰西岛数据并开 PR。首次使用需在仓库 Settings → Actions → General 勾选 "Allow GitHub Actions to create and approve pull requests"，可先手动运行（workflow_dispatch）验证。
+
+## 站点地址与联系邮箱（SEO / 法律页）
+- 构建环境变量 `VITE_SITE_URL`：站点绝对地址（canonical、hreflang、sitemap 使用），上线后改成真实域名，默认 `https://parkimo.pages.dev`（占位）。
+- `VITE_CONTACT_EMAIL`：法律页显示的联系邮箱，未设置则不显示。
+- sitemap：`/sitemap.xml`，robots：`/robots.txt`（构建时生成）。

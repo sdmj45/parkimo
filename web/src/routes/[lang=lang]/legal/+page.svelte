@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { LEGAL, CONTACT_EMAIL } from '$lib/legal';
+	import Seo from '$lib/components/Seo.svelte';
 	import { t, type Lang } from '$lib/i18n';
-	import { SITE_NAME } from '$lib/config';
 
 	const lang = $derived(page.params.lang as Lang);
 	const doc = $derived(LEGAL[lang]);
 </script>
 
-<svelte:head><title>{doc.title} · {SITE_NAME}</title></svelte:head>
+<Seo {lang} path="/legal" title={doc.title} description={doc.sections[1].p[0]} />
 
 <article>
 	<a href="/{lang}">← {t(lang, 'back')}</a>

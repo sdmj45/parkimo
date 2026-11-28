@@ -9,8 +9,6 @@
 	$effect(() => { document.documentElement.lang = lang; });
 </script>
 
-<svelte:head><title>{SITE_NAME}</title><meta name="description" content={t(lang, 'tagline')} /></svelte:head>
-
 <header>
 	<a class="brand" href="/{lang}">🅿️ {SITE_NAME}</a>
 	<nav>
