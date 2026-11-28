@@ -10,13 +10,14 @@
 	import { FEE_COLOR, type Place } from '$lib/places';
 	import { LAYERS, LAYER_COLOR, LAYER_MIN_ZOOM, cellsFor, loadCell, toGeoJSON, type LayerName, type LayerFeature } from '$lib/layers';
 
-	let { items, selectedId = null, onselect, activeLayers = [], onlayerselect, onzoom }: { items: Place[]; selectedId?: string | null; onselect: (id: string) => void; activeLayers?: LayerName[]; onlayerselect?: (layer: LayerName, f: LayerFeature) => void; onzoom?: (z: number) => void } = $props();
+	let { items, selectedId = null, onselect, activeLayers = [], onlayerselect, onzoom, onbounds }: { items: Place[]; selectedId?: string | null; onselect: (id: string) => void; activeLayers?: LayerName[]; onlayerselect?: (layer: LayerName, f: LayerFeature) => void; onzoom?: (z: number) => void; onbounds?: (b: [number, number, number, number], zoom: number) => void } = $props();
 	let ready = false;
 	const loaded: Record<string, Map<string, LayerFeature>> = { ev: new Map(), pmr: new Map(), delivery: new Map() };
 
 	async function refreshLayers() {
 		if (!map || !ready) return;
 		onzoom?.(map.getZoom());
+		{ const bb = map.getBounds(); onbounds?.([bb.getWest(), bb.getSouth(), bb.getEast(), bb.getNorth()], map.getZoom()); }
 		if (map.getZoom() < LAYER_MIN_ZOOM) return;
 		const b = map.getBounds();
 		for (const l of activeLayers) {

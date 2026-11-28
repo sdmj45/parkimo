@@ -51,3 +51,20 @@
 - 充电桩：全国 IRVE 库按 BBOX 过滤后以 `id_station_itinerance` 聚合成站（约 2440 个，原约 2.5 万行 pdc）；巴黎 Bélib' 已包含在内，不再单独加载 `ELECTRIQUE` 路边记录。
 - 无障碍（GIG/GIC，4666 段）和送货区（LIVRAISON，9291 段）仅巴黎有数据（opendata.paris.fr，分页 `records` + `order_by=id_old`；`exports/json` 对大查询会被代理断开）。送货区无时段字段，页面只显示位置和车位数，"时段见路牌"。
 - 重新生成：下载 IRVE CSV（见第 1 节），用上面的分页取巴黎数据，再运行脚本。
+
+## 6. 扩展到整个法兰西岛（2026-11-28）
+- 显示范围：`web/src/lib/config.ts` 的 `BBOX` 与 `scripts/add_idf_places.py`、`scripts/build_layers.py` 同为 (48.10–49.25N, 1.40–3.56E)。
+- `scripts/add_idf_places.py` 现合并：IDFM P+R（全大区）、国家停车场库 BNLS（transport.data.gouv.fr，ODbL）、Saemes、Indigo；与已有停车场 80 m 内去重（巴黎开放数据 > BNLS > Saemes > Indigo）。BNLS 在大区仅 192 条（巴黎 135、92 省 49、其余各 ≤3），不是全覆盖。
+- 代理断线时用 `CACHE_DIR=<目录>` 指向预下载的 `bnls.csv/saemes.csv/indigo.json/pr.json`。
+- 充电桩图层重建到全大区（6749 站）：`python3 -I scripts/build_layers.py <irve.csv> -`（`-` 表示保留已有的巴黎无障碍/送货区图层）。
+- 前端：`web/scripts/build-place-tiles.mjs` 在 dev/build/check 前把 places.json 切成 0.1° 分块（`static/places/`，不提交）；首页缩放 ≥ 10 才按视野请求。完整数据只在服务端用（`$lib/server/places`）。
+- OSM 批量导入（`osm-` 前缀）只出现在地图卡片，不生成详情页/城市页/导出文件，避免静态文件数超过 Cloudflare Pages 20000 上限和 25 MiB 单文件限制。
+
+### 本环境被拦截、需人工或换网络处理
+| 数据源/页面 | 状态 |
+|---|---|
+| data.hauts-de-seine.fr / opendata.hauts-de-seine.fr、data.seinesaintdenis.fr、data.yvelines.fr、data.essonne.fr、data.val-doise.fr、data.seine-et-marne.fr、data.iledefrance.fr、data.seineouest.fr（GPSO「Parkings」数据集，Licence Ouverte） | 代理 403，未绕过 |
+| geo.api.gouv.fr、api-adresse.data.gouv.fr（反查市镇名） | 不可达 |
+| Geofabrik、Overpass | 不可达（OSM 靠 `update-osm.yml`） |
+| www.versailles.fr（stationnements-et-parkings/tarifs-de-stationnement.htm）、www.nanterre.fr（payer-son-stationnement-a-nanterre）、ville-saint-denis.fr（stationner-à-saint-denis、stationnement-à-la-plaine）、www.seineouest.fr（Guide_stationnement_MEU_2026.pdf，Boulogne-Billancourt 等） | 域名不在允许列表；第三方网页对时段/价格互相矛盾，**不采用**，待放行后读取官方页 |
+| Argenteuil、Montreuil、Courbevoie 等其他城市官网、商场官网 | 同上，未读取 |

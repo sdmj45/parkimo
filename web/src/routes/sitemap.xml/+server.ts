@@ -1,7 +1,7 @@
 import { SITE_URL } from '$lib/config';
 import { LANGS } from '$lib/i18n';
-import { places } from '$lib/places';
-import { communes } from '$lib/seo';
+import { detailPlaces as places } from '$lib/server/places';
+import { communes } from '$lib/server/communes';
 
 export const prerender = true;
 export const GET = () => {

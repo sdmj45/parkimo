@@ -1,16 +1,16 @@
 <script lang="ts">
-	import { page } from '$app/state';
+	let { data } = $props();
+		import { page } from '$app/state';
 	import Seo from '$lib/components/Seo.svelte';
-	import { places } from '$lib/places';
 	import { SITE_NAME } from '$lib/config';
 	import { t, type Lang } from '$lib/i18n';
 
 	const lang = $derived(page.params.lang as Lang);
-	const L = {
-		fr: { title: 'Données ouvertes', intro: `Téléchargez la base des lieux de stationnement de ${SITE_NAME} (${places.length} lieux). Licence ODbL 1.0 : vous pouvez copier, adapter et redistribuer à condition de citer la source et de partager sous la même licence.`, attr: 'Attribution à reprendre', fields: 'Chaque ligne comporte sources, date de vérification et niveau de fiabilité. Les champs inconnus sont vides.' },
-		en: { title: 'Open data', intro: `Download the ${SITE_NAME} parking database (${places.length} places). ODbL 1.0 licence: you may copy, adapt and redistribute provided you credit the source and share alike.`, attr: 'Attribution to use', fields: 'Every row has sources, check date and confidence level. Unknown fields are empty.' },
-		zh: { title: '开放数据', intro: `下载 ${SITE_NAME} 的停车地点数据库（${places.length} 个地点）。采用 ODbL 1.0 许可：可复制、改编、再分发，但须署名并以相同许可共享。`, attr: '请使用的署名', fields: '每条记录含来源、核对日期和置信度；未知字段留空。' }
-	};
+	const L = $derived({
+		fr: { title: 'Données ouvertes', intro: `Téléchargez la base des lieux de stationnement de ${SITE_NAME} (${data.count} lieux). Licence ODbL 1.0 : vous pouvez copier, adapter et redistribuer à condition de citer la source et de partager sous la même licence.`, attr: 'Attribution à reprendre', fields: 'Chaque ligne comporte sources, date de vérification et niveau de fiabilité. Les champs inconnus sont vides.' },
+		en: { title: 'Open data', intro: `Download the ${SITE_NAME} parking database (${data.count} places). ODbL 1.0 licence: you may copy, adapt and redistribute provided you credit the source and share alike.`, attr: 'Attribution to use', fields: 'Every row has sources, check date and confidence level. Unknown fields are empty.' },
+		zh: { title: '开放数据', intro: `下载 ${SITE_NAME} 的停车地点数据库（${data.count} 个地点）。采用 ODbL 1.0 许可：可复制、改编、再分发，但须署名并以相同许可共享。`, attr: '请使用的署名', fields: '每条记录含来源、核对日期和置信度；未知字段留空。' }
+	});
 	const c = $derived(L[lang]);
 </script>
 
