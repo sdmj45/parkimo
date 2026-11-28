@@ -223,6 +223,115 @@
     "source_date": "2026-08-31"
   },
   {
+    "id": "le-perreux-voirie",
+    "scope": "Le Perreux-sur-Marne",
+    "label": "Stationnement sur voirie au Perreux-sur-Marne",
+    "note": "Décision municipale de 2022 (à confirmer, peut avoir été modifiée) : zones verte et rouge payantes du mardi au samedi 9h30–12h30 et 14h–19h, ainsi que le dimanche 9h30–12h30 ; gratuit le lundi, les jours fériés et en août. Zone violette (autour de la gare de Neuilly-Plaisance) payante du lundi au samedi 9h30–12h30 et 14h–19h ; gratuit le dimanche, jours fériés et en août. Durée maximale 181 minutes (FPS 25 €). Tarif : 30 min 1,10 €, 1h 2,20 €, 72 min 2,60 € (grille complète dans la décision).",
+    "sources": [
+      "https://www.leperreux94.fr/system/files/2022-09/DEC-20220079-DGS.pdf"
+    ],
+    "confidence": "medium",
+    "source_date": "2022-09",
+    "checked": "2026-11-28"
+  },
+  {
+    "id": "joinville-voirie",
+    "scope": "Joinville-le-Pont",
+    "label": "Stationnement sur voirie à Joinville-le-Pont",
+    "note": "220 places payantes, du lundi au samedi 9h–19h (sauf samedi 9h–14h avenue Gallieni, marché) ; gratuit le dimanche et les jours fériés ; 30 minutes gratuites par demi-journée. Tarif : 30 min 0,50 €, 1h 1,00 €, 1h30 2,00 €, 2h 3,00 €, de 2h10 à 2h59 10 €, 3h–4h 35 € (annexe RAPO juin 2024, à vérifier).",
+    "sources": [
+      "https://www.joinville-le-pont.fr/wp-content/uploads/2024/06/20240618-13-Bilan-RAPO-annexe-1-.pdf"
+    ],
+    "confidence": "medium",
+    "source_date": "2024-06",
+    "checked": "2026-11-28",
+    "schedule": {
+      "rules": [
+        {
+          "holiday": "only",
+          "status": "free"
+        },
+        {
+          "days": [
+            7
+          ],
+          "status": "free"
+        },
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "09:00",
+          "to": "19:00",
+          "status": "paid"
+        }
+      ],
+      "default": "free"
+    }
+  },
+  {
+    "id": "nogent-voirie",
+    "scope": "Nogent-sur-Marne",
+    "label": "Stationnement sur voirie à Nogent-sur-Marne",
+    "note": "Plan de stationnement 2023 (phase de test, à vérifier) : zones rouge (autour des gares RER, mairie, centre-ville, port), jaune longue durée (abonnement résident) et bleue (résidents gratuits avec macaron) en vigueur de 9h à 19h du lundi au samedi ; libre le dimanche, les jours fériés et en août. Tarifs non publiés dans ce document.",
+    "sources": [
+      "https://ville-nogentsurmarne.com/wp-content/uploads/2023/03/5e0bb4def5667b1e9febd5913f12b69c.pdf"
+    ],
+    "confidence": "low",
+    "source_date": "2023-03",
+    "checked": "2026-11-28"
+  },
+  {
+    "id": "alfortville-voirie",
+    "scope": "Alfortville",
+    "label": "Stationnement réglementé à Alfortville",
+    "note": "Selon un courrier officiel de la ville, la zone de stationnement réglementé a été étendue à l'ensemble de la commune à partir du 2 septembre 2024 (horodateurs). Horaires et tarifs : non précisés dans ce document, à vérifier auprès de la ville.",
+    "sources": [
+      "https://www.alfortville.fr/IMG/pdf/lettre-extension-stationnement-2024-hd.pdf"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "low",
+    "source_date": "2024-09"
+  },
+  {
+    "id": "cachan-voirie",
+    "scope": "Cachan",
+    "label": "Stationnement sur voirie à Cachan",
+    "note": "Trois zones. Zone rouge (centre-ville, secteurs RER Arcueil-Cachan et Pont-Royal) : payant du lundi au samedi 9h–19h, 2h maximum pour 4 € (2h10 : 14 €, puis jusqu'à 34 €). Zone bleue : gratuit 1h30 maximum avec disque (amende 35 €). Zone verte : gratuit à la demi-journée avec disque. Stationnement PMR gratuit et illimité. Jours fériés et août : non précisé sur la page.",
+    "sources": [
+      "https://ville-cachan.fr/zones-et-droit-de-stationnement/"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "high"
+  },
+  {
+    "id": "villeneuve-saint-georges-voirie",
+    "scope": "Villeneuve-Saint-Georges",
+    "label": "Stationnement sur voirie à Villeneuve-Saint-Georges",
+    "note": "Zones orange et verte payantes les lundi, mardi, jeudi et vendredi 9h–12h et 14h–19h, et les mercredi et samedi 14h–19h (jours de marché). Zone orange (moins de 2h) : première demi-heure gratuite une fois par jour et par véhicule, puis 45 min 0,75 €, 1h 1 €, 1h30 1,50 €, 2h 2 €. Zone verte (parking de la gare RER D, 377 places) : 2h 2 €, 4h 4 €, journée 8 €, semaine 20 €. Dimanche, jours fériés et août : non précisé sur la page.",
+    "sources": [
+      "https://www.villeneuve-saint-georges.fr/cadre-de-vie/voirie-espace-public/stationnement.html"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "high"
+  },
+  {
+    "id": "thiais-voirie",
+    "scope": "Thiais",
+    "label": "Stationnement sur voirie à Thiais",
+    "note": "La commune a choisi de ne pas rendre le stationnement payant : stationnement unilatéral alterné (1–15 du mois côté impair, 16–fin côté pair). Parkings du centre-ville gratuits (place du Général-Leclerc, souterrain place du Marché) ; le parking sous la place du Marché est en zone bleue (gratuit mais limité dans le temps, avec disque).",
+    "sources": [
+      "https://www.ville-thiais.fr/stationnement-circulation/"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "high"
+  },
+  {
     "id": "gpso-issy-les-moulineaux",
     "scope": "Issy-les-Moulineaux",
     "label": "Stationnement sur voirie à Issy-les-Moulineaux",

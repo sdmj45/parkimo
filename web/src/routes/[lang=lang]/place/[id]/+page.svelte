@@ -7,6 +7,8 @@
 	import { t, type Lang } from '$lib/i18n';
 	import FeedbackForm from '$lib/components/FeedbackForm.svelte';
 	import Seo from '$lib/components/Seo.svelte';
+	import FeeCalc from '$lib/components/FeeCalc.svelte';
+	import { placePoints } from '$lib/fee';
 	import { SITE_URL } from '$lib/config';
 	import { communeSlug } from '$lib/seo';
 
@@ -51,6 +53,7 @@
 			{#if rates.length}{#each rates as [k, v]}<div>{t(lang, rateKey[k])}: {v} €</div>{/each}
 			{:else}{p.rateNote ?? na}{/if}
 		</dd>
+		{#if placePoints(p).length}<dt>{t(lang, 'calcTitle')}</dt><dd><FeeCalc {lang} points={placePoints(p)} maxHours={24} /></dd>{/if}
 		{#if p.notes}<dt>{t(lang, 'notes')}</dt><dd>{p.notes}</dd>{/if}
 		<dt>{t(lang, 'confidence')}</dt><dd>{t(lang, p.confidence)}</dd>
 		<dt>{t(lang, 'checked')}</dt><dd>{p.checked || na}</dd>

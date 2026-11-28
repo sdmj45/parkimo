@@ -1,4 +1,5 @@
 import { statusAt, type Schedule, type Status } from './rules';
+import { hoursSchedule } from './hours';
 
 export type Place = {
 	id: string; name: string; type: string; lat: number; lon: number; address?: string | null; commune?: string; dept?: string;
@@ -12,7 +13,8 @@ export const FEE_COLOR: Record<string, string> = { free: '#15803d', conditional:
 /** 现在的状态：有结构化规则按规则算；否则仅在 fee 为 free/paid 时沿用；其余一律 unknown（不猜测） */
 export function nowStatus(p: Place, at: Date = new Date()): Status {
 	if (p.schedule) return statusAt(p.schedule, at);
-	if (p.fee === 'free') return 'free';
-	if (p.fee === 'paid') return 'paid';
-	return 'unknown';
+	const base: Status = p.fee === 'free' ? 'free' : p.fee === 'paid' ? 'paid' : 'unknown';
+	// 营业时间能解析时，营业时间外为 closed；不能解析则沿用 fee
+	const hs = hoursSchedule(p.hours, base);
+	return hs ? statusAt(hs, at) : base;
 }
