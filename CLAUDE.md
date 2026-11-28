@@ -1,18 +1,20 @@
 # CLAUDE.md
 
 ## 项目定位与技术栈
-- parkimo：用途待确定（仓库目前为空项目）。
-- 语言/框架/运行环境：待确定，技术栈确定后在此补充。
+- parkimo：巴黎及法兰西岛停车位地图网站（网页 + PWA，免费）。
+- 技术栈：SvelteKit 3（adapter-static）+ MapLibre，部署 Cloudflare Pages；Node 22。路径 /fr /en /zh。
 
 ## 核心目录结构（一级）
-- 暂无目录；建立后只列一级目录及职责，例如：
-  - `src/` — 源码（待定）
-  - `tests/` — 测试（待定）
-  - `docs/` — 文档（待定）
+- `web/` — SvelteKit 前端（数据在 `web/src/lib/data/places.json`）
+- `scripts/` — 数据脚本（`build_places.py` 生成 places.json）
+- `data/` — 调研数据（retail_parking.csv）
+- `docs/` — 数据源与调研文档
 
 ## 常用命令（优先最小范围）
 - 单测（单文件/单用例）：待配置
 - 全量测试：待配置
+- 开发/构建（在 web/ 下）：`npm run dev` / `npm run build`
+- 类型检查：`npm run check`
 - lint：待配置
 - typecheck：待配置
 - build：待配置

@@ -1,0 +1,47 @@
+# 数据源目录与操作手册（2026-11-28 实测后整理）
+
+目的：下次做网站时不用重新摸索。数量统计见 `data-source-test-report.md`，本文件记录**怎么取**和**踩过的坑**。
+
+## 1. 已验证可用的数据源
+
+| 数据源 | 取法 | 备注 |
+|---|---|---|
+| 巴黎路边车位 | `https://opendata.paris.fr/api/explore/v2.1/catalog/datasets/stationnement-voie-publique-emplacements/{records,exports/json}`；用 `where=within_distance(geo_point_2d,geom'POINT(lon lat)',3km)` 过滤 | 字段 `regpri`(类型)、`placal`(车位数)、`zoneres`(居民区)；`datereleve` 有 1970 无效值；时段字段仅 1–2% 有值 |
+| 巴黎价格分区 | 同上，数据集 `stationnement-sur-voie-publique-zones-tarifaires` | 仅 2 个区，价格按区 |
+| 巴黎居民区/禁停 | `…secteurs-residentiels`、`…stationnement-interdit` | 禁停约 96 万条，需按位置过滤 |
+| 巴黎停车场 | `stationnement-en-ouvrage`（125 个） | 部分只有月租，无散客价 |
+| 巴黎 Belib 充电桩 | `belib-points-de-recharge-pour-vehicules-electriques-donnees-statiques` / `…disponibilite-temps-reel` | 实时数据可用 |
+| 国家停车场库 BNLS | `https://transport.data.gouv.fr/resources/78899/download`（CSV，分号分隔，UTF-8） | 全国仅 826 条，Val-de-Marne 3 条；Gentilly 的 INSEE 误写 75112 |
+| Saemes | `https://www.data.gouv.fr/api/1/datasets/r/59044c4a-54fb-4617-b752-532303180d25`（latin-1） | 64 条 |
+| Indigo | `https://www.data.gouv.fr/api/1/datasets/r/c87a5804-ed47-4ffb-8d96-9ce3b559e699`（JSON，坐标顺序为 [lat, lon]，含 rateTables） | 552 条，IdF 286 条 |
+| IDFM P+R | `https://data.iledefrance-mobilites.fr/api/explore/v2.1/catalog/datasets/parking_relais_idf` | 78 条，Licence Ouverte v2.0 |
+| IRVE 全国库 | `https://static.data.gouv.fr/resources/base-nationale-des-irve-data-gouv-infrastructures-de-recharge-pour-vehicules-electriques-donnees-statiques/<日期>/consolidation-etalab-schema-irve-statique-v-2.3.1-<日期>.csv`；最新链接从 `https://www.data.gouv.fr/api/1/datasets/5448d3e0c751df01f85d0572/` 取 | 107 MB，需断点续传；用 `consolidated_longitude/latitude` 过滤 |
+| OSM | 只能用 `https://www.openstreetmap.org/api/0.6/map?bbox=w,s,e,n`，每块 ≤ 约 0.006°；块间隔 1 秒，避免滥用 | 全大区不可行（约三万块） |
+| 数据集目录（巴黎） | `…/catalog/datasets?limit=100&offset=N&select=dataset_id,records_count` 后在本地过滤；**不要用 `search=`**（返回不相关结果） | |
+
+## 2. 本环境不可用/不可靠的
+
+| 项目 | 现象 | 处理 |
+|---|---|---|
+| Geofabrik、Overpass | 域名已放行，但代理报 `ws_closed_mid_exchange`，10+ 次重试均失败 | 改用 GitHub Actions 下载（待用户确认）或换网络 |
+| PRIM | 403，需 API 密钥 | 申请密钥 |
+| `data.valdemarne.fr` | HTTP 502，主机不可达 | 待查替代入口 |
+| `www.gentilly.fr` | 持续断开 | 人工取市镇法规 |
+| data.gouv.fr 搜索 `/api/1/datasets/?q=` | 对所有关键词返回 0 条 | 用已知 dataset id 直接取 |
+| 商家官网（Auchan、Carrefour、Westfield 等） | 不在放行列表，curl 无法连接 | 不绕过；用网页搜索/读取工具逐页查看，清单见 `manual-check-websites.md` |
+
+## 3. 踩坑与通用做法
+- 代理对放行域名也会**间歇性断开**：所有请求必须带重试（`scripts/datasources/api.py` 的 `get()` 重试 8 次）；`curl` 要加 `--compressed`，否则偶尔得到 gzip 乱码。
+- URL 里的括号、引号、空格必须用 `--data-urlencode`，不要手拼。
+- 大文件用 `curl -C -` 断点续传（`download_resumable.sh`）。
+- 只读 Python 用 `python3 -I` 运行。
+- 巴黎数据止于市界：Gentilly 行政区内路边车位官方数据为 0。
+- "3km 范围"为直线距离，中心点 48.8135N, 2.344E。
+
+## 4. 脚本（`scripts/datasources/`）
+- `api.py`：带重试的 HTTP/JSON 助手。
+- `paris_export_3km.py`：导出巴黎车位/停车场的 3km 数据。
+- `osm_tiles_gentilly.sh`、`osm_tiles_samples.sh`：OSM API 分块下载（Gentilly 与 Créteil/Vélizy/La Défense 抽样）。
+- `osm_analyze.py`：统计 OSM 停车场、字段完整度、商超 150 m 内停车场。
+- `download_resumable.sh`：断点续传下载。
+- 注意：脚本里的输出目录是本次会话的临时目录，复用前请改路径。

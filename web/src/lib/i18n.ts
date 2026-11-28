@@ -1,0 +1,36 @@
+export const LANGS = ['fr', 'en', 'zh'] as const;
+export type Lang = (typeof LANGS)[number];
+export const LANG_NAMES: Record<Lang, string> = { fr: 'Français', en: 'English', zh: '中文' };
+
+const dict = {
+	fr: {
+		tagline: 'Trouvez où vous garer, gratuitement ou pas', all: 'Tous', garage: 'Parkings couverts', mall: 'Centres commerciaux',
+		supermarket: 'Supermarchés', municipal: 'Parkings municipaux', other: 'Autres', freeNow: 'Gratuit maintenant', 
+		free: 'Gratuit', conditional: 'Gratuit sous conditions', paid: 'Payant', unknown: 'À vérifier',
+		spaces: 'Places', hours: 'Horaires', rate: 'Tarifs', rule: 'Règle de gratuité', operator: 'Exploitant', address: 'Adresse',
+		confidence: 'Fiabilité', high: 'Élevée', medium: 'Moyenne', low: 'Faible', sources: 'Sources', checked: 'Vérifié le',
+		noData: 'Pas de données', details: 'Détails', back: 'Retour à la carte', approx: 'Position approximative', notes: 'Remarques',
+		count: 'lieux affichés', h1: 'Tarif 1 h', h2: 'Tarif 2 h', h24: 'Tarif 24 h', feedback: 'Signaler une erreur', feedbackSoon: 'Le formulaire de correction arrive bientôt.'
+	},
+	en: {
+		tagline: 'Find where to park, free or not', all: 'All', garage: 'Car parks', mall: 'Shopping centres',
+		supermarket: 'Supermarkets', municipal: 'Municipal car parks', other: 'Other', freeNow: 'Free now',
+		free: 'Free', conditional: 'Free with conditions', paid: 'Paid', unknown: 'To be verified',
+		spaces: 'Spaces', hours: 'Hours', rate: 'Rates', rule: 'Free parking rule', operator: 'Operator', address: 'Address',
+		confidence: 'Confidence', high: 'High', medium: 'Medium', low: 'Low', sources: 'Sources', checked: 'Checked on',
+		noData: 'No data', details: 'Details', back: 'Back to map', approx: 'Approximate location', notes: 'Notes',
+		count: 'places shown', h1: '1 h rate', h2: '2 h rate', h24: '24 h rate', feedback: 'Report an error', feedbackSoon: 'The correction form is coming soon.'
+	},
+	zh: {
+		tagline: '找到能停车的地方，免费或收费一目了然', all: '全部', garage: '停车场库', mall: '商场',
+		supermarket: '超市', municipal: '市政停车场', other: '其他', freeNow: '现在免费',
+		free: '免费', conditional: '有条件免费', paid: '收费', unknown: '待核实',
+		spaces: '车位数', hours: '开放时间', rate: '价格', rule: '免费规则', operator: '运营方', address: '地址',
+		confidence: '置信度', high: '高', medium: '中', low: '低', sources: '来源', checked: '核对日期',
+		noData: '暂无数据', details: '详情', back: '返回地图', approx: '位置为近似值', notes: '备注',
+		count: '个地点', h1: '1 小时', h2: '2 小时', h24: '24 小时', feedback: '纠错反馈', feedbackSoon: '纠错表单即将上线。'
+	}
+} as const;
+
+export type Key = keyof (typeof dict)['fr'];
+export const t = (lang: Lang, k: string): string => (dict[lang] as Record<string, string>)[k] ?? k;
