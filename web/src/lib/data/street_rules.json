@@ -1,0 +1,19 @@
+[
+  {
+    "id": "paris-voirie",
+    "scope": "Paris",
+    "label": "Stationnement de surface à Paris (voirie)",
+    "schedule": {
+      "rules": [
+        { "holiday": "only", "status": "free" },
+        { "days": [7], "status": "free" },
+        { "days": [1, 2, 3, 4, 5, 6], "from": "09:00", "to": "20:00", "status": "paid" }
+      ],
+      "default": "free"
+    },
+    "note": "Payant du lundi au samedi 9h–20h, y compris en août ; gratuit le dimanche et les jours fériés. Tarifs visiteurs (zone 1 : arr. 1–11, zone 2 : arr. 12–20), résidents et voies mixtes : à vérifier sur l'horodateur ou paris.fr. Les parkings en ouvrage restent payants les jours fériés.",
+    "sources": ["https://www.paris.fr/pages/payer-son-stationnement-2129", "https://www.paris.fr/pages/paris-reforme-son-stationnement-17981"],
+    "checked": "2026-11-28",
+    "confidence": "medium"
+  }
+]
