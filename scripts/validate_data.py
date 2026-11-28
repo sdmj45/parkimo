@@ -27,6 +27,10 @@ def meters(a, b):
     dx = (a["lon"] - b["lon"]) * 111_000 * math.cos(math.radians(a["lat"]))
     return math.hypot(dx, dy)
 
+def subscribers_only(p):
+    """仅供订户的停车场（同一建筑常有公共+订户两条记录，且没有公开价目）"""
+    return "abonn" in f"{p.get('hours') or ''} {p.get('usage') or ''}".lower()
+
 def check_places():
     places = json.loads(PLACES.read_text())
     ids = Counter(p.get("id") for p in places)
@@ -47,7 +51,7 @@ def check_places():
         if a is None: warn(i, "缺少或无法解析 checked 日期")
         elif a > STALE_DAYS: warn(i, f"数据已过期 {a} 天（>{STALE_DAYS}）")
         if p.get("geo") == "geocoded-approx": warn(i, "坐标为近似地理编码")
-        if p.get("fee") == "paid" and not p.get("rate") and not p.get("rateNote"): warn(i, "收费但没有任何价格信息")
+        if p.get("fee") == "paid" and not p.get("rate") and not p.get("rateNote") and not subscribers_only(p): warn(i, "收费但没有任何价格信息")
     # 重复点：同名且 <50 m，或任意两点 <5 m（空间网格加速）
     grid = {}
     for p in places:
@@ -61,6 +65,7 @@ def check_places():
                 if a_["id"] >= b_["id"] or (a_["id"], b_["id"]) in seen: continue
                 d = meters(a_, b_)
                 same = (a_.get("name") or "").strip().lower() == (b_.get("name") or "").strip().lower()
+                if subscribers_only(a_) != subscribers_only(b_): continue  # 同址的公共/订户两种运营，不算重复
                 if d < 5 or (same and d < 50):
                     seen.add((a_["id"], b_["id"]))
                     warn(f"{a_['id']} / {b_['id']}", f"疑似重复点（相距 {d:.0f} m，{'同名' if same else '不同名'}）")
