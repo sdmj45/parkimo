@@ -3,7 +3,7 @@
 	import Seo from '$lib/components/Seo.svelte';
 	import { FEE_COLOR, nowStatus } from '$lib/places';
 	import { t, type Lang } from '$lib/i18n';
-	import { streetRuleFor } from '$lib/seo';
+	import { streetRuleFor, visitorPrices } from '$lib/seo';
 	import { statusAt } from '$lib/rules';
 	import { onMount } from 'svelte';
 	import { clock, startClock } from '$lib/now.svelte';
@@ -14,6 +14,7 @@
 	const title = $derived(`${t(lang, 'parkingIn')} ${data.commune.name}`);
 	const free = $derived(clock.t ? data.items.filter((p) => nowStatus(p, clock.t!) === 'free').length : 0);
 	const street = $derived(streetRuleFor(data.commune.name));
+	const vp = $derived(street ? visitorPrices(street, data.commune.name) : undefined);
 	const desc = $derived(`${title} — ${data.items.length} ${t(lang, 'count')}, ${t(lang, 'tagline')}`);
 </script>
 
@@ -27,6 +28,13 @@
 		<section class="street">
 			<strong>{street.label}</strong>{#if clock.t} — {t(lang, 'now_' + statusAt(street.schedule, clock.t))}{/if}
 			<p>{street.note}</p>
+			{#if vp}
+				<table>
+					<caption>{vp.zone.label} · {t(lang, 'visitorRate')} (max {vp.price.max_hours} h)</caption>
+					<thead><tr>{#each Object.keys(vp.zone.visitor) as h}<th>{h} h</th>{/each}</tr></thead>
+					<tbody><tr>{#each Object.values(vp.zone.visitor) as v}<td>{v.toLocaleString(lang, { minimumFractionDigits: v % 1 ? 2 : 0 })} €</td>{/each}</tr></tbody>
+				</table>
+			{/if}
 			<div class="sub">{#each street.sources as s}<a href={s} target="_blank" rel="noopener noreferrer">{new URL(s).hostname}</a> {/each}· {t(lang, 'checked')} {street.checked}</div>
 		</section>
 	{/if}
@@ -43,6 +51,7 @@
 
 <style>
 	article { max-width: 44rem; margin: 0 auto; padding: 1rem; overflow: auto; height: 100%; box-sizing: border-box; }
+	table { border-collapse: collapse; margin: 0.4rem 0; font-size: 0.9rem; } caption { text-align: left; font-weight: 600; } th, td { border: 1px solid #cbd5e1; padding: 0.2rem 0.5rem; text-align: center; }
 	.street .sub { color: #4b5563; }
 	.street { background: #eff6ff; border-radius: 0.5rem; padding: 0.6rem; margin: 0.5rem 0; }
 	li { margin: 0.5rem 0; } .sub { color: #6b7280; font-size: 0.85rem; display: block; }
