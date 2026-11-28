@@ -2,7 +2,7 @@
 	import { page } from '$app/state';
 	import Seo from '$lib/components/Seo.svelte';
 	import { SITE_NAME } from '$lib/config';
-	import Map from '$lib/components/Map.svelte';
+	import { onMount } from 'svelte';
 	import FeeCalc from '$lib/components/FeeCalc.svelte';
 	import { placePoints } from '$lib/fee';
 	import { FEE_COLOR, nowStatus, type Place } from '$lib/places';
@@ -12,6 +12,15 @@
 
 	const lang = $derived(page.params.lang as Lang);
 	const types = ['garage', 'park_ride', 'mall', 'supermarket', 'municipal', 'other'];
+	// 地图（maplibre 约 200 KB+）延后到首屏绘制之后再加载，改善 LCP/TBT
+	let MapView = $state<typeof import('$lib/components/Map.svelte').default | null>(null);
+	onMount(() => {
+		const load = () => import('$lib/components/Map.svelte').then((m) => (MapView = m.default));
+		// 页面 load 之后、浏览器空闲时再加载；最迟 1.5 秒
+		const idle = () => ('requestIdleCallback' in window ? requestIdleCallback(load, { timeout: 1500 }) : setTimeout(load, 300));
+		if (document.readyState === 'complete') idle(); else addEventListener('load', idle, { once: true });
+		return () => removeEventListener('load', idle);
+	});
 	let type = $state('all');
 	let freeNow = $state(false);
 	let selectedId = $state<string | null>(null);
@@ -32,7 +41,7 @@
 </script>
 
 <Seo {lang} jsonld={{ '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, inLanguage: lang }} path="" title={SITE_NAME} description={t(lang, 'tagline')} />
-<Map {items} {onbounds} {selectedId} onselect={(id) => { selectedId = id; lsel = null; }} activeLayers={active} onzoom={(z) => (zoom = z)} onlayerselect={(layer, f) => { lsel = { layer, f }; selectedId = null; }} />
+{#if MapView}<MapView {items} {onbounds} {selectedId} onselect={(id) => { selectedId = id; lsel = null; }} activeLayers={active} onzoom={(z) => (zoom = z)} onlayerselect={(layer, f) => { lsel = { layer, f }; selectedId = null; }} />{/if}
 
 <div class="panel">
 	<div class="filters">

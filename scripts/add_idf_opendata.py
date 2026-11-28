@@ -66,7 +66,7 @@ for x in get("hds_rueil.json"):
     if not g or not t.startswith(("souterrain", "silo")): continue
     addr = " ".join(str(v) for v in (x.get("num_voie_2"), x.get("nom_voie")) if v)
     add({
-        "id": f"rueil-{x['objectid']}", "name": (x.get("nom") or "").strip(), "type": "garage", "lat": g["lat"], "lon": g["lon"],
+        "id": f"rueil-{x['objectid']}", "name": (x.get("nom") or "").strip() or "Parking souterrain", "type": "garage", "lat": g["lat"], "lon": g["lon"],
         "address": f"{addr}, Rueil-Malmaison" if addr else None, "commune": "Rueil-Malmaison", "dept": "92", "spaces": None, "operator": None,
         "fee": "free" if "gratuit" in t else "paid" if "payant" in t else "unknown", "rate": {}, "hours": None, "usage": None,
         "confidence": "medium", "sources": [SRC_PAGE["hds_rueil.json"]], "checked": TODAY, "geo": "source",

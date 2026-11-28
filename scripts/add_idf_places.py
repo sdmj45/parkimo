@@ -91,7 +91,7 @@ n = 0
 for x in get(INDIGO)["places"]:
     lat, lon = x["indicativePointLocation"]["coordinates"]
     if not (BBOX[0] <= lat <= BBOX[1] and BBOX[2] <= lon <= BBOX[3]): continue
-    if any(dist_m(lat, lon, p["lat"], p["lon"]) < 80 for p in garages): continue  # 已有更详细的来源，避免重复
+    if any(dist_m(lat, lon, p["lat"], p["lon"]) < 80 for p in places if p["type"] in ("garage", "park_ride")): continue  # 已有更详细的来源，避免重复
     sp = x.get("characteristics", {}).get("spacesTotal") or None
     places.append({
         "id": f"indigo-{x['id']}", "name": "Indigo " + x["name"][0]["string"].title(), "type": "garage", "lat": lat, "lon": lon,
