@@ -14,6 +14,10 @@ export const communes = (() => {
 		const slug = slugify(p.commune.replace(/（.*?）|\(.*?\)/g, ''));
 		if (slug && !m.has(slug)) m.set(slug, { slug, name: p.commune.replace(/（.*?）|\(.*?\)/g, '').trim() });
 	}
+	for (const r of streetRules as { scope: string }[]) {
+		const slug = slugify(r.scope);
+		if (!m.has(slug)) m.set(slug, { slug, name: r.scope });
+	}
 	return [...m.values()];
 })();
 
@@ -24,7 +28,7 @@ export const communeSlug = (commune?: string) => (commune ? slugify(commune.repl
 
 export const ALL_LANGS = LANGS;
 
-export type StreetRule = { id: string; scope: string; label: string; schedule: Schedule; note: string; sources: string[]; checked: string; confidence: string;
+export type StreetRule = { id: string; scope: string; label: string; schedule?: Schedule; note: string; sources: string[]; checked: string; confidence: string;
 	price?: { max_hours: number; step_minutes: number; source_date: string; zones: Record<string, { label: string; arr: number[]; visitor: Record<string, number> }>; resident_vl: { day: number; week: number } } };
 /** 路边规则按地点名前缀匹配（如 "Paris 8" → Paris） */
 export const streetRuleFor = (commune: string): StreetRule | undefined =>

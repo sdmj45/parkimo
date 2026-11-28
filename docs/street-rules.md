@@ -9,5 +9,12 @@
 - 未录入：voie mixte（黄点）细则、森林另有价目表。
 - 读取方式：2026-11-28 经用户授权，用 curl 低频读取 paris.fr 页面（robots.txt 无 Disallow），只记录事实和来源链接。
 
-## Val-de-Marne
-- 暂无结构化数据，见 PR 说明（市镇法令 PDF 需逐市取得）。
+## Val-de-Marne（2026-11-28，经用户授权读取各市官网，遵守 robots.txt，低频；Villejuif 按 Crawl-delay 10 秒）
+已录入（`street_rules.json`，仅文字规则，没有"现在状态"计算，因为分区地图无法结构化）：
+- **Arcueil**（置信度高，页面 2025-09-16）：绿区（RER 站附近）免费限半天，周一至周五 9–19；蓝区（商业街）免费限 1h30，周一至周六 9–18:30；其余车位不收费。——与第三方"收费"的说法相反，以官方为准。
+- **Villejuif**（中）：红/橙区周一至周六 9–19 收费，首 30 分钟免费，周日、节假日和 8 月免费；2€/小时，红区最长 2h30（16€），橙区最长 4h30（17€）；绿区何时收费官方页面日期互相矛盾（2026 年 9/10 月或 2027），已在说明里标注待核。居民月费两处文件不一致（28€ 与 35€），未录入。
+- **Créteil**（中，页面 2025-07-03）：Centre Ancien 周一至周五 9–19、周日上午 9–13 收费；其他分区和价格页面没写。
+
+未能录入（需用户处理）：
+- **Gentilly**：www.gentilly.fr 在本环境持续连不上（代理断开），第三方说法互相矛盾，未录入。
+- **Ivry-sur-Seine**（https://www.ivry94.fr/456/stationnement.htm）、**Vincennes**（https://www.vincennes.fr/mobilites-stationnement）、**Charenton**（https://www.charenton.fr/environnement/stationnement）、**Le Kremlin-Bicêtre、Vitry、其他市镇**：页面已找到但内容零散或需要读 PDF/地图，尚未整理。

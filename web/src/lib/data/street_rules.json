@@ -97,5 +97,43 @@
         "week": 9
       }
     }
+  },
+  {
+    "id": "arcueil-voirie",
+    "scope": "Arcueil",
+    "label": "Stationnement sur voirie à Arcueil",
+    "note": "Deux zones réglementées, gratuites mais limitées dans le temps : zone verte (près des gares RER) gratuite limitée à une demi-journée, du lundi au vendredi de 9h à 19h, illimitée avec le macaron résident gratuit ; zone bleue (axes commerçants) gratuite limitée à 1h30, du lundi au samedi de 9h à 18h30, macaron résident non valable. Les autres places ne sont pas réglementées. Les zones exactes se lisent sur les panneaux ou auprès de la mairie.",
+    "sources": [
+      "https://www.arcueil.fr/demarches-et-services/deplacements-et-stationnement/stationnement/reglementation-stationnement/"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "high",
+    "source_date": "2025-09-16"
+  },
+  {
+    "id": "villejuif-voirie",
+    "scope": "Villejuif",
+    "label": "Stationnement sur voirie à Villejuif",
+    "note": "Zones rouge et orange : payant du lundi au samedi de 9h à 19h ; première demi-heure gratuite ; gratuit le dimanche, les jours fériés et tout le mois d'août (page « En voiture »). Tarifs (dépliant sept. 2025) : 2 € la première heure, 16 € pour 2h30 maximum en zone rouge, 17 € pour 4h30 maximum en zone orange. Première heure gratuite le mercredi et le samedi de 8h à 13h dans certaines rues de marché. Zone verte : les pages de la ville donnent des dates différentes pour le passage au payant (septembre/octobre 2026 ou 2027) — à vérifier sur place. Pas d'abonnement résident en zone rouge.",
+    "sources": [
+      "https://www.villejuif.fr/au-quotidien/mobilites/en-voiture",
+      "https://www.villejuif.fr/mes-demarches/payer-son-stationnement",
+      "https://www.villejuif.fr/fileadmin/mediatheque/villejuif/Au-quotidien/mobilite/2025-09-stationnement-villejuif.pdf"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "medium",
+    "source_date": "2025-09"
+  },
+  {
+    "id": "creteil-voirie",
+    "scope": "Créteil",
+    "label": "Stationnement sur voirie à Créteil",
+    "note": "La ville compte plusieurs zones de stationnement payant sur voirie. Dans le quartier du Centre Ancien : payant du lundi au vendredi de 9h à 19h et le dimanche matin de 9h à 13h ; carte résident possible (une par habitation). Les autres zones et les tarifs ne sont pas détaillés sur la page officielle : à vérifier sur l'horodateur.",
+    "sources": [
+      "https://www.ville-creteil.fr/stationnement-reglemente"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "medium",
+    "source_date": "2025-07-03"
   }
 ]
