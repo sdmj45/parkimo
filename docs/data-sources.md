@@ -103,5 +103,11 @@
 | Toulouse | data.toulouse-metropole.fr（ODS）`parcs-de-stationnement`、`parkings-relais` | 15 个点，含价格与 gratuit 标志 |
 | Nantes | data.nantesmetropole.fr（ODS）`parkings-publics-nantes`、`parcs-relais-nantes-metropole`、`…tarification-horaire` | 6 个点（其余与 BNLS 重复）；价格按名称精确匹配 |
 | Lyon | download.data.grandlyon.com：WFS `parkings-des-operateurs-…`（含价格）+ `pvo_patrimoine_voirie.pvoparking`（收费类型 Gratuit/Payant/Zone bleue） | 891 个点 |
-- 未采集：Nice（opendata.nicecotedazur.org 是 CKAN，只有 2014 年的停车 GeoJSON，过旧）；Strasbourg、Bordeaux、Rennes、Angers 域名在本环境解析失败；Lille 门户已迁到 data.lillemetropole.fr（需放行）；Grenoble、Montpellier、Dijon 的 ODS 接口 404（门户不是该接口）。
-- 以上城市只给了停车场/P+R；路边车位和价格分区（如 Toulouse `stationnement-sur-voierie` 28961 条、Nantes `stationnement-nantes-zones`）未导入，需要另行建模。
+- 第二轮（门户地址经网页搜索确认并放行后）：Strasbourg（data.strasbourg.eu ODS `parkings`，38 条，去重后新增 16，无车位数/价格）、Montpellier（data.montpellier3m.fr CKAN：parkings en ouvrage + 轨道 P+R，大部分与 BNLS 重复，新增 2）、Lille（data.lillemetropole.fr geoserver OGC API：ilévia P+R 12 条，新增 7；停车场实时库接口返回 0 条，未用）。
+- 未采到：
+  - Bordeaux：Opendatasoft 数据中心上的「Parkings données techniques」（89 条）有车位数但**没有坐标**，路边/居民区数据集是线几何，未导入；data.gouv 另有 2024 年价格表，需要地址库做地理编码后才能用。
+  - Rennes：`api-parkings-rennes-metropole` 在中心上 0 条；`data.rennesmetropole.fr` 目录接口不通。
+  - Grenoble：新门户 data.grenoblealpesmetropole.fr 接口不通。
+  - Nice：opendata.nicecotedazur.org 是 CKAN，停车 GeoJSON 为 2014 年数据，太旧。
+  - Angers、Dijon 等未找到可用接口。
+- 以上城市只给了停车场/P+R；路边车位和价格分区（如 Toulouse `stationnement-sur-voierie` 28961 条、Nantes `stationnement-nantes-zones`、Bordeaux `bor_sigstapayant` 1117 段、Rennes `stationnement_payant_rennes`）未导入，需要另行建模。
