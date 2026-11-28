@@ -108,4 +108,4 @@ Cloudflare → Web Analytics 新建站点，把 token 设为构建变量 `VITE_C
 3. 数据库：`web/migrations/0003_photos.sql` 只新增 `photos` 表，部署时自动执行。
 4. 审核：上传后是"待审核"，在 `/admin` 页面底部"照片审核"里预览并通过后才公开；拒绝会同时删除 R2 里的文件（不可恢复）。
 
-限制与安全：每张 ≤3 MB；只收 JPEG/PNG/WebP，按文件头判断而不是客户端声明的类型；每人每天最多 5 张；每个地点最多展示 8 张；对外只提供已通过的图片，响应带 `nosniff` 和 `default-src 'none'`。照片没有做缩图和 EXIF 清理（Cloudflare 无服务器环境里没有图像处理库）：审核时请留意带定位信息的照片，需要的话后续可接 Cloudflare Images。
+限制与安全：每张 ≤3 MB；只收 JPEG/PNG/WebP，按文件头判断而不是客户端声明的类型；每人每天最多 5 张；每个地点最多展示 8 张；对外只提供已通过的图片，响应带 `nosniff` 和 `default-src 'none'`。隐私：浏览器上传前用 canvas 重新编码，去掉 EXIF（含 GPS）并把长边缩到 2048 px；服务端再检查一遍，带 EXIF/XMP/IPTC 的文件直接拒绝（422）。没有服务端缩图（Workers 里没有图像库）。

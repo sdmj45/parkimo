@@ -37,6 +37,8 @@ describe('照片上传与审核（本地 D1 + R2）', () => {
 		expect((await up(form('p1', JPEG), { cookie: session })).status).toBe(403);
 	});
 	it('按文件头判断类型：伪装成图片的文本被拒；超过 3 MB 被拒', async () => {
+		const withExif = new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0, 8, 0x45, 0x78, 0x69, 0x66, 0, 0, 0xff, 0xd9]);
+		expect((await up(form('p1', withExif))).status).toBe(422);
 		expect((await up(form('p1', new TextEncoder().encode('<script>alert(1)</script>'), 'x.jpg', 'image/jpeg'))).status).toBe(415);
 		expect((await up(form('p1', new Uint8Array(3 * 1024 * 1024 + 1).fill(0xff)))).status).toBe(413);
 		expect((await up(form('p1', new Uint8Array(0)))).status).toBe(413);
