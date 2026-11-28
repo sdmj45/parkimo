@@ -1,3 +1,4 @@
+declare const process: { env: Record<string, string | undefined> };
 import { defineConfig } from '@playwright/test';
 
 // 本地/云端：设置 PW_CHROMIUM=/opt/pw-browsers/chromium 使用预装浏览器；CI 里先 `npx playwright install chromium`
