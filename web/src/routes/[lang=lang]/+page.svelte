@@ -1,0 +1,48 @@
+<script lang="ts">
+	import { page } from '$app/state';
+	import Map from '$lib/components/Map.svelte';
+	import { places, FEE_COLOR } from '$lib/places';
+	import { t, type Lang } from '$lib/i18n';
+
+	const lang = $derived(page.params.lang as Lang);
+	const types = ['garage', 'park_ride', 'mall', 'supermarket', 'municipal'];
+	let type = $state('all');
+	let freeNow = $state(false);
+	let selectedId = $state<string | null>(null);
+
+	const items = $derived(places.filter((p) => (type === 'all' || p.type === type) && (!freeNow || p.fee === 'free')));
+	const selected = $derived(places.find((p) => p.id === selectedId));
+</script>
+
+<Map {items} {selectedId} onselect={(id) => (selectedId = id)} />
+
+<div class="panel">
+	<div class="filters">
+		<button class:on={type === 'all'} onclick={() => (type = 'all')}>{t(lang, 'all')}</button>
+		{#each types as k}
+			<button class:on={type === k} onclick={() => (type = k)}>{t(lang, k)}</button>
+		{/each}
+		<label><input type="checkbox" bind:checked={freeNow} /> {t(lang, 'freeNow')}</label>
+		<span class="count">{items.length} {t(lang, 'count')}</span>
+	</div>
+	{#if selected}
+		<div class="card">
+			<strong>{selected.name}</strong>
+			<span class="badge" style="background:{FEE_COLOR[selected.fee]}">{t(lang, selected.fee)}</span>
+			<div class="sub">{selected.address ?? selected.commune ?? ''}</div>
+			<a href="/{lang}/place/{selected.id}">{t(lang, 'details')} →</a>
+		</div>
+	{/if}
+</div>
+
+<style>
+	.panel { position: absolute; left: 0.5rem; right: 0.5rem; top: 0.5rem; max-width: 40rem; z-index: 2; display: flex; flex-direction: column; gap: 0.5rem; pointer-events: none; }
+	.filters, .card { background: #fff; border-radius: 0.5rem; padding: 0.5rem; box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); pointer-events: auto; }
+	.filters { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+	button { border: 1px solid #d1d5db; background: #fff; border-radius: 999px; padding: 0.25rem 0.7rem; cursor: pointer; font: inherit; font-size: 0.85rem; }
+	button.on { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+	label { font-size: 0.85rem; margin-left: 0.25rem; }
+	.count { font-size: 0.8rem; color: #6b7280; margin-left: auto; }
+	.badge { color: #fff; border-radius: 0.3rem; padding: 0.05rem 0.4rem; font-size: 0.75rem; margin-left: 0.4rem; }
+	.sub { color: #6b7280; font-size: 0.85rem; margin: 0.2rem 0; }
+</style>

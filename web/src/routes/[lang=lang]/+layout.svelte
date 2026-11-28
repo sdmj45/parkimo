@@ -1,0 +1,31 @@
+<script lang="ts">
+	import { page } from '$app/state';
+	import { LANGS, LANG_NAMES, t, type Lang } from '$lib/i18n';
+	import { SITE_NAME } from '$lib/config';
+
+	let { children } = $props();
+	const lang = $derived(page.params.lang as Lang);
+	const rest = $derived(page.url.pathname.replace(/^\/(fr|en|zh)/, ''));
+	$effect(() => { document.documentElement.lang = lang; });
+</script>
+
+<svelte:head><title>{SITE_NAME}</title><meta name="description" content={t(lang, 'tagline')} /></svelte:head>
+
+<header>
+	<a class="brand" href="/{lang}">🅿️ {SITE_NAME}</a>
+	<nav>
+		{#each LANGS as l}
+			<a href="/{l}{rest}" class:active={l === lang} hreflang={l}>{LANG_NAMES[l]}</a>
+		{/each}
+	</nav>
+</header>
+<main>{@render children()}</main>
+
+<style>
+	:global(body) { display: flex; flex-direction: column; }
+	header { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 1rem; background: #1d4ed8; flex: none; }
+	.brand { color: #fff; font-weight: 700; text-decoration: none; font-size: 1.1rem; }
+	nav a { color: #dbeafe; margin-left: 0.75rem; text-decoration: none; font-size: 0.9rem; }
+	nav a.active { color: #fff; font-weight: 700; }
+	main { flex: 1; min-height: 0; position: relative; }
+</style>

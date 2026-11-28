@@ -1,0 +1,48 @@
+<script lang="ts">
+	import { page } from '$app/state';
+	import { FEE_COLOR } from '$lib/places';
+	import { t, type Lang } from '$lib/i18n';
+	import { SITE_NAME } from '$lib/config';
+
+	let { data } = $props();
+	const p = $derived(data.place);
+	const lang = $derived(page.params.lang as Lang);
+	const na = $derived(t(lang, 'noData'));
+	const rates = $derived(Object.entries(p.rate ?? {}));
+	const host = (u: string) => { try { return new URL(u).hostname; } catch { return u; } };
+	const rateKey: Record<string, string> = { tarif_1h: 'h1', tarif_2h: 'h2', tarif_24h: 'h24' };
+</script>
+
+<svelte:head><title>{p.name} · {SITE_NAME}</title></svelte:head>
+
+<article>
+	<a href="/{lang}">← {t(lang, 'back')}</a>
+	<h1>{p.name} <span class="badge" style="background:{FEE_COLOR[p.fee]}">{t(lang, p.fee)}</span></h1>
+	<dl>
+		<dt>{t(lang, 'address')}</dt><dd>{p.address ?? na}{#if p.geo === 'geocoded-approx'} <em>({t(lang, 'approx')})</em>{/if}</dd>
+		<dt>{t(lang, 'spaces')}</dt><dd>{p.spaces ?? na}</dd>
+		<dt>{t(lang, 'hours')}</dt><dd>{p.hours ?? na}</dd>
+		<dt>{t(lang, 'operator')}</dt><dd>{p.operator ?? na}</dd>
+		{#if p.freeRule}<dt>{t(lang, 'rule')}</dt><dd>{p.freeRule}</dd>{/if}
+		<dt>{t(lang, 'rate')}</dt>
+		<dd>
+			{#if rates.length}{#each rates as [k, v]}<div>{t(lang, rateKey[k])}: {v} €</div>{/each}
+			{:else}{p.rateNote ?? na}{/if}
+		</dd>
+		{#if p.notes}<dt>{t(lang, 'notes')}</dt><dd>{p.notes}</dd>{/if}
+		<dt>{t(lang, 'confidence')}</dt><dd>{t(lang, p.confidence)}</dd>
+		<dt>{t(lang, 'checked')}</dt><dd>{p.checked || na}</dd>
+		<dt>{t(lang, 'sources')}</dt>
+		<dd>{#each p.sources as s}<div>{#if s.startsWith('http')}<a href={s} target="_blank" rel="noopener noreferrer">{host(s)}</a>{:else}{s}{/if}</div>{/each}</dd>
+	</dl>
+	<p class="fb">{t(lang, 'feedback')} — {t(lang, 'feedbackSoon')}</p>
+</article>
+
+<style>
+	article { max-width: 40rem; margin: 0 auto; padding: 1rem; overflow: auto; height: 100%; box-sizing: border-box; }
+	h1 { font-size: 1.4rem; }
+	.badge { color: #fff; border-radius: 0.3rem; padding: 0.1rem 0.5rem; font-size: 0.8rem; vertical-align: middle; }
+	dl { display: grid; grid-template-columns: 8rem 1fr; gap: 0.5rem 1rem; }
+	dt { color: #6b7280; } dd { margin: 0; }
+	.fb { color: #6b7280; font-size: 0.9rem; }
+</style>
