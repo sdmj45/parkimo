@@ -61,3 +61,12 @@ Cloudflare → Web Analytics 新建站点，把 token 设为构建变量 `VITE_C
 
 ## Google Search Console
 部署后用"网址前缀"验证站点，提交 `https://<站点>/sitemap.xml`。若选 HTML 标签验证，把 meta 标签加到 `Seo.svelte`；若用 DNS 验证则无需改代码。
+
+
+## 纠错批准后自动开 PR（可选）
+管理员在 /admin 采纳反馈时，可填一个白名单补丁（hours、fee、rateNote、spaces、address、freeRule、notes、operator、add_source）。后端通过 GitHub repository_dispatch 触发 `.github/workflows/apply-correction.yml`，工作流改 `places.json`、写 `data/corrections/<id>.json`，并开一个草稿 PR，必须人工审核后合并。
+
+需要在 Cloudflare Pages 的环境变量（Secret）里配置：
+- `GITHUB_TOKEN`：细粒度令牌，仅限本仓库，权限 Contents 读写（用于 dispatch）。
+- `GITHUB_REPO`：`sdmj45/parkimo`。
+未配置时只更新状态，不开 PR。注意：工作流用默认令牌开的 PR 不会自动跑 CI，合并前请手动触发一次。
