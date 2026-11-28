@@ -1,7 +1,7 @@
 // 停车到期提醒（本地通知）：数据只存在本机；到点由页面里的定时检查触发通知。
 // 局限：没有推送服务器，所以只有网页/PWA 开着（含后台标签页）时才会准时提醒；重新打开时会补发已过点的提醒。
 export type Reminder = { id: string; place: string; endAt: number; lead: number; fired?: boolean };
-const KEY = 'parkimo:reminders';
+const KEY = 'parking:reminders';
 export const LEADS = [5, 10, 15, 30];
 export const MAX_REMINDERS = 20;
 

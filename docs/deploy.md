@@ -1,7 +1,7 @@
 # 部署到 Cloudflare Pages
 
 ## 自动部署（推荐）：`.github/workflows/deploy.yml`
-每次合并到 `main`（或在 Actions 页手动运行）自动：创建 Pages 项目 `parkimo` 和 D1 数据库 `parkimo`（已存在则跳过）→ 执行 `web/migrations/` 里的迁移 → 构建 → 部署。仓库里没有下面两个 Secret 时，工作流会提示并成功跳过，不报错。
+每次合并到 `main`（或在 Actions 页手动运行）自动：创建 Pages 项目 `parking` 和 D1 数据库 `parking`（已存在则跳过）→ 执行 `web/migrations/` 里的迁移 → 构建 → 部署。仓库里没有下面两个 Secret 时，工作流会提示并成功跳过，不报错。
 
 ### 一次性准备（手机浏览器即可）
 1. **创建 API 令牌**：登录 dash.cloudflare.com → 右上角头像 → My Profile → API Tokens → Create Token → Create Custom Token。最小权限只需两项（都选 Account 级别、你的账户）：
@@ -9,7 +9,7 @@
    - Account → **D1** → Edit
    令牌只用来部署，不要加其他权限；创建后复制令牌（只显示一次），不要发到聊天里。
 2. **复制账户 ID**：dash.cloudflare.com 首页，账户名旁的菜单里 Copy account ID（或 Workers & Pages 概览页右侧）。
-3. **添加到 GitHub**：仓库 sdmj45/parkimo → Settings → Secrets and variables → Actions → New repository secret，添加：
+3. **添加到 GitHub**：仓库 sdmj45/parking → Settings → Secrets and variables → Actions → New repository secret，添加：
    - `CLOUDFLARE_API_TOKEN`
    - `CLOUDFLARE_ACCOUNT_ID`
 4. 到 Actions → Deploy to Cloudflare Pages → Run workflow 手动跑一次；成功后运行摘要里有 `*.pages.dev` 地址。
@@ -28,14 +28,14 @@
 > 首次部署后，Pages 项目的 D1 绑定（`DB`）由工作流通过运行时生成的 `wrangler.toml` 随部署一起提交，无需在控制台手动绑定。
 
 ## 手动部署（备选）
-1. Cloudflare 控制台 → Workers & Pages → Create → Pages → Connect to Git，选 `sdmj45/parkimo`。
+1. Cloudflare 控制台 → Workers & Pages → Create → Pages → Connect to Git，选 `sdmj45/parking`。
 2. 构建设置：Root directory `web`；Build command `npm run build`；Output directory `build`；环境变量 `NODE_VERSION=22`。
 3. 可选环境变量：`VITE_BRAND_NAME`（主品牌，默认为空；设置后站名显示为“<品牌> Stationnement / Parking / 停车”，未设置则只显示 Stationnement / Parking / 停车）、`VITE_PMTILES_URL`（Protomaps PMTiles 地址，上线前必须配置，否则用 OSM 开发瓦片）。
 4. 首次部署后得到 `*.pages.dev` 子域名；总域名确定后在 Pages → Custom domains 绑定子域名，无需改代码。
 5. 数据更新：运行 `python3 -I scripts/build_places.py`、`python3 -I scripts/add_idf_places.py` 后提交 `web/src/lib/data/places.json`。
 
 ## 纠错反馈（Pages Function + D1 + Turnstile）
-1. 创建 D1 数据库：`npx wrangler d1 create parkimo`，执行 `npx wrangler d1 execute parkimo --remote --file web/migrations/0001_feedback.sql`。
+1. 创建 D1 数据库：`npx wrangler d1 create parking`，执行 `npx wrangler d1 execute parking --remote --file web/migrations/0001_feedback.sql`。
 2. Pages 项目 → Settings → Bindings：添加 D1 绑定，变量名 `DB`。
 3. Cloudflare → Turnstile 新建站点，得到 Site key 和 Secret key。
 4. Pages 环境变量：`VITE_TURNSTILE_SITEKEY` = Site key（构建时）；`TURNSTILE_SECRET` = Secret key（Secret，运行时）。
@@ -45,7 +45,7 @@
 `.github/workflows/update-osm.yml` 每周一下载 Geofabrik 的法兰西岛数据并开 PR。首次使用需在仓库 Settings → Actions → General 勾选 "Allow GitHub Actions to create and approve pull requests"，可先手动运行（workflow_dispatch）验证。
 
 ## 站点地址与联系邮箱（SEO / 法律页）
-- 构建环境变量 `VITE_SITE_URL`：站点绝对地址（canonical、hreflang、sitemap 使用），上线后改成真实域名，默认 `https://parkimo.pages.dev`（占位）。
+- 构建环境变量 `VITE_SITE_URL`：站点绝对地址（canonical、hreflang、sitemap 使用），上线后改成真实域名，默认 `https://parking.pages.dev`（占位）。
 - `VITE_CONTACT_EMAIL`：法律页显示的联系邮箱，未设置则不显示。
 - sitemap：`/sitemap.xml`，robots：`/robots.txt`（构建时生成）。
 
@@ -68,14 +68,14 @@ Cloudflare → Web Analytics 新建站点，把 token 设为构建变量 `VITE_C
 
 需要在 GitHub 仓库的 Actions 设置里配置：
 - Secret `DISPATCH_TOKEN`：细粒度令牌，仅限本仓库，权限 Contents 读写（用于触发工作流；部署时写入 Pages 的 `GITHUB_TOKEN`）。
-- Variable `DISPATCH_REPO`：`sdmj45/parkimo`（部署时写入 Pages 的 `GITHUB_REPO`）。
+- Variable `DISPATCH_REPO`：`sdmj45/parking`（部署时写入 Pages 的 `GITHUB_REPO`）。
 未配置时只更新状态，不开 PR。注意：工作流用默认令牌开的 PR 不会自动跑 CI，合并前请手动触发一次。
 
 
 ## 命名与域名约定
 - 网站界面名 = 主品牌 + 用途：设置 GitHub Actions 仓库变量 `BRAND_NAME`（或 Cloudflare 构建变量 `VITE_BRAND_NAME`）即可，例如 `Ouvo` → “Ouvo Stationnement / Ouvo Parking / Ouvo 停车”。改一处全站生效（页头、title、OG 站名、manifest、数据署名、llms.txt）。
 - 子域名用 `parking.<主域名>`，其他网站同理（如 `wc.<主域名>`）。主域名确定后设置 `VITE_SITE_URL=https://parking.<主域名>`。
-- 仓库名、Pages 项目名、D1 库名仍是 parkimo（内部标识，不改）。
+- 仓库名、Pages 项目名、D1 库名仍是 parking（内部标识，不改）。
 
 ## 第二版功能开关（默认全部关闭）
 设置 GitHub Actions 仓库变量 `FEATURES`（构建变量 `VITE_FEATURES`），逗号分隔，例如 `favorites,remember`：
@@ -104,7 +104,7 @@ Cloudflare → Web Analytics 新建站点，把 token 设为构建变量 `VITE_C
 ### 照片上传（`photos`）
 依赖上面的登录配置（OAuth 应用、`OAUTH_*`/`GOOGLE_*` secrets、`SITE_URL`）。额外需要：
 1. Actions 变量 `FEATURES` 里加上 `photos`（例如 `reviews,photos`）。
-2. **Cloudflare API 令牌加上 R2 权限**（`Workers R2 Storage: Edit`），并在账户里开通 R2（免费额度够用，但首次需要在控制台点一下启用）。部署工作流会自动创建 R2 桶 `parkimo-photos` 并绑定为 `PHOTOS`；创建失败会在日志里提示，不会中断部署。
+2. **Cloudflare API 令牌加上 R2 权限**（`Workers R2 Storage: Edit`），并在账户里开通 R2（免费额度够用，但首次需要在控制台点一下启用）。部署工作流会自动创建 R2 桶 `parking-photos` 并绑定为 `PHOTOS`；创建失败会在日志里提示，不会中断部署。
 3. 数据库：`web/migrations/0003_photos.sql` 只新增 `photos` 表，部署时自动执行。
 4. 审核：上传后是"待审核"，在 `/admin` 页面底部"照片审核"里预览并通过后才公开；拒绝会同时删除 R2 里的文件（不可恢复）。
 

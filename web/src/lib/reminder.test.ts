@@ -27,7 +27,7 @@ describe('停车到期提醒', () => {
 		const r = addReminder('A', T0 + 3_600_000, 5, T0)!;
 		removeReminder(r.id);
 		expect(reminders()).toEqual([]);
-		store.set('parkimo:reminders', 'not json');
+		store.set('parking:reminders', 'not json');
 		expect(reminders()).toEqual([]);
 	});
 });

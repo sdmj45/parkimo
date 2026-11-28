@@ -5,7 +5,7 @@ const get = <T>(k: string, d: T): T => {
 const set = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 忽略 */ } };
 
 export type Fav = { id: string; name: string };
-const FAV = 'parkimo:favs';
+const FAV = 'parking:favs';
 export const MAX_FAVS = 200;
 export const favorites = (): Fav[] => get<Fav[]>(FAV, []).filter((f) => f && typeof f.id === 'string' && typeof f.name === 'string');
 export const isFavorite = (id: string) => favorites().some((f) => f.id === id);
@@ -18,7 +18,7 @@ export function toggleFavorite(f: Fav): boolean {
 }
 
 export type View = { lng: number; lat: number; zoom: number };
-const VIEW = 'parkimo:view';
+const VIEW = 'parking:view';
 export const lastView = (): View | null => {
 	const v = get<Partial<View> | null>(VIEW, null);
 	return v && Number.isFinite(v.lng) && Number.isFinite(v.lat) && Number.isFinite(v.zoom) && v.zoom! >= 3 && v.zoom! <= 20 ? (v as View) : null;

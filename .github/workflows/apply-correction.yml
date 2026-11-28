@@ -23,8 +23,8 @@ jobs:
           FB_ID: ${{ github.event.client_payload.id }}
         run: |
           [[ "$FB_ID" =~ ^[0-9]+$ ]] || { echo "bad id"; exit 1; }
-          git config user.name "parkimo-bot"
-          git config user.email "parkimo-bot@users.noreply.github.com"
+          git config user.name "parking-bot"
+          git config user.email "parking-bot@users.noreply.github.com"
           git checkout -b "correction/feedback-$FB_ID"
           git add -A data/corrections web/src/lib/data/places.json
           git commit -m "纠错 #$FB_ID"

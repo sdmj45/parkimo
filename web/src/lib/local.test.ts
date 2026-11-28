@@ -17,9 +17,9 @@ describe('收藏', () => {
 		expect(favorites()).toHaveLength(MAX_FAVS);
 		expect(favorites()[0].id).toBe('p' + (MAX_FAVS + 4));
 	});
-	it('损坏的存储内容被忽略', () => { store.set('parkimo:favs', '{bad'); expect(favorites()).toEqual([]); store.set('parkimo:favs', '[1,{"id":"x","name":"X"}]'); expect(favorites()).toEqual([{ id: 'x', name: 'X' }]); });
+	it('损坏的存储内容被忽略', () => { store.set('parking:favs', '{bad'); expect(favorites()).toEqual([]); store.set('parking:favs', '[1,{"id":"x","name":"X"}]'); expect(favorites()).toEqual([{ id: 'x', name: 'X' }]); });
 });
 describe('记住地图位置', () => {
 	it('保存与读取', () => { saveView({ lng: 2.3, lat: 48.8, zoom: 12 }); expect(lastView()).toEqual({ lng: 2.3, lat: 48.8, zoom: 12 }); });
-	it('非法值返回 null', () => { store.set('parkimo:view', JSON.stringify({ lng: 'x', lat: 1, zoom: 12 })); expect(lastView()).toBeNull(); store.set('parkimo:view', JSON.stringify({ lng: 1, lat: 1, zoom: 99 })); expect(lastView()).toBeNull(); });
+	it('非法值返回 null', () => { store.set('parking:view', JSON.stringify({ lng: 'x', lat: 1, zoom: 12 })); expect(lastView()).toBeNull(); store.set('parking:view', JSON.stringify({ lng: 1, lat: 1, zoom: 99 })); expect(lastView()).toBeNull(); });
 });
