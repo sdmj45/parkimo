@@ -4,7 +4,7 @@ export const LANG_NAMES: Record<Lang, string> = { fr: 'Français', en: 'English'
 
 const dict = {
 	fr: {
-		tagline: 'Trouvez où vous garer, gratuitement ou pas', all: 'Tous', garage: 'Parkings couverts', mall: 'Centres commerciaux',
+		tagline: 'Trouvez où vous garer, gratuitement ou pas', all: 'Tous', garage: 'Parkings couverts', park_ride: 'Parkings-relais', mall: 'Centres commerciaux',
 		supermarket: 'Supermarchés', municipal: 'Parkings municipaux', other: 'Autres', freeNow: 'Gratuit maintenant', 
 		free: 'Gratuit', conditional: 'Gratuit sous conditions', paid: 'Payant', unknown: 'À vérifier',
 		spaces: 'Places', hours: 'Horaires', rate: 'Tarifs', rule: 'Règle de gratuité', operator: 'Exploitant', address: 'Adresse',
@@ -13,7 +13,7 @@ const dict = {
 		count: 'lieux affichés', h1: 'Tarif 1 h', h2: 'Tarif 2 h', h24: 'Tarif 24 h', feedback: 'Signaler une erreur', feedbackSoon: 'Le formulaire de correction arrive bientôt.'
 	},
 	en: {
-		tagline: 'Find where to park, free or not', all: 'All', garage: 'Car parks', mall: 'Shopping centres',
+		tagline: 'Find where to park, free or not', all: 'All', garage: 'Car parks', park_ride: 'Park & Ride', mall: 'Shopping centres',
 		supermarket: 'Supermarkets', municipal: 'Municipal car parks', other: 'Other', freeNow: 'Free now',
 		free: 'Free', conditional: 'Free with conditions', paid: 'Paid', unknown: 'To be verified',
 		spaces: 'Spaces', hours: 'Hours', rate: 'Rates', rule: 'Free parking rule', operator: 'Operator', address: 'Address',
@@ -22,7 +22,7 @@ const dict = {
 		count: 'places shown', h1: '1 h rate', h2: '2 h rate', h24: '24 h rate', feedback: 'Report an error', feedbackSoon: 'The correction form is coming soon.'
 	},
 	zh: {
-		tagline: '找到能停车的地方，免费或收费一目了然', all: '全部', garage: '停车场库', mall: '商场',
+		tagline: '找到能停车的地方，免费或收费一目了然', all: '全部', garage: '停车场库', park_ride: '换乘停车场 P+R', mall: '商场',
 		supermarket: '超市', municipal: '市政停车场', other: '其他', freeNow: '现在免费',
 		free: '免费', conditional: '有条件免费', paid: '收费', unknown: '待核实',
 		spaces: '车位数', hours: '开放时间', rate: '价格', rule: '免费规则', operator: '运营方', address: '地址',
