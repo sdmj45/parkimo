@@ -45,6 +45,7 @@ for f in json.load(open(sys.argv[1], encoding="utf-8"))["features"]:
         "sources": [f"https://www.openstreetmap.org/{oid}"],
         "checked": os.environ.get("OSM_DATE", ""), "geo": "source", "notes": "OSM (ODbL)",
     })
+    places[-1] = {k: v for k, v in places[-1].items() if v is not None and v != ""}  # 去掉空字段，控制全国数据体积
     added += 1
 json.dump(places, open(F, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 print(len(places), "places; OSM 新增", added)
