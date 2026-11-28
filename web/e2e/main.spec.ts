@@ -72,3 +72,13 @@ test('收藏：在详情页收藏，收藏页能看到并可取消（功能开�
 	await page.getByRole('button', { name: /Retirer/ }).click();
 	await expect(page.getByText('Aucun favori')).toBeVisible();
 });
+
+test('到期提醒：设置后在页面显示，并保存在本机（功能开启时）', async ({ page, context }) => {
+	await context.grantPermissions(['notifications']);
+	await page.goto('/fr/place/paris-75107-P-060');
+	await page.getByRole('button', { name: /Activer le rappel/ }).click();
+	await expect(page.locator('.rem [role=status]')).toContainText('Rappel enregistré');
+	await expect(page.locator('.rem')).toContainText('Invalides');
+	const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('parkimo:reminders') || '[]'));
+	expect(stored).toHaveLength(1);
+});

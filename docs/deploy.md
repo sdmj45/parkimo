@@ -83,3 +83,6 @@ Cloudflare → Web Analytics 新建站点，把 token 设为构建变量 `VITE_C
 - `remember`：记住地图上次停留的位置（本机）。
 - `reminders`、`reviews`、`photos`：见下文各节（服务端部分另需 Pages 环境变量 `FEATURES`，同样逗号分隔）。
 功能关闭时界面上完全看不到入口，服务端接口一律返回 404。
+
+### 停车到期提醒（`reminders`）
+用浏览器本地通知，不需要服务器配置。局限：没有推送服务器，只有网页或 PWA 开着（含后台标签页）时才会准点提醒；重新打开时会补发已过点的提醒。需要真机确认：iOS 要先"添加到主屏幕"才支持网页通知。以后如需关屏后也准时提醒，要加 Web Push 服务（VAPID 密钥 + Cloudflare Worker 定时），目前未做。
