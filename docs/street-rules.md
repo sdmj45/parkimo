@@ -30,10 +30,18 @@
 - **Nogent-sur-Marne**（低，2023 年试行方案传单）：红/黄/蓝区周一至周六 9–19，周日、节假日、8 月自由；无价格。
 - **Alfortville**（低）：官方信函称自 2024-09-02 起全市为规则停车区；时段与价格官方文件未写。
 
+第五轮（同日）：
+- **Cachan**（高）：红区周一至周六 9–19，2h 4€（2h10 起 14–34€）；蓝区 1h30 免费；绿区半天免费；PMR 免费。
+- **Villeneuve-Saint-Georges**（高）：橙/绿区周一、二、四、五 9–12、14–19，周三、周六 14–19 收费；橙区首 30 分钟免费，2h 2€；绿区（RER D 停车场）2h 2€、日 8€、周 20€。
+- **Thiais**（高）：路边不收费，隔半月换边停车；市场广场地下停车场为蓝区。
+
 未能录入（需用户处理）：
 - 官网在本环境连不上（代理断开）：**Gentilly**（www.gentilly.fr）、**Le Kremlin-Bicêtre**（www.ville-kb.fr）、**Fontenay-sous-Bois**（www.fontenay-sous-bois.fr，另有 https://mesdemarches.fontenay-sous-bois.fr/）、**Italie 2**（italie2.com）。
 - 官网拒绝自动访问（Cloudflare 403，不绕过）：**Champigny-sur-Marne**（https://www.champigny94.fr/la-ville-et-ses-projets/deplacements-transports）。搜索摘要称"全市地面停车免费，部分中心区为蓝区"，仅供线索，未录入。
 - **Vitry-sur-Seine**：未找到收费规则页，入口 https://www.vitry94.fr/carrefours/deplacements/。
 - **Choisy-le-Roi、Orly**：搜索未找到官方收费规则页（仅第三方站点，不采用）；官网入口 https://www.choisyleroi.fr/ 、 https://www.ville-orly.fr/ 。
-- **Cachan、Fresnes、L'Haÿ-les-Roses、Thiais、Villeneuve-Saint-Georges、Sucy-en-Brie** 及其余小市镇（Bry、Le Plessis-Trévise、Boissy、Chevilly-Larue 等）：官网域名未放行/未读取，需用户在环境网络白名单放行后再读。
+- **L'Haÿ-les-Roses**（https://www.lhaylesroses.fr/cadre-de-vie/stationnement ）：站点要求浏览器验证，不绕过。
+- **Sucy-en-Brie**（https://www.ville-sucy.fr/mon-quotidien/le-stationnement-parking ）：防机器人拦截（418），不绕过。
+- **Fresnes**（https://www.fresnes94.fr/ ）：robots.txt 限制较多，未读取。
+- **Chevilly-Larue、Bry-sur-Marne、Boissy-Saint-Léger**：猜测的域名连不上，需用户提供官网地址；Bonneuil（www.ville-bonneuil.fr）robots 禁止 PDF，页面未检索到停车规则。
 - 商超里仍为"低/中"置信度、官方页没有停车信息的：Val de Fontenay（fontenay.aushopping.com 页面无停车内容）、Westfield Les Ulis 2（官方 services/parking 页为空）、Quais d'Ivry、Carrefour Market Vitry、Lidl/Leclerc Gentilly。
