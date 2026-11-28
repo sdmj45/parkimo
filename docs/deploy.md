@@ -20,3 +20,10 @@
 - 构建环境变量 `VITE_SITE_URL`：站点绝对地址（canonical、hreflang、sitemap 使用），上线后改成真实域名，默认 `https://parkimo.pages.dev`（占位）。
 - `VITE_CONTACT_EMAIL`：法律页显示的联系邮箱，未设置则不显示。
 - sitemap：`/sitemap.xml`，robots：`/robots.txt`（构建时生成）。
+
+## 管理后台（/admin，最多 2 位管理员）
+1. Cloudflare Zero Trust → Access → Applications → 新建 Self-hosted 应用，保护路径 `/admin*` 和 `/api/admin/*`；策略只允许两位管理员邮箱。
+2. 记下应用的 **AUD tag** 与 Team domain（`xxx.cloudflareaccess.com`）。
+3. Pages 项目环境变量：`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD`、`ADMIN_EMAILS`（逗号分隔，最多取前 2 个）。
+4. 函数会校验 Access 签发的 JWT（签名、aud、iss、过期、邮箱）；任一变量缺失一律 503。
+5. 后台只改反馈状态（new/accepted/rejected）；采纳后的数据改动仍由人工写入 CSV/places.json。
