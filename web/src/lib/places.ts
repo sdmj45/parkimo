@@ -1,5 +1,3 @@
-import data from './data/places.json';
-import { BBOX } from './config';
 import { statusAt, type Schedule, type Status } from './rules';
 
 export type Place = {
@@ -9,9 +7,6 @@ export type Place = {
 	confidence: 'high' | 'medium' | 'low'; sources: string[]; checked?: string; notes?: string | null; geo?: string;
 	schedule?: Schedule;
 };
-export const places = (data as Place[]).filter(
-	(p) => p.lat >= BBOX.south && p.lat <= BBOX.north && p.lon >= BBOX.west && p.lon <= BBOX.east
-);
 export const FEE_COLOR: Record<string, string> = { free: '#15803d', conditional: '#b45309', paid: '#dc2626', unknown: '#6b7280' };
 
 /** 现在的状态：有结构化规则按规则算；否则仅在 fee 为 free/paid 时沿用；其余一律 unknown（不猜测） */

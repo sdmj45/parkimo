@@ -1,4 +1,4 @@
-import { places } from '$lib/places';
+import { detailPlaces as places } from '$lib/server/places';
 export const prerender = true;
 export const GET = () =>
 	new Response(JSON.stringify({

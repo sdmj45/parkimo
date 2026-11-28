@@ -3,7 +3,8 @@
 	import Seo from '$lib/components/Seo.svelte';
 	import { SITE_NAME } from '$lib/config';
 	import Map from '$lib/components/Map.svelte';
-	import { places, FEE_COLOR, nowStatus } from '$lib/places';
+	import { FEE_COLOR, nowStatus, type Place } from '$lib/places';
+	import { placesIn, PLACES_MIN_ZOOM } from '$lib/placeTiles';
 	import { t, type Lang } from '$lib/i18n';
 	import { LAYERS, LAYER_COLOR, LAYER_MIN_ZOOM, type LayerName, type LayerFeature } from '$lib/layers';
 
@@ -17,12 +18,19 @@
 	let lsel = $state<{ layer: LayerName; f: LayerFeature } | null>(null);
 	const toggle = (l: LayerName) => (active = active.includes(l) ? active.filter((x) => x !== l) : [...active, l]);
 
+	let loadedPlaces = $state<Record<string, Place>>({});
+	async function onbounds(b: [number, number, number, number], z: number) {
+		if (z < PLACES_MIN_ZOOM) return;
+		const list = await placesIn(b);
+		if (list.some((p) => !(p.id in loadedPlaces))) loadedPlaces = { ...loadedPlaces, ...Object.fromEntries(list.map((p) => [p.id, p])) };
+	}
+	const places = $derived(Object.values(loadedPlaces));
 	const items = $derived(places.filter((p) => (type === 'all' || p.type === type) && (!freeNow || nowStatus(p) === 'free')));
 	const selected = $derived(places.find((p) => p.id === selectedId));
 </script>
 
 <Seo {lang} jsonld={{ '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, inLanguage: lang }} path="" title={SITE_NAME} description={t(lang, 'tagline')} />
-<Map {items} {selectedId} onselect={(id) => { selectedId = id; lsel = null; }} activeLayers={active} onzoom={(z) => (zoom = z)} onlayerselect={(layer, f) => { lsel = { layer, f }; selectedId = null; }} />
+<Map {items} {onbounds} {selectedId} onselect={(id) => { selectedId = id; lsel = null; }} activeLayers={active} onzoom={(z) => (zoom = z)} onlayerselect={(layer, f) => { lsel = { layer, f }; selectedId = null; }} />
 
 <div class="panel">
 	<div class="filters">
@@ -36,6 +44,7 @@
 		{/each}
 		<span class="count">{items.length} {t(lang, 'count')}</span>
 	</div>
+	{#if zoom < PLACES_MIN_ZOOM}<div class="card sub">{t(lang, 'zoomPlaces')}</div>{/if}
 	{#if active.length && zoom < LAYER_MIN_ZOOM}<div class="card sub">{t(lang, 'zoomHint')}</div>{/if}
 	{#if lsel}
 		{@const f = lsel.f}
@@ -56,7 +65,7 @@
 			<strong>{selected.name}</strong>
 			<span class="badge" style="background:{FEE_COLOR[selected.fee]}">{t(lang, selected.fee)}</span>
 			<div class="sub">{selected.address ?? selected.commune ?? ''}</div>
-			<a href="/{lang}/place/{selected.id}">{t(lang, 'details')} →</a>
+			{#if !selected.id.startsWith('osm-')}<a href="/{lang}/place/{selected.id}">{t(lang, 'details')} →</a>{:else if selected.sources?.[0]}<a href={selected.sources[0]} target="_blank" rel="noopener">OpenStreetMap →</a>{/if}
 		</div>
 	{/if}
 </div>

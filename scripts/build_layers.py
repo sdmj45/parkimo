@@ -4,13 +4,13 @@
   irve.csv     = 全国 IRVE 静态库（data.gouv.fr，Licence Ouverte v2.0 Etalab）
   paris_sp.json= 巴黎路边车位导出（regpri 为 GIG/GIC、LIVRAISON；opendata.paris.fr，ODbL）
 分块：0.05° 网格，文件名 {cx}_{cy}.json，cx=floor(lon/0.05)，cy=floor(lat/0.05)。
-范围与站点 BBOX 一致（巴黎+Val-de-Marne）；数据不确定的字段留空，不猜测。"""
+范围与站点 BBOX 一致（整个法兰西岛大区）；paris_sp.json 传 - 时保留已有的 pmr/delivery 图层（仅巴黎有数据）；数据不确定的字段留空，不猜测。"""
 import csv, json, math, os, shutil, sys
 from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "web/static/layers")
-BBOX = (48.69, 48.91, 2.22, 2.62)  # 南,北,西,东；与 web/src/lib/config.ts 保持一致
+BBOX = (48.10, 49.25, 1.40, 3.56)  # 南,北,西,东（法兰西岛大区）；与 web/src/lib/config.ts 保持一致
 CELL = 0.05
 csv.field_size_limit(10**9)
 
@@ -70,10 +70,14 @@ def write(layer, feats):
 
 if __name__ == "__main__":
     irve, sp = sys.argv[1], sys.argv[2]
-    idx = {"cell": CELL, "layers": {
-        "ev": write("ev", ev(irve)),
-        "pmr": write("pmr", paris(sp, "GIG/GIC", "pmr")),
-        "delivery": write("delivery", paris(sp, "LIVRAISON", "liv")),
-    }}
+    if sp == "-":
+        old = json.load(open(os.path.join(OUT, "index.json")))["layers"]
+        idx = {"cell": CELL, "layers": {"ev": write("ev", ev(irve)), "pmr": old["pmr"], "delivery": old["delivery"]}}
+    else:
+        idx = {"cell": CELL, "layers": {
+            "ev": write("ev", ev(irve)),
+            "pmr": write("pmr", paris(sp, "GIG/GIC", "pmr")),
+            "delivery": write("delivery", paris(sp, "LIVRAISON", "liv")),
+        }}
     json.dump(idx, open(os.path.join(OUT, "index.json"), "w"), separators=(",", ":"))
     print({k: v["count"] for k, v in idx["layers"].items()})

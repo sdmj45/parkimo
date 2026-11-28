@@ -1,4 +1,4 @@
-import { places } from '$lib/places';
+import { detailPlaces as places } from '$lib/server/places';
 export const prerender = true;
 const cols = ['id', 'name', 'type', 'lat', 'lon', 'address', 'commune', 'dept', 'spaces', 'operator', 'fee', 'freeRule', 'rateNote', 'hours', 'confidence', 'sources', 'checked'] as const;
 const cell = (v: unknown) => {
