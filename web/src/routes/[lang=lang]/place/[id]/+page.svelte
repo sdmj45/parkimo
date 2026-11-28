@@ -8,6 +8,7 @@
 	import FeedbackForm from '$lib/components/FeedbackForm.svelte';
 	import Seo from '$lib/components/Seo.svelte';
 	import FeeCalc from '$lib/components/FeeCalc.svelte';
+	import FavoriteButton from '$lib/components/FavoriteButton.svelte';
 	import { placePoints, rateLabel, RATE_H } from '$lib/fee';
 	import { SITE_URL } from '$lib/config';
 	import { communeSlug } from '$lib/seo';
@@ -41,6 +42,7 @@
 	{#if p.commune && communeSlug(p.commune)}<div><a href="/{lang}/parking/{communeSlug(p.commune)}">{t(lang, 'parkingIn')} {p.commune}</a></div>{/if}
 	<h1>{p.name} <span class="badge" style="background:{FEE_COLOR[p.fee]}">{t(lang, p.fee)}</span></h1>
 	<p class="now">{#if st}{t(lang, 'now_' + st)}{/if}{#if nc} · {t(lang, 'until')} {fmtTime(nc.at)} ({t(lang, 'now_' + nc.status)}){/if}</p>
+	<FavoriteButton id={p.id} name={p.name} {lang} />
 	<dl>
 		<dt>{t(lang, 'address')}</dt><dd>{p.address ?? na}{#if p.geo === 'geocoded-approx'} <em>({t(lang, 'approx')})</em>{/if}</dd>
 		<dt>{t(lang, 'spaces')}</dt><dd>{p.spaces ?? na}</dd>

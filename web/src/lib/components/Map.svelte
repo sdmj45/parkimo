@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { feature } from '$lib/features';
+	import { lastView, saveView } from '$lib/local';
 	import { onMount } from 'svelte';
 	import * as maplibregl from 'maplibre-gl';
 	import 'maplibre-gl/dist/maplibre-gl.css';
@@ -53,12 +55,13 @@
 	}
 
 	onMount(() => {
+		const start = feature('remember') ? lastView() : null;
 		const protocol = new Protocol();
 		maplibregl.addProtocol('pmtiles', protocol.tile);
 		map = new maplibregl.Map({
 			container: el,
-			center: MAP_CENTER,
-			zoom: 11.5,
+			center: start ? [start.lng, start.lat] : MAP_CENTER,
+			zoom: start ? start.zoom : 11.5,
 			style: baseStyle()
 		});
 		map.addControl(new maplibregl.NavigationControl(), 'top-right');
@@ -80,6 +83,7 @@
 			}
 			ready = true;
 			map!.on('moveend', refreshLayers);
+			if (feature('remember')) map!.on('moveend', () => { const c = map!.getCenter(); saveView({ lng: c.lng, lat: c.lat, zoom: map!.getZoom() }); });
 			refreshLayers();
 			map!.on('click', 'places', (e) => { const id = e.features?.[0]?.properties?.id; if (id) onselect(id); });
 			map!.on('mouseenter', 'places', () => (map!.getCanvas().style.cursor = 'pointer'));

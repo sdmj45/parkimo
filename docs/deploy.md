@@ -76,3 +76,10 @@ Cloudflare → Web Analytics 新建站点，把 token 设为构建变量 `VITE_C
 - 网站界面名 = 主品牌 + 用途：设置 GitHub Actions 仓库变量 `BRAND_NAME`（或 Cloudflare 构建变量 `VITE_BRAND_NAME`）即可，例如 `Ouvo` → “Ouvo Stationnement / Ouvo Parking / Ouvo 停车”。改一处全站生效（页头、title、OG 站名、manifest、数据署名、llms.txt）。
 - 子域名用 `parking.<主域名>`，其他网站同理（如 `wc.<主域名>`）。主域名确定后设置 `VITE_SITE_URL=https://parking.<主域名>`。
 - 仓库名、Pages 项目名、D1 库名仍是 parkimo（内部标识，不改）。
+
+## 第二版功能开关（默认全部关闭）
+设置 GitHub Actions 仓库变量 `FEATURES`（构建变量 `VITE_FEATURES`），逗号分隔，例如 `favorites,remember`：
+- `favorites`：收藏（存在本机浏览器，不需要登录；导航出现"我的收藏"，详情页和地图卡片出现收藏按钮）。
+- `remember`：记住地图上次停留的位置（本机）。
+- `reminders`、`reviews`、`photos`：见下文各节（服务端部分另需 Pages 环境变量 `FEATURES`，同样逗号分隔）。
+功能关闭时界面上完全看不到入口，服务端接口一律返回 404。

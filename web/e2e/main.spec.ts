@@ -60,3 +60,15 @@ test('离线：访问过首页后断网仍可打开', async ({ page, context }) 
 	await expect(page.locator('body')).toContainText(/Stationnement|parking/i);
 	await context.setOffline(false);
 });
+
+test('收藏：在详情页收藏，收藏页能看到并可取消（功能开启时）', async ({ page }) => {
+	await page.goto('/fr/place/paris-75107-P-060');
+	const btn = page.locator('button.fav');
+	await expect(btn).toHaveAttribute('aria-pressed', 'false');
+	await btn.click();
+	await expect(btn).toHaveAttribute('aria-pressed', 'true');
+	await page.goto('/fr/favorites');
+	await expect(page.getByRole('link', { name: 'Invalides' })).toBeVisible();
+	await page.getByRole('button', { name: /Retirer/ }).click();
+	await expect(page.getByText('Aucun favori')).toBeVisible();
+});
