@@ -19,6 +19,8 @@
     "vite": "^8.4.0"
   },
   "dependencies": {
-    "maplibre-gl": "^6.20.0"
+    "maplibre-gl": "^6.20.0",
+    "pmtiles": "^4.5.0",
+    "protomaps-themes-base": "^4.5.0"
   }
 }

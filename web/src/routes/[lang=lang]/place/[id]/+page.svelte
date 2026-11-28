@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import { FEE_COLOR } from '$lib/places';
 	import { t, type Lang } from '$lib/i18n';
+	import FeedbackForm from '$lib/components/FeedbackForm.svelte';
 	import { SITE_NAME } from '$lib/config';
 
 	let { data } = $props();
@@ -35,7 +36,7 @@
 		<dt>{t(lang, 'sources')}</dt>
 		<dd>{#each p.sources as s}<div>{#if s.startsWith('http')}<a href={s} target="_blank" rel="noopener noreferrer">{host(s)}</a>{:else}{s}{/if}</div>{/each}</dd>
 	</dl>
-	<p class="fb">{t(lang, 'feedback')} — {t(lang, 'feedbackSoon')}</p>
+	<FeedbackForm placeId={p.id} {lang} />
 </article>
 
 <style>
@@ -44,5 +45,4 @@
 	.badge { color: #fff; border-radius: 0.3rem; padding: 0.1rem 0.5rem; font-size: 0.8rem; vertical-align: middle; }
 	dl { display: grid; grid-template-columns: 8rem 1fr; gap: 0.5rem 1rem; }
 	dt { color: #6b7280; } dd { margin: 0; }
-	.fb { color: #6b7280; font-size: 0.9rem; }
 </style>
