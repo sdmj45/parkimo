@@ -8,6 +8,7 @@ export interface AdminEnv {
 	ACCESS_TEAM_DOMAIN?: string;
 	ACCESS_AUD?: string;
 	ADMIN_EMAILS?: string;
+	FEATURES?: string;
 }
 
 const b64 = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
