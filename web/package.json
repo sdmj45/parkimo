@@ -11,9 +11,11 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "predev": "node scripts/build-place-tiles.mjs",
     "prebuild": "node scripts/build-place-tiles.mjs",
-    "precheck": "node scripts/build-place-tiles.mjs"
+    "precheck": "node scripts/build-place-tiles.mjs",
+    "e2e": "playwright test --trace off"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "@sveltejs/adapter-static": "^4.0.1",
     "@sveltejs/kit": "^3.4.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
