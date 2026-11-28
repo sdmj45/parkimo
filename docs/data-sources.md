@@ -74,3 +74,7 @@
 | Geofabrik、Overpass | 不可达（OSM 靠 `update-osm.yml`） |
 | www.versailles.fr（stationnements-et-parkings/tarifs-de-stationnement.htm）、www.nanterre.fr（payer-son-stationnement-a-nanterre）、ville-saint-denis.fr（stationner-à-saint-denis、stationnement-à-la-plaine）、www.seineouest.fr（Guide_stationnement_MEU_2026.pdf，Boulogne-Billancourt 等） | 域名不在允许列表；第三方网页对时段/价格互相矛盾，**不采用**，待放行后读取官方页 |
 | Argenteuil、Montreuil、Courbevoie 等其他城市官网、商场官网 | 同上，未读取 |
+
+### 商场官网补读（域名放行后）
+- Val d'Europe（Klépierre 官方页）：7000 车位免费，新增；坐标取自页面。Westfield Les Ulis 2 官方页只写 2500 车位（纠正原 3200），免费规则改为"未写，待核实"；Bercy 2 官方页确认 2300 位、免费 3 小时、周一至周六 7–22 点，置信度升为高。
+- 仍读不到：Évry 2（重定向到 lespotevry.fr，未放行）、Bay 2（重定向到 centre-commercial.fr）、Les 3 Fontaines（403）、Paris Nord 2、Les Arcades、Les Passages、So Ouest、Vill'up、Aéroville 自有站、Bobigny 2、Val de Fontenay（官网页面无停车文字，可能由脚本渲染）、Vélizy 2 自有站。需放行重定向目标域名或人工查看。
