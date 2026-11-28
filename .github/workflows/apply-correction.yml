@@ -1,0 +1,32 @@
+name: Apply correction
+# 管理员在后台批准纠错后，由 /api/admin/feedback 触发 repository_dispatch。只开草稿 PR，不自动合并，必须人工审核。
+on:
+  repository_dispatch:
+    types: [feedback-accepted]
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 应用纠错
+        env:
+          CORRECTION: ${{ toJSON(github.event.client_payload) }}
+        run: python3 scripts/apply_correction.py
+      - name: 校验数据
+        run: python3 scripts/validate_data.py
+      - name: 开草稿 PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FB_ID: ${{ github.event.client_payload.id }}
+        run: |
+          [[ "$FB_ID" =~ ^[0-9]+$ ]] || { echo "bad id"; exit 1; }
+          git config user.name "parkimo-bot"
+          git config user.email "parkimo-bot@users.noreply.github.com"
+          git checkout -b "correction/feedback-$FB_ID"
+          git add -A data/corrections web/src/lib/data/places.json
+          git commit -m "纠错 #$FB_ID"
+          git push -u origin "correction/feedback-$FB_ID"
+          gh pr create --draft --title "纠错 #$FB_ID" --body "管理员已批准反馈 #$FB_ID。详情见 data/corrections/$FB_ID.json（含反馈原文和补丁）。请核对来源后再合并；没有补丁时需要人工修改数据。"

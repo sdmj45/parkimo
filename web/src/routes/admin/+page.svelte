@@ -18,10 +18,19 @@
 		}
 		loading = false;
 	}
+	let patches = $state<Record<number, string>>({});
+	let notice = $state('');
 	async function set(id: number, to: string) {
-		const r = await fetch('/api/admin/feedback', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, status: to }) });
-		if (r.ok) items = items.filter((i) => i.id !== id);
-		else error = `更新失败（${r.status}）`;
+		let patch: unknown;
+		if (to === 'accepted' && patches[id]?.trim()) {
+			try { patch = JSON.parse(patches[id]); } catch { error = '补丁不是合法 JSON'; return; }
+		}
+		const r = await fetch('/api/admin/feedback', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, status: to, patch }) });
+		if (r.ok) {
+			const j = await r.json();
+			notice = j.github === 'sent' ? '已通知 GitHub，稍后会出现一个草稿 PR' : j.github === 'not_configured' ? '已采纳（未配置 GitHub，不会自动开 PR）' : '';
+			items = items.filter((i) => i.id !== id);
+		} else error = `更新失败（${r.status}）`;
 	}
 	onMount(load);
 </script>
@@ -36,6 +45,7 @@
 		{/each}
 	</div>
 	{#if error}<p class="err">{error}</p>{/if}
+	{#if notice}<p>{notice}</p>{/if}
 	{#if loading}<p>加载中…</p>{:else if !items.length && !error}<p>没有记录。</p>{/if}
 	{#each items as i (i.id)}
 		<div class="card">
@@ -43,6 +53,7 @@
 			<p class="msg">{i.message}</p>
 			{#if i.contact}<div class="sub">联系：{i.contact}</div>{/if}
 			<div class="act">
+				{#if i.status === 'new'}<textarea rows="2" placeholder={'可选补丁，如 {"hours":"07h / 23h"}；字段：hours fee rateNote spaces address freeRule notes operator add_source'} bind:value={patches[i.id]}></textarea>{/if}
 				{#if i.status !== 'accepted'}<button onclick={() => set(i.id, 'accepted')}>采纳</button>{/if}
 				{#if i.status !== 'rejected'}<button onclick={() => set(i.id, 'rejected')}>拒绝</button>{/if}
 				{#if i.status !== 'new'}<button onclick={() => set(i.id, 'new')}>退回待处理</button>{/if}
