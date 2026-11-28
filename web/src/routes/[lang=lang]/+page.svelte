@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import Seo from '$lib/components/Seo.svelte';
-	import { SITE_NAME } from '$lib/config';
+	import { siteName } from '$lib/config';
 	import { onMount } from 'svelte';
 	import FeeCalc from '$lib/components/FeeCalc.svelte';
 	import { placePoints } from '$lib/fee';
@@ -40,7 +40,7 @@
 	const selected = $derived(places.find((p) => p.id === selectedId));
 </script>
 
-<Seo {lang} jsonld={{ '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, inLanguage: lang }} path="" title={SITE_NAME} description={t(lang, 'tagline')} />
+<Seo {lang} jsonld={{ '@context': 'https://schema.org', '@type': 'WebSite', name: siteName(lang), inLanguage: lang }} path="" title={siteName(lang)} description={t(lang, 'tagline')} />
 {#if MapView}<MapView {items} {onbounds} {selectedId} onselect={(id) => { selectedId = id; lsel = null; }} activeLayers={active} onzoom={(z) => (zoom = z)} onlayerselect={(layer, f) => { lsel = { layer, f }; selectedId = null; }} />{/if}
 
 <div class="panel">

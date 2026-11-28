@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { LANGS, LANG_NAMES, t, type Lang } from '$lib/i18n';
-	import { SITE_NAME } from '$lib/config';
+	import { siteName } from '$lib/config';
 
 	let { children } = $props();
 	const lang = $derived(page.params.lang as Lang);
@@ -10,7 +10,7 @@
 </script>
 
 <header>
-	<a class="brand" href="/{lang}">🅿️ {SITE_NAME}</a>
+	<a class="brand" href="/{lang}">🅿️ {siteName(lang)}</a>
 	<nav>
 		<a href="/{lang}/faq">{t(lang, 'faq')}</a>
 		<a href="/{lang}/data">{t(lang, 'opendata')}</a>

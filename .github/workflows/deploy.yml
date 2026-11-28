@@ -104,7 +104,7 @@ jobs:
         working-directory: web
         env:
           # 在仓库 Settings → Secrets and variables → Actions → Variables 里设置；未设置则用代码默认值
-          VITE_SITE_NAME: ${{ vars.SITE_NAME }}
+          VITE_BRAND_NAME: ${{ vars.BRAND_NAME }}
           VITE_SITE_URL: ${{ vars.SITE_URL }}
           VITE_PMTILES_URL: ${{ vars.PMTILES_URL }}
           VITE_TURNSTILE_SITEKEY: ${{ vars.TURNSTILE_SITEKEY }}

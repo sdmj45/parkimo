@@ -15,7 +15,7 @@ Car parks, park & ride, shopping-centre parking, EV chargers, disabled bays and 
 停车场库、P+R、商场超市停车、充电桩、无障碍车位、送货区都在一张地图上。可筛"现在免费"（含法国节假日），每个地点标明来源和置信度，纠错无需注册。数据开放（ODbL），无广告，支持法/英/中三语。不少地点仍是"待核实"，欢迎一起纠错。
 
 ## 发布前检查清单
-- [ ] 站名与域名确定，替换 `{名称}`、`VITE_SITE_NAME`、`VITE_SITE_URL`
+- [ ] 站名与域名确定，替换 `{名称}`、`VITE_BRAND_NAME`、`VITE_SITE_URL`
 - [ ] 法律页的运营方信息已补全
 - [ ] Turnstile / D1 / Access 已配置，纠错表单实测可用
 - [ ] 手动触发过一次 OSM 更新工作流
