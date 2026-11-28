@@ -3,6 +3,7 @@
 	import Seo from '$lib/components/Seo.svelte';
 	import { siteName } from '$lib/config';
 	import { onMount } from 'svelte';
+	import FavoriteButton from '$lib/components/FavoriteButton.svelte';
 	import FeeCalc from '$lib/components/FeeCalc.svelte';
 	import { placePoints } from '$lib/fee';
 	import { FEE_COLOR, nowStatus, type Place } from '$lib/places';
@@ -76,6 +77,7 @@
 			<strong>{selected.name}</strong>
 			<span class="badge" style="background:{FEE_COLOR[selected.fee]}">{t(lang, selected.fee)}</span>
 			<div class="sub">{selected.address ?? selected.commune ?? ''}</div>
+			{#if !selected.id.startsWith('osm-')}<FavoriteButton id={selected.id} name={selected.name} {lang} />{/if}
 			{#if placePoints(selected).length}<FeeCalc {lang} points={placePoints(selected)} maxHours={24} compact />{/if}
 			{#if !selected.nd}<a href="/{lang}/place/{selected.id}">{t(lang, 'details')} →</a>{:else if selected.sources?.[0]}<a href={selected.sources[0]} target="_blank" rel="noopener">{selected.id.startsWith('osm-') ? 'OpenStreetMap' : t(lang, 'sources')} →</a>{/if}
 		</div>

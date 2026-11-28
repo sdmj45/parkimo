@@ -2,6 +2,8 @@
 	import { page } from '$app/state';
 	import { LANGS, LANG_NAMES, t, type Lang } from '$lib/i18n';
 	import { siteName } from '$lib/config';
+	import { feature } from '$lib/features';
+	import ReminderScheduler from '$lib/components/ReminderScheduler.svelte';
 
 	let { children } = $props();
 	const lang = $derived(page.params.lang as Lang);
@@ -12,6 +14,7 @@
 <header>
 	<a class="brand" href="/{lang}">🅿️ {siteName(lang)}</a>
 	<nav>
+		{#if feature('favorites')}<a href="/{lang}/favorites">★ {t(lang, 'favorites')}</a>{/if}
 		<a href="/{lang}/faq">{t(lang, 'faq')}</a>
 		<a href="/{lang}/data">{t(lang, 'opendata')}</a>
 		<a href="/{lang}/legal">{t(lang, 'legal')}</a>
@@ -20,6 +23,7 @@
 		{/each}
 	</nav>
 </header>
+<ReminderScheduler {lang} />
 <main>{@render children()}</main>
 
 <style>
