@@ -43,6 +43,7 @@
 
 <style>
 	article { max-width: 44rem; margin: 0 auto; padding: 1rem; overflow: auto; height: 100%; box-sizing: border-box; }
+	.street .sub { color: #4b5563; }
 	.street { background: #eff6ff; border-radius: 0.5rem; padding: 0.6rem; margin: 0.5rem 0; }
 	li { margin: 0.5rem 0; } .sub { color: #6b7280; font-size: 0.85rem; display: block; }
 	.badge { color: #fff; border-radius: 0.3rem; padding: 0.05rem 0.4rem; font-size: 0.75rem; margin-left: 0.4rem; }
