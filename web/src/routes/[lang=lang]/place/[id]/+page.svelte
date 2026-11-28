@@ -4,7 +4,8 @@
 	import { nextChange } from '$lib/rules';
 	import { t, type Lang } from '$lib/i18n';
 	import FeedbackForm from '$lib/components/FeedbackForm.svelte';
-	import { SITE_NAME } from '$lib/config';
+	import Seo from '$lib/components/Seo.svelte';
+	import { communeSlug } from '$lib/seo';
 
 	let { data } = $props();
 	const p = $derived(data.place);
@@ -18,10 +19,11 @@
 	const rateKey: Record<string, string> = { tarif_1h: 'h1', tarif_2h: 'h2', tarif_24h: 'h24' };
 </script>
 
-<svelte:head><title>{p.name} · {SITE_NAME}</title></svelte:head>
+<Seo {lang} path="/place/{p.id}" title={p.name} description="{p.name} — {p.commune ?? ''} · {t(lang, p.fee)} · {t(lang, 'tagline')}" />
 
 <article>
 	<a href="/{lang}">← {t(lang, 'back')}</a>
+	{#if p.commune && communeSlug(p.commune)}<div><a href="/{lang}/parking/{communeSlug(p.commune)}">{t(lang, 'parkingIn')} {p.commune}</a></div>{/if}
 	<h1>{p.name} <span class="badge" style="background:{FEE_COLOR[p.fee]}">{t(lang, p.fee)}</span></h1>
 	<p class="now">{t(lang, 'now_' + st)}{#if nc} · {t(lang, 'until')} {fmtTime(nc.at)} ({t(lang, 'now_' + nc.status)}){/if}</p>
 	<dl>
