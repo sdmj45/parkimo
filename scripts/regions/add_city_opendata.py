@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """合并法国大城市开放数据门户（Opendatasoft）里的停车场/P+R 到 places.json：
   Marseille（data.ampmetropole.fr）、Toulouse（data.toulouse-metropole.fr）、Nantes（data.nantesmetropole.fr）、
+  Strasbourg（data.strasbourg.eu，ODS `parkings`）、Montpellier（data.montpellier3m.fr，CKAN GeoJSON/JSON）、
+  Lille（data.lillemetropole.fr geoserver：ilévia P+R）、
   Lyon（download.data.grandlyon.com，非 Opendatasoft：pvo_patrimoine_voirie.pvoparking 与运营商停车场 WFS）
-前缀 mrs-/tls-/nan-/lyon-；与已有停车场 80 m 内去重；幂等。只写数据里有的字段，价格/收费不明则 fee=unknown。
+前缀 mrs-/tls-/nan-/lyon-/str-/mtp-；与已有停车场 80 m 内去重；幂等。只写数据里有的字段，价格/收费不明则 fee=unknown。
 用法: [CACHE_DIR=目录] python3 -I scripts/regions/add_city_opendata.py
 其他城市（Lyon、Nice、Strasbourg、Bordeaux、Lille 等）的门户域名/接口不是 Opendatasoft v2.1 或本环境不可达，见 docs/data-sources.md。"""
 import json, math, os, subprocess, time
@@ -31,10 +33,10 @@ def num(v):
     except (TypeError, ValueError): return None
 def norm(s): return (s or "").lower().replace("parking ", "").replace("–", "-").strip()
 
-PREFIX = ("mrs-", "tls-", "nan-", "lyon-")
+PREFIX = ("mrs-", "tls-", "nan-", "lyon-", "str-", "mtp-", "lil-")
 places = [p for p in json.load(open(F, encoding="utf-8")) if not p["id"].startswith(PREFIX)]
 garages = [p for p in places if p["type"] in ("garage", "park_ride")]
-added = {"mrs": 0, "tls": 0, "nan": 0, "lyon": 0}
+added = {"mrs": 0, "tls": 0, "nan": 0, "lyon": 0, "str": 0, "mtp": 0, "lil": 0}
 
 def add(pre, p):
     if any(dist_m(p["lat"], p["lon"], q["lat"], q["lon"]) < 80 for q in garages): return
@@ -113,6 +115,44 @@ for x in getj("lyon__pvoparking.json", LYON_PVO)["values"]:
         "operator": x.get("gestionnaire"), "fee": REG.get(x.get("reglementation"), "unknown"), "hours": x.get("fermeture"), "usage": x.get("usage"),
         "confidence": "medium", "sources": [LYON_PAGE + "pvo_patrimoine_voirie.pvoparking/info"],
         "notes": f"Métropole de Lyon open data (Licence Ouverte) : {t}" + (f" ; PMR {x['capacitepmr']}" if x.get("capacitepmr") else "")})
+
+# Strasbourg：parkings（38 个；位置是字符串化的 dict；无车位数/价格）
+import ast
+for x in get("data.strasbourg.eu", "parkings"):
+    try: pos = ast.literal_eval(x["position"]) if isinstance(x.get("position"), str) else x.get("position")
+    except Exception: continue
+    if not pos or not pos.get("lat"): continue
+    add("str", {"id": f"str-{x.get('idsurfs') or x['normalizedalias']}", "name": (x.get("name") or "").strip(), "type": "garage", "lat": pos["lat"], "lon": pos["lon"],
+        "address": x.get("address"), "commune": "Strasbourg", "dept": "67", "confidence": "low",
+        "sources": [u for u in (x.get("friendlyurl"), PAGE("data.strasbourg.eu", "parkings")) if u],
+        "notes": "Eurométropole de Strasbourg open data (Licence Ouverte) ; capacité et tarifs non fournis"})
+
+# Montpellier：parkings en ouvrage（BNLS 格式，GeoJSON）+ parkings tramway（P+R）
+MTP = "https://data.montpellier3m.fr/sites/default/files/ressources/"
+MTPP = "https://data.montpellier3m.fr/dataset/"
+for ft in getj("mtp__ouv.json", MTP + "VilleMTP_MTP_ParkingOuv.geojson")["features"]:
+    x = ft["properties"]
+    la, lo = num(x.get("Ylat")), num(x.get("Xlong"))
+    if la is None or lo is None: continue
+    free = str(x.get("gratuit")).lower() == "true"
+    rate = {k: num(x.get(k)) for k in ("tarif_1h", "tarif_2h", "tarif_24h") if num(x.get(k)) is not None}
+    add("mtp", {"id": f"mtp-{x['id']}", "name": (x.get("nom") or "").strip(), "type": "garage", "lat": la, "lon": lo, "address": x.get("adresse"), "commune": "Montpellier", "dept": "34",
+        "spaces": x.get("nb_places") or None, "fee": "free" if free else "paid" if rate else "unknown", "rate": rate, "usage": x.get("type_usagers"),
+        "sources": [u for u in (x.get("url"), MTPP + "parkings-en-ouvrage-de-montpellier") if u], "notes": "Montpellier Méditerranée Métropole open data (ODbL)"})
+for x in getj("mtp__tram.json", MTP + "MMM_MMM_ParkingTram.json")["features"]:
+    c, p = x["geometry"]["coordinates"], x["properties"]
+    add("mtp", {"id": "mtp-pr-" + (p.get("nom") or "").lower().replace(" ", "-"), "name": "P+R " + (p.get("nom") or "").strip(), "type": "park_ride", "lat": c[1], "lon": c[0], "address": p.get("adresse"),
+        "commune": "Montpellier", "dept": "34", "spaces": p.get("nb_pr") or None,
+        "sources": [MTPP + "parkings-tramway-de-montpellier-m%C3%A9diterran%C3%A9e-m%C3%A9tropole"], "notes": "Montpellier Méditerranée Métropole open data (ODbL) ; tarifs non fournis"})
+
+# Lille：ilévia P+R（OGC API Features；停车场实时库 mel_mobilite_et_transport:parking 在接口上为空，未采用）
+LIL = "https://data.lillemetropole.fr/geoserver/ogc/features/v1/collections/dsp_ilevia:parking_relais/items?f=application/json&limit=200"
+for ft in getj("lille__pr.json", LIL)["features"]:
+    x, c = ft["properties"], ft["geometry"]["coordinates"]
+    if x.get("etat") not in (None, "OUVERT"): continue
+    add("lil", {"id": f"lil-{x['objectid']}", "name": "P+R " + (x.get("nom") or "").strip(), "type": "park_ride", "lat": c[1], "lon": c[0], "address": ", ".join(v for v in (x.get("adresse"), x.get("code_postal"), x.get("commune")) if v),
+        "commune": x.get("commune"), "dept": (x.get("code_insee") or "")[:2], "spaces": x.get("capacite") or None, "operator": x.get("exploitant"),
+        "sources": ["https://www.data.gouv.fr/datasets/ilevia-parking-relais-2"], "notes": "MEL / ilévia open data (Licence Ouverte) ; tarifs non fournis"})
 
 json.dump(places, open(F, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 print(len(places), "places; 新增", added)
