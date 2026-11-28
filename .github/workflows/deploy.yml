@@ -1,0 +1,146 @@
+name: Deploy to Cloudflare Pages
+# 每次合并到 main 自动部署。首次运行会创建 Pages 项目和 D1 数据库（已存在则跳过）。
+# 仓库 Secrets 里没有 CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID 时，只打印提示并成功退出。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  PROJECT: parkimo
+  D1_NAME: parkimo
+  WRANGLER: wrangler@4.169.0
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Cloudflare secrets
+        id: gate
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "### 已跳过部署" >> "$GITHUB_STEP_SUMMARY"
+            echo "仓库 Secrets 缺少 CLOUDFLARE_API_TOKEN 或 CLOUDFLARE_ACCOUNT_ID。添加后重新运行本工作流即可（见 docs/deploy.md）。" >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::缺少 Cloudflare secrets，已跳过部署"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.ready == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Create Pages project (skip if it exists)
+        if: steps.gate.outputs.ready == 'true'
+        working-directory: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if out=$(npx --yes "$WRANGLER" pages project create "$PROJECT" --production-branch main 2>&1); then
+            echo "$out"
+          else
+            echo "$out"
+            echo "$out" | grep -qi "already exists" || { echo "::error::创建 Pages 项目失败（令牌权限是否包含 Cloudflare Pages: Edit？）"; exit 1; }
+            echo "Pages 项目已存在，跳过创建"
+          fi
+
+      - name: Create D1 database (skip if it exists)
+        if: steps.gate.outputs.ready == 'true'
+        id: d1
+        working-directory: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          find_id() { npx --yes "$WRANGLER" d1 list --json | jq -r --arg n "$D1_NAME" '.[] | select(.name==$n) | .uuid' | head -n1; }
+          ID=$(find_id)
+          if [ -z "$ID" ]; then
+            npx --yes "$WRANGLER" d1 create "$D1_NAME"
+            ID=$(find_id)
+          fi
+          [ -n "$ID" ] || { echo "::error::无法获取 D1 数据库 ID（令牌权限是否包含 D1: Edit？）"; exit 1; }
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+          # 运行时生成 wrangler.toml：D1 绑定名固定为 DB（函数里用 env.DB）
+          cat > wrangler.toml <<TOML
+          name = "$PROJECT"
+          pages_build_output_dir = "build"
+          compatibility_date = "2025-01-01"
+
+          [[d1_databases]]
+          binding = "DB"
+          database_name = "$D1_NAME"
+          database_id = "$ID"
+          migrations_dir = "migrations"
+          TOML
+
+      - name: Apply D1 migrations
+        if: steps.gate.outputs.ready == 'true'
+        working-directory: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes "$WRANGLER" d1 migrations apply "$D1_NAME" --remote
+
+      - name: Build
+        if: steps.gate.outputs.ready == 'true'
+        working-directory: web
+        env:
+          # 在仓库 Settings → Secrets and variables → Actions → Variables 里设置；未设置则用代码默认值
+          VITE_SITE_NAME: ${{ vars.SITE_NAME }}
+          VITE_SITE_URL: ${{ vars.SITE_URL }}
+          VITE_PMTILES_URL: ${{ vars.PMTILES_URL }}
+          VITE_TURNSTILE_SITEKEY: ${{ vars.TURNSTILE_SITEKEY }}
+          VITE_CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
+          VITE_CF_ANALYTICS_TOKEN: ${{ vars.CF_ANALYTICS_TOKEN }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Set runtime secrets (only those configured)
+        if: steps.gate.outputs.ready == 'true'
+        working-directory: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TURNSTILE_SECRET: ${{ secrets.TURNSTILE_SECRET }}
+          ACCESS_TEAM_DOMAIN: ${{ secrets.ACCESS_TEAM_DOMAIN }}
+          ACCESS_AUD: ${{ secrets.ACCESS_AUD }}
+          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
+        run: |
+          for NAME in TURNSTILE_SECRET ACCESS_TEAM_DOMAIN ACCESS_AUD ADMIN_EMAILS; do
+            VAL="${!NAME}"
+            if [ -n "$VAL" ]; then
+              printf %s "$VAL" | npx --yes "$WRANGLER" pages secret put "$NAME" --project-name "$PROJECT"
+            else
+              echo "未配置 $NAME，跳过（对应功能保持关闭）"
+            fi
+          done
+
+      - name: Deploy
+        if: steps.gate.outputs.ready == 'true'
+        working-directory: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes "$WRANGLER" pages deploy build --project-name "$PROJECT" --branch main --commit-dirty=true | tee deploy.log
+          echo "### 已部署" >> "$GITHUB_STEP_SUMMARY"
+          grep -Eo 'https://[^ ]+\.pages\.dev' deploy.log | tail -n1 >> "$GITHUB_STEP_SUMMARY" || true

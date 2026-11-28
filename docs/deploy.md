@@ -1,5 +1,33 @@
-# 部署到 Cloudflare Pages（需要用户的 Cloudflare 账号）
+# 部署到 Cloudflare Pages
 
+## 自动部署（推荐）：`.github/workflows/deploy.yml`
+每次合并到 `main`（或在 Actions 页手动运行）自动：创建 Pages 项目 `parkimo` 和 D1 数据库 `parkimo`（已存在则跳过）→ 执行 `web/migrations/` 里的迁移 → 构建 → 部署。仓库里没有下面两个 Secret 时，工作流会提示并成功跳过，不报错。
+
+### 一次性准备（手机浏览器即可）
+1. **创建 API 令牌**：登录 dash.cloudflare.com → 右上角头像 → My Profile → API Tokens → Create Token → Create Custom Token。最小权限只需两项（都选 Account 级别、你的账户）：
+   - Account → **Cloudflare Pages** → Edit
+   - Account → **D1** → Edit
+   令牌只用来部署，不要加其他权限；创建后复制令牌（只显示一次），不要发到聊天里。
+2. **复制账户 ID**：dash.cloudflare.com 首页，账户名旁的菜单里 Copy account ID（或 Workers & Pages 概览页右侧）。
+3. **添加到 GitHub**：仓库 sdmj45/parkimo → Settings → Secrets and variables → Actions → New repository secret，添加：
+   - `CLOUDFLARE_API_TOKEN`
+   - `CLOUDFLARE_ACCOUNT_ID`
+4. 到 Actions → Deploy to Cloudflare Pages → Run workflow 手动跑一次；成功后运行摘要里有 `*.pages.dev` 地址。
+
+### 可选：构建变量（Settings → Secrets and variables → Actions → **Variables** 标签）
+`SITE_NAME`、`SITE_URL`（上线后的真实地址）、`PMTILES_URL`、`TURNSTILE_SITEKEY`、`CONTACT_EMAIL`、`CF_ANALYTICS_TOKEN`；未设置则用代码默认值。
+
+### 可选：运行时 Secret（同一页面 Secrets 标签；设置了才会同步到 Pages，没设置则对应功能保持关闭）
+`TURNSTILE_SECRET`、`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD`、`ADMIN_EMAILS`。
+
+### 仍需手动配置（令牌不含这些权限）
+- **Turnstile**：Cloudflare → Turnstile 新建站点，Site key 填到变量 `TURNSTILE_SITEKEY`，Secret key 填到 Secret `TURNSTILE_SECRET`，再重新运行部署。
+- **Access（管理后台）**：见下文"管理后台"一节，在 Zero Trust 里新建应用后，把 Team domain、AUD、管理员邮箱填到上面的 Secret。
+- **自定义域名**：Pages → Custom domains，域名定下来后再做。
+
+> 首次部署后，Pages 项目的 D1 绑定（`DB`）由工作流通过运行时生成的 `wrangler.toml` 随部署一起提交，无需在控制台手动绑定。
+
+## 手动部署（备选）
 1. Cloudflare 控制台 → Workers & Pages → Create → Pages → Connect to Git，选 `sdmj45/parkimo`。
 2. 构建设置：Root directory `web`；Build command `npm run build`；Output directory `build`；环境变量 `NODE_VERSION=22`。
 3. 可选环境变量：`VITE_SITE_NAME`（站名，默认 Parkimo）、`VITE_PMTILES_URL`（Protomaps PMTiles 地址，上线前必须配置，否则用 OSM 开发瓦片）。
@@ -7,7 +35,7 @@
 5. 数据更新：运行 `python3 -I scripts/build_places.py`、`python3 -I scripts/add_idf_places.py` 后提交 `web/src/lib/data/places.json`。
 
 ## 纠错反馈（Pages Function + D1 + Turnstile）
-1. 创建 D1 数据库：`npx wrangler d1 create parkimo`，执行 `npx wrangler d1 execute parkimo --remote --file web/db/schema.sql`。
+1. 创建 D1 数据库：`npx wrangler d1 create parkimo`，执行 `npx wrangler d1 execute parkimo --remote --file web/migrations/0001_feedback.sql`。
 2. Pages 项目 → Settings → Bindings：添加 D1 绑定，变量名 `DB`。
 3. Cloudflare → Turnstile 新建站点，得到 Site key 和 Secret key。
 4. Pages 环境变量：`VITE_TURNSTILE_SITEKEY` = Site key（构建时）；`TURNSTILE_SECRET` = Secret key（Secret，运行时）。
