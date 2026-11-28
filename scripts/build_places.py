@@ -16,7 +16,7 @@ def get(url, tries=8):
 
 # fee: free 免费 / conditional 有条件免费 / paid 收费 / unknown 未知
 FEE = {}
-for k in "grand-sud velizy2 parly2 belle-epine thiais-village rosny2 carre-senart ulis2".split(): FEE[k] = "free"
+for k in "grand-sud velizy2 parly2 belle-epine thiais-village rosny2 carre-senart val-d-europe".split(): FEE[k] = "free"
 for k in "okabe creteil-soleil italie2 bercy2 val-fontenay aeroville gentilly-eglise gentilly-centre 4temps".split(): FEE[k] = "conditional"
 CONF = {"高": "high", "中": "medium", "低": "low"}
 TYPE = {"centre commercial": "mall", "超市": "supermarket", "市政停车场": "municipal"}
