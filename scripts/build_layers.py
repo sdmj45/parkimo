@@ -4,21 +4,22 @@
   irve.csv     = 全国 IRVE 静态库（data.gouv.fr，Licence Ouverte v2.0 Etalab）
   paris_sp.json= 巴黎路边车位导出（regpri 为 GIG/GIC、LIVRAISON；opendata.paris.fr，ODbL）
 分块：0.05° 网格，文件名 {cx}_{cy}.json，cx=floor(lon/0.05)，cy=floor(lat/0.05)。
-范围与站点 BBOX 一致（整个法兰西岛大区）；paris_sp.json 传 - 时保留已有的 pmr/delivery 图层（仅巴黎有数据）；数据不确定的字段留空，不猜测。"""
+范围与站点 BBOX 一致（法国本土；充电桩全国 4.9 万站，用 0.1° 网格控制文件数；无障碍/送货区仅巴黎，0.05°）；paris_sp.json 传 - 时保留已有的 pmr/delivery 图层（仅巴黎有数据）；数据不确定的字段留空，不猜测。"""
 import csv, json, math, os, shutil, sys
 from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "web/static/layers")
-BBOX = (48.10, 49.25, 1.40, 3.56)  # 南,北,西,东（法兰西岛大区）；与 web/src/lib/config.ts 保持一致
+BBOX = (41.2, 51.2, -5.6, 9.8)  # 南,北,西,东（法国本土）；与 web/src/lib/config.ts 保持一致
 CELL = 0.05
+CELL_EV = 0.1  # 全国充电桩：0.1° 网格，约 4800 个文件（Cloudflare Pages 上限 20000）
 csv.field_size_limit(10**9)
 
 def inside(la, lo):
     return BBOX[0] <= la <= BBOX[1] and BBOX[2] <= lo <= BBOX[3]
 
-def cell(la, lo):
-    return f"{math.floor(lo / CELL)}_{math.floor(la / CELL)}"
+def cell(la, lo, size=CELL):
+    return f"{math.floor(lo / size)}_{math.floor(la / size)}"
 
 def num(s):
     try: return float(s)
@@ -59,23 +60,23 @@ def paris(path, regpri, prefix):
         out.append({k: v for k, v in d.items() if v not in ("", None)})
     return out
 
-def write(layer, feats):
+def write(layer, feats, size=CELL):
     d = os.path.join(OUT, layer)
     shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
     cells = defaultdict(list)
-    for f in feats: cells[cell(f["y"], f["x"])].append(f)
+    for f in feats: cells[cell(f["y"], f["x"], size)].append(f)
     for c, fs in cells.items():
         json.dump(fs, open(os.path.join(d, c + ".json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-    return {"count": len(feats), "cells": sorted(cells)}
+    return {"count": len(feats), "cells": sorted(cells), "cell": size}
 
 if __name__ == "__main__":
     irve, sp = sys.argv[1], sys.argv[2]
     if sp == "-":
         old = json.load(open(os.path.join(OUT, "index.json")))["layers"]
-        idx = {"cell": CELL, "layers": {"ev": write("ev", ev(irve)), "pmr": old["pmr"], "delivery": old["delivery"]}}
+        idx = {"cell": CELL, "layers": {"ev": write("ev", ev(irve), CELL_EV), "pmr": old["pmr"], "delivery": old["delivery"]}}
     else:
         idx = {"cell": CELL, "layers": {
-            "ev": write("ev", ev(irve)),
+            "ev": write("ev", ev(irve), CELL_EV),
             "pmr": write("pmr", paris(sp, "GIG/GIC", "pmr")),
             "delivery": write("delivery", paris(sp, "LIVRAISON", "liv")),
         }}

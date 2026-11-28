@@ -11,8 +11,8 @@ export const SITE_NAME: string = siteName('en');
 // 底图瓦片：设置 VITE_PMTILES_URL 后使用 Protomaps PMTiles；否则用 OSM 栅格瓦片（仅开发用，不适合上线）
 export const PMTILES_URL: string = import.meta.env.VITE_PMTILES_URL || '';
 export const MAP_CENTER: [number, number] = [2.3522, 48.8566];
-// 显示范围：整个法兰西岛大区（粗略外包框：南, 北, 西, 东）；与 scripts/*.py 的 BBOX 保持一致
-export const BBOX = { south: 48.10, north: 49.25, west: 1.40, east: 3.56 };
+// 显示范围：法国本土（粗略外包框：南, 北, 西, 东）；与 scripts/*.py 的 BBOX 保持一致
+export const BBOX = { south: 41.2, north: 51.2, west: -5.6, east: 9.8 };
 // Cloudflare Turnstile 站点密钥（公开值）；未配置时纠错表单显示"即将上线"
 export const TURNSTILE_SITEKEY: string = import.meta.env.VITE_TURNSTILE_SITEKEY || '';
 // 站点绝对地址（用于 sitemap、canonical、hreflang）；上线后在构建环境设置 VITE_SITE_URL，例如 https://xxx.pages.dev

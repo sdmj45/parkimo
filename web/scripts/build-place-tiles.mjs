@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { hasDetailPage } from '../src/lib/detailRule.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CELL = 0.1;
@@ -12,6 +13,7 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 const cells = new Map();
 for (const p of places) {
+	if (!hasDetailPage(p)) p.nd = true; // 无详情页：地图卡片里改为链接到来源
 	const k = `${Math.floor(p.lon / CELL)}_${Math.floor(p.lat / CELL)}`;
 	(cells.get(k) ?? cells.set(k, []).get(k)).push(p);
 }
