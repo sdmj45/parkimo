@@ -1,4 +1,6 @@
 <script lang="ts">
+	import FeeCalc from '$lib/components/FeeCalc.svelte';
+	import { streetPoints } from '$lib/fee';
 	import { page } from '$app/state';
 	import Seo from '$lib/components/Seo.svelte';
 	import { FEE_COLOR, nowStatus } from '$lib/places';
@@ -34,6 +36,7 @@
 					<thead><tr>{#each Object.keys(vp.zone.visitor) as h}<th>{h} h</th>{/each}</tr></thead>
 					<tbody><tr>{#each Object.values(vp.zone.visitor) as v}<td>{v.toLocaleString(lang, { minimumFractionDigits: v % 1 ? 2 : 0 })} €</td>{/each}</tr></tbody>
 				</table>
+				<FeeCalc {lang} points={streetPoints(vp.zone.visitor)} maxHours={vp.price.max_hours} />
 			{/if}
 			<div class="sub">{#each street.sources as s}<a href={s} target="_blank" rel="noopener noreferrer">{new URL(s).hostname}</a> {/each}· {t(lang, 'checked')} {street.checked}</div>
 		</section>
