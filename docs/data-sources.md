@@ -78,3 +78,9 @@
 ### 商场官网补读（域名放行后）
 - Val d'Europe（Klépierre 官方页）：7000 车位免费，新增；坐标取自页面。Westfield Les Ulis 2 官方页只写 2500 车位（纠正原 3200），免费规则改为"未写，待核实"；Bercy 2 官方页确认 2300 位、免费 3 小时、周一至周六 7–22 点，置信度升为高。
 - 仍读不到：Évry 2（重定向到 lespotevry.fr，未放行）、Bay 2（重定向到 centre-commercial.fr）、Les 3 Fontaines（403）、Paris Nord 2、Les Arcades、Les Passages、So Ouest、Vill'up、Aéroville 自有站、Bobigny 2、Val de Fontenay（官网页面无停车文字，可能由脚本渲染）、Vélizy 2 自有站。需放行重定向目标域名或人工查看。
+
+## 6. 运营商官网价格（2026-11-28）
+读取 Effia（www.effia.com/parking/…）和 Indigo（www.indigoneo.fr）公开页面，低频（Effia 间隔 4 秒，Indigo 遵守 Crawl-delay 30 秒），遵守 robots.txt，只记录页面"Tarifs sur place · Voiture"表里明确写出的价格，来源链接即原页面。
+- 补上 20 个 P+R（Effia）的现场价目（30 分钟、1/3/6/12/24 小时）。
+- 没补：Indigo 的 7 个页面没有价格表（动态加载，读不到）；Effia 的 Bois-le-Roi Nord、Gagny、Herblay 页面没有价格表，Le Raincy 页面 404。这些保持"暂无数据"。
+- 订阅价、Navigo 月票价不进价目表。
