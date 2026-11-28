@@ -95,3 +95,13 @@
 - 全国停车场：BNLS（全国 826 条）+ Saemes + Indigo（全国）去重后并入 places（1327 个，其中大区外约 600 个）。**全国没有统一的 P+R 开放库**（IDFM 的 P+R 只覆盖大区）。
 - 全国充电桩：IRVE 全国库 48720 站，分块 0.1°（4765 个文件，28 MB）；前端按每层的 `cell` 字段读取（`layers.ts`）。
 - 静态文件预算：Cloudflare Pages 上限 20000 个文件。只给法兰西岛内的非 OSM 地点生成详情页/城市页（`web/src/lib/detailRule.mjs`），其他地点只在地图卡片显示并链接到来源；当前构建约 8700 个文件。
+
+### 大城市开放数据（`scripts/regions/add_city_opendata.py`，前缀 mrs-/tls-/nan-/lyon-）
+| 城市 | 来源 | 内容 |
+|---|---|---|
+| Marseille | data.ampmetropole.fr（ODS）`parking`、`parking-relais-localisant` | 65 个点，仅位置/车位数，无价格 |
+| Toulouse | data.toulouse-metropole.fr（ODS）`parcs-de-stationnement`、`parkings-relais` | 15 个点，含价格与 gratuit 标志 |
+| Nantes | data.nantesmetropole.fr（ODS）`parkings-publics-nantes`、`parcs-relais-nantes-metropole`、`…tarification-horaire` | 6 个点（其余与 BNLS 重复）；价格按名称精确匹配 |
+| Lyon | download.data.grandlyon.com：WFS `parkings-des-operateurs-…`（含价格）+ `pvo_patrimoine_voirie.pvoparking`（收费类型 Gratuit/Payant/Zone bleue） | 891 个点 |
+- 未采集：Nice（opendata.nicecotedazur.org 是 CKAN，只有 2014 年的停车 GeoJSON，过旧）；Strasbourg、Bordeaux、Rennes、Angers 域名在本环境解析失败；Lille 门户已迁到 data.lillemetropole.fr（需放行）；Grenoble、Montpellier、Dijon 的 ODS 接口 404（门户不是该接口）。
+- 以上城市只给了停车场/P+R；路边车位和价格分区（如 Toulouse `stationnement-sur-voierie` 28961 条、Nantes `stationnement-nantes-zones`）未导入，需要另行建模。
