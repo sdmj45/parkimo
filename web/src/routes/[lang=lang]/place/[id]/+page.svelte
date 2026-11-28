@@ -7,6 +7,7 @@
 	import { t, type Lang } from '$lib/i18n';
 	import FeedbackForm from '$lib/components/FeedbackForm.svelte';
 	import Seo from '$lib/components/Seo.svelte';
+	import { SITE_URL } from '$lib/config';
 	import { communeSlug } from '$lib/seo';
 
 	let { data } = $props();
@@ -18,11 +19,21 @@
 	const st = $derived(clock.t ? nowStatus(p, clock.t) : null);
 	const nc = $derived(p.schedule && clock.t ? nextChange(p.schedule, clock.t) : null);
 	const fmtTime = (d: Date) => d.toLocaleString(lang, { timeZone: 'Europe/Paris', weekday: 'short', hour: '2-digit', minute: '2-digit' });
+	// schema.org：只写有依据的字段；免费与否仅在 fee 明确为 free 时标注
+	const ld = $derived({
+		'@context': 'https://schema.org', '@type': 'ParkingFacility', name: p.name, url: `${SITE_URL}/${lang}/place/${p.id}`,
+		geo: { '@type': 'GeoCoordinates', latitude: p.lat, longitude: p.lon },
+		address: { '@type': 'PostalAddress', ...(p.address ? { streetAddress: p.address } : {}), ...(p.commune ? { addressLocality: p.commune } : {}), addressCountry: 'FR' },
+		...(p.spaces ? { maximumAttendeeCapacity: p.spaces } : {}),
+		...(p.fee === 'free' ? { isAccessibleForFree: true } : p.fee === 'paid' ? { isAccessibleForFree: false } : {}),
+		...(p.operator ? { brand: { '@type': 'Organization', name: p.operator } } : {}),
+		...(p.sources?.some((s) => s.startsWith('http')) ? { sameAs: p.sources.filter((s) => s.startsWith('http')) } : {})
+	});
 	const host = (u: string) => { try { return new URL(u).hostname; } catch { return u; } };
 	const rateKey: Record<string, string> = { tarif_1h: 'h1', tarif_2h: 'h2', tarif_24h: 'h24' };
 </script>
 
-<Seo {lang} path="/place/{p.id}" title={p.name} description="{p.name} — {p.commune ?? ''} · {t(lang, p.fee)} · {t(lang, 'tagline')}" />
+<Seo {lang} jsonld={ld} path="/place/{p.id}" title={p.name} description="{p.name} — {p.commune ?? ''} · {t(lang, p.fee)} · {t(lang, 'tagline')}" />
 
 <article>
 	<a href="/{lang}">← {t(lang, 'back')}</a>

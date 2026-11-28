@@ -27,3 +27,9 @@
 3. Pages 项目环境变量：`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD`、`ADMIN_EMAILS`（逗号分隔，最多取前 2 个）。
 4. 函数会校验 Access 签发的 JWT（签名、aud、iss、过期、邮箱）；任一变量缺失一律 503。
 5. 后台只改反馈状态（new/accepted/rejected）；采纳后的数据改动仍由人工写入 CSV/places.json。
+
+## Cloudflare Web Analytics（可选）
+Cloudflare → Web Analytics 新建站点，把 token 设为构建变量 `VITE_CF_ANALYTICS_TOKEN`；不设置则不加载任何统计脚本。法律页已说明"如启用，仅用无 Cookie 的聚合统计"。
+
+## Google Search Console
+部署后用"网址前缀"验证站点，提交 `https://<站点>/sitemap.xml`。若选 HTML 标签验证，把 meta 标签加到 `Seo.svelte`；若用 DNS 验证则无需改代码。
