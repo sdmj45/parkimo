@@ -1,0 +1,73 @@
+import type { Lang } from './i18n';
+
+export type Section = { h: string; p: string[] };
+export type LegalDoc = { title: string; updated: string; sections: Section[] };
+
+// 联系邮箱与运营方由站长在构建时通过 VITE_CONTACT_EMAIL 提供；未配置时显示占位说明，不编造
+export const CONTACT_EMAIL: string = import.meta.env.VITE_CONTACT_EMAIL || '';
+
+export const LEGAL: Record<Lang, LegalDoc> = {
+	fr: {
+		title: 'Mentions légales, confidentialité et données',
+		updated: 'Dernière mise à jour : 28 novembre 2026',
+		sections: [
+			{ h: 'Éditeur et contact', p: ['Site édité à titre non commercial par son administrateur. Contact : voir ci-dessous. [Identité de l’éditeur à compléter avant la mise en ligne.]'] },
+			{ h: 'Données personnelles (RGPD)', p: [
+				'La consultation de la carte ne nécessite ni compte ni cookie de suivi. Aucun outil de mesure d’audience tiers n’est utilisé.',
+				'Si vous envoyez un signalement de correction, nous enregistrons : l’identifiant du lieu, le type de signalement, votre message, la langue de la page, et votre contact si vous le renseignez (facultatif). Le signalement peut être anonyme.',
+				'Finalité : corriger et améliorer les données. Base légale : intérêt légitime. Les signalements ne sont conservés que le temps nécessaire à leur traitement.',
+				'Protection anti-robots : le formulaire utilise Cloudflare Turnstile, qui peut traiter votre adresse IP et des données techniques du navigateur. Le site est hébergé par Cloudflare.',
+				'Vos droits : accès, rectification, effacement, opposition, limitation. Vous pouvez aussi saisir la CNIL (www.cnil.fr).'
+			] },
+			{ h: 'Licence et attribution des données', p: [
+				'Les données propres au site et les contributions des utilisateurs sont publiées sous licence ODbL 1.0 (Open Database License). En envoyant un signalement, vous acceptez qu’il soit réutilisé sous cette licence.',
+				'Données OpenStreetMap © les contributeurs d’OpenStreetMap, licence ODbL — openstreetmap.org/copyright. Fond de carte : Protomaps / OpenStreetMap.',
+				'Autres sources (licence selon le jeu de données : Licence Ouverte Etalab ou ODbL) : Ville de Paris (opendata.paris.fr), Île-de-France Mobilités (data.iledefrance-mobilites.fr), data.gouv.fr / transport.data.gouv.fr (BNLS, Saemes, Indigo), et pages publiques des exploitants citées sur chaque fiche.',
+				'Chaque fiche indique ses sources et un niveau de fiabilité. Quand une information est incertaine, le site affiche « Pas de données » ou « À vérifier » plutôt qu’une estimation.'
+			] },
+			{ h: 'Avertissement', p: ['Les informations sont fournies à titre indicatif et peuvent être inexactes ou périmées. Vérifiez toujours la signalisation sur place ; l’éditeur n’est pas responsable des amendes ou dommages liés à leur utilisation.'] }
+		]
+	},
+	en: {
+		title: 'Legal notice, privacy and data',
+		updated: 'Last updated: 28 November 2026',
+		sections: [
+			{ h: 'Publisher and contact', p: ['This site is run non-commercially by its administrator. Contact: see below. [Publisher identity to be completed before launch.]'] },
+			{ h: 'Personal data (GDPR)', p: [
+				'Browsing the map needs no account and sets no tracking cookie. No third-party analytics is used.',
+				'If you submit a correction report we store: the place ID, the report type, your message, the page language, and your contact if you provide one (optional). Reports can be anonymous.',
+				'Purpose: correcting and improving the data. Legal basis: legitimate interest. Reports are kept only as long as needed to process them.',
+				'Bot protection: the form uses Cloudflare Turnstile, which may process your IP address and browser technical data. The site is hosted by Cloudflare.',
+				'Your rights: access, rectification, erasure, objection, restriction. You may also lodge a complaint with the CNIL (www.cnil.fr).'
+			] },
+			{ h: 'Data licence and attribution', p: [
+				'The site’s own data and user contributions are published under the ODbL 1.0 (Open Database License). By submitting a report you agree it may be reused under this licence.',
+				'Contains OpenStreetMap data © OpenStreetMap contributors, ODbL — openstreetmap.org/copyright. Base map: Protomaps / OpenStreetMap.',
+				'Other sources (licence depends on the dataset: Licence Ouverte Etalab or ODbL): City of Paris (opendata.paris.fr), Île-de-France Mobilités (data.iledefrance-mobilites.fr), data.gouv.fr / transport.data.gouv.fr (BNLS, Saemes, Indigo), and the operators’ public pages cited on each place.',
+				'Each place shows its sources and a confidence level. When information is uncertain the site shows “No data” or “To be verified” rather than a guess.'
+			] },
+			{ h: 'Disclaimer', p: ['Information is indicative and may be inaccurate or outdated. Always check the signs on site; the publisher is not liable for fines or damages resulting from its use.'] }
+		]
+	},
+	zh: {
+		title: '法律声明、隐私与数据说明',
+		updated: '最后更新：2026 年 11 月 28 日',
+		sections: [
+			{ h: '运营方与联系方式', p: ['本站由管理员以非商业方式运营。联系方式见下方。【运营方身份信息需在上线前补全。】'] },
+			{ h: '个人数据（GDPR）', p: [
+				'浏览地图不需要账号，也不设置追踪 Cookie，不使用第三方统计工具。',
+				'如果你提交纠错反馈，我们会保存：地点编号、反馈类型、你的留言、页面语言，以及你自愿填写的联系方式。反馈可以匿名。',
+				'目的：更正和改进数据。法律依据：正当利益。反馈仅在处理所需期间内保留。',
+				'防机器人：表单使用 Cloudflare Turnstile，它可能处理你的 IP 地址和浏览器技术信息。本站托管在 Cloudflare。',
+				'你的权利：访问、更正、删除、反对、限制处理；也可向法国数据保护机构 CNIL（www.cnil.fr）投诉。'
+			] },
+			{ h: '数据许可与署名', p: [
+				'本站自有数据和用户提交的内容采用 ODbL 1.0（开放数据库许可）发布。提交反馈即表示你同意其按该许可被再使用。',
+				'包含 OpenStreetMap 数据 © OpenStreetMap 贡献者，ODbL 许可 — openstreetmap.org/copyright。底图：Protomaps / OpenStreetMap。',
+				'其他来源（许可视数据集而定：Etalab 开放许可或 ODbL）：巴黎市开放数据（opendata.paris.fr）、法兰西岛交通局（data.iledefrance-mobilites.fr）、data.gouv.fr / transport.data.gouv.fr（BNLS、Saemes、Indigo），以及各地点页面所列的运营方公开页面。',
+				'每个地点都标明来源和置信度。信息不确定时，本站显示“暂无数据”或“待核实”，不做猜测。'
+			] },
+			{ h: '免责声明', p: ['信息仅供参考，可能不准确或已过期。请务必以现场标志为准；使用本站信息造成的罚单或损失，运营方不承担责任。'] }
+		]
+	}
+};

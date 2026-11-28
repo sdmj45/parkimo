@@ -14,6 +14,7 @@
 <header>
 	<a class="brand" href="/{lang}">🅿️ {SITE_NAME}</a>
 	<nav>
+		<a href="/{lang}/legal">{t(lang, 'legal')}</a>
 		{#each LANGS as l}
 			<a href="/{l}{rest}" class:active={l === lang} hreflang={l}>{LANG_NAMES[l]}</a>
 		{/each}
