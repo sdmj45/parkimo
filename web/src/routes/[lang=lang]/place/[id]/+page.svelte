@@ -8,7 +8,7 @@
 	import FeedbackForm from '$lib/components/FeedbackForm.svelte';
 	import Seo from '$lib/components/Seo.svelte';
 	import FeeCalc from '$lib/components/FeeCalc.svelte';
-	import { placePoints } from '$lib/fee';
+	import { placePoints, rateLabel, RATE_H } from '$lib/fee';
 	import { SITE_URL } from '$lib/config';
 	import { communeSlug } from '$lib/seo';
 
@@ -32,7 +32,6 @@
 		...(p.sources?.some((s) => s.startsWith('http')) ? { sameAs: p.sources.filter((s) => s.startsWith('http')) } : {})
 	});
 	const host = (u: string) => { try { return new URL(u).hostname; } catch { return u; } };
-	const rateKey: Record<string, string> = { tarif_1h: 'h1', tarif_2h: 'h2', tarif_24h: 'h24' };
 </script>
 
 <Seo {lang} jsonld={ld} path="/place/{p.id}" title={p.name} description="{p.name} — {p.commune ?? ''} · {t(lang, p.fee)} · {t(lang, 'tagline')}" />
@@ -50,7 +49,7 @@
 		{#if p.freeRule}<dt>{t(lang, 'rule')}</dt><dd>{p.freeRule}</dd>{/if}
 		<dt>{t(lang, 'rate')}</dt>
 		<dd>
-			{#if rates.length}{#each rates as [k, v]}<div>{t(lang, rateKey[k])}: {v} €</div>{/each}
+			{#if rates.length}{#each rates.sort((a, b) => (RATE_H[a[0]] ?? 99) - (RATE_H[b[0]] ?? 99)) as [k, v]}<div>{rateLabel(k)}: {v} €</div>{/each}
 			{:else}{p.rateNote ?? na}{/if}
 		</dd>
 		{#if placePoints(p).length}<dt>{t(lang, 'calcTitle')}</dt><dd><FeeCalc {lang} points={placePoints(p)} maxHours={24} /></dd>{/if}

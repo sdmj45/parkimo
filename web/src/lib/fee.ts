@@ -21,7 +21,9 @@ export function estimate(hours: number, points: PricePoint[], maxHours?: number)
 	return { min: lo.price, max: hi.price, exact: false };
 }
 
-const RATE_H: Record<string, number> = { tarif_1h: 1, tarif_2h: 2, tarif_24h: 24 };
+export const RATE_H: Record<string, number> = { tarif_30min: 0.5, tarif_1h: 1, tarif_2h: 2, tarif_3h: 3, tarif_4h: 4, tarif_6h: 6, tarif_12h: 12, tarif_24h: 24 };
+/** 价目键 → 显示用时长标签（与语言无关） */
+export const rateLabel = (k: string) => (RATE_H[k] === undefined ? k : RATE_H[k] < 1 ? `${RATE_H[k] * 60} min` : `${RATE_H[k]} h`);
 
 /** 停车场价目点（来自 rate 字段） */
 export function placePoints(p: Pick<Place, 'rate'>): PricePoint[] {
