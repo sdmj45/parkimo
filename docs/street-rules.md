@@ -15,6 +15,12 @@
 - **Villejuif**（中）：红/橙区周一至周六 9–19 收费，首 30 分钟免费，周日、节假日和 8 月免费；2€/小时，红区最长 2h30（16€），橙区最长 4h30（17€）；绿区何时收费官方页面日期互相矛盾（2026 年 9/10 月或 2027），已在说明里标注待核。居民月费两处文件不一致（28€ 与 35€），未录入。
 - **Créteil**（中，页面 2025-07-03）：Centre Ancien 周一至周五 9–19、周日上午 9–13 收费；其他分区和价格页面没写。
 
+第二轮（同日，同样合规方式）：
+- **Ivry-sur-Seine**（高）：橙/绿/米色三类收费路段；橙色周一至周六 9–19、最长 2h30、首 20 分钟免费（每天一次）、1h 1.5€；绿色周一至周五 9–19、1h 1.2€、全天 6€；米色周一至周五 9–19、全天 10€；FPS 30€。每条街属哪一类要看官方平面图。
+- **Vincennes**（高，含"现在状态"计算）：周一至周六 9–18 收费，**含 8 月**，周日和节假日免费；短时区 2.40€/小时、最长 2h（混合区 4h）；居民 2.20€/天、9€/周。
+- **Charenton-le-Pont**（中）：全市周一至周六 9–19 全年收费（含 8 月，含摩托）；各区价格在官方"zones et tarifs"页，未逐项录入。
+
 未能录入（需用户处理）：
-- **Gentilly**：www.gentilly.fr 在本环境持续连不上（代理断开），第三方说法互相矛盾，未录入。
-- **Ivry-sur-Seine**（https://www.ivry94.fr/456/stationnement.htm）、**Vincennes**（https://www.vincennes.fr/mobilites-stationnement）、**Charenton**（https://www.charenton.fr/environnement/stationnement）、**Le Kremlin-Bicêtre、Vitry、其他市镇**：页面已找到但内容零散或需要读 PDF/地图，尚未整理。
+- **Gentilly**（www.gentilly.fr）、**Le Kremlin-Bicêtre**（www.ville-kb.fr）、**Italie 2**（italie2.com）：本环境代理持续断开（ws_closed），已重试多次。请在你的电脑上直接打开这些网站，把"stationnement"页面链接或 PDF 发给我。
+- **Vitry-sur-Seine**：首页只找到"déplacements"栏目（https://www.vitry94.fr/carrefours/deplacements/），未找到收费规则页。
+- 其余市镇（Fontenay、Saint-Maur、Maisons-Alfort、Champigny 等）未读取。

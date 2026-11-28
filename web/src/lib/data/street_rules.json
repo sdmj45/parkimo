@@ -135,5 +135,67 @@
     "checked": "2026-11-28",
     "confidence": "medium",
     "source_date": "2025-07-03"
+  },
+  {
+    "id": "ivry-voirie",
+    "scope": "Ivry-sur-Seine",
+    "label": "Stationnement sur voirie à Ivry-sur-Seine",
+    "note": "Trois types de zones payantes (couleur indiquée sur l'horodateur et le plan) : voies orange (courte durée) payantes de 9h à 19h du lundi au samedi, limitées à 2h30, 20 premières minutes gratuites une fois par jour, 1,50 € l'heure et 3,50 € les 2 h ; voies vertes (longue durée) payantes de 9h à 19h du lundi au vendredi, 1,20 € l'heure, 6 € la journée ; voies beiges (très longue durée) du lundi au vendredi de 9h à 19h, 1,20 € l'heure, 10 € la journée. Forfait post-stationnement 30 €. Tarifs résidents par secteur. Consultez le plan officiel pour la couleur de chaque rue.",
+    "sources": [
+      "https://www.ivry94.fr/459/tarifs-residentes-visiteursses.htm"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "high"
+  },
+  {
+    "id": "vincennes-voirie",
+    "scope": "Vincennes",
+    "label": "Stationnement sur voirie à Vincennes",
+    "note": "Payant en journée du lundi au samedi de 9h à 18h, y compris en août ; gratuit les dimanches et jours fériés. Zone rotative de courte durée : 2,40 € l'heure, limitée à 2 h (4 h en zone mixte). Tarif résident : 2,20 € par jour et 9 € par semaine (rues à pastille verte). Gratuit pour les titulaires de la carte CMI-S ou européenne de stationnement.",
+    "sources": [
+      "https://www.vincennes.fr/mobilites-stationnement/stationnement"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "high",
+    "schedule": {
+      "rules": [
+        {
+          "holiday": "only",
+          "status": "free"
+        },
+        {
+          "days": [
+            7
+          ],
+          "status": "free"
+        },
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "from": "09:00",
+          "to": "18:00",
+          "status": "paid"
+        }
+      ],
+      "default": "free"
+    }
+  },
+  {
+    "id": "charenton-voirie",
+    "scope": "Charenton-le-Pont",
+    "label": "Stationnement sur voirie à Charenton-le-Pont",
+    "note": "Le stationnement est réglementé sur toute la ville du lundi au samedi de 9h à 19h sans interruption toute l'année, y compris en août (deux-roues motorisés inclus). Zones verte (résidentielle), rouge et bleue réorganisées : zone verte étendue ; consultez la page des zones et tarifs de la ville. Tarifs non relevés ici.",
+    "sources": [
+      "https://www.charenton.fr/environnement/stationnement/",
+      "https://www.charenton.fr/environnement/stationnement_zones/"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "medium"
   }
 ]

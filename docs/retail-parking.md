@@ -26,3 +26,4 @@
 | Westfield Aéroville | Tremblay-en-France | 93 | 未查到 | 官方页：每天 2 小时免费；加入 Aéroville Club 并登记车牌再多 2 小时（共 4h） | — | 未查到 | 高 | [1](https://www.westfield.com/fr/france/aeroville/services/parking) | 页面未标注更新日期 |
 | Parking de l'Église（av. Raspail） | Gentilly | 94 | 51 | 每天30分钟免费；8月全月免费 | — | 全天开放；Saemes 文件称周一至周六9–19点收费（冲突） | 中 | [1](https://www.ville-gentilly.fr/print/pdf/node/629) [2](https://www.saemes.fr/sites/default/files/le_stationnement_a_gentilly_-_sept.pdf) | 市政与 Saemes 材料冲突 |
 | Parking Centre-ville（rue Albert-Guilpin） | Gentilly | 94 | 未查到 | 周三、周六上午（集市日8–12点）1小时免费 | — | 8:00–20:00，周日除外 | 中 | [1](https://www.ville-gentilly.fr/print/pdf/node/629) [2](https://www.saemes.fr/en/parking/parking-gentilly-centre-ville-en) | 取票时即使免费也要取票 |
+| Beaugrenelle | Paris 15e | 75 | 未查到 | 购物满30€自动送2小时（需注册 My Beaugrenelle 会员、登记车牌并扫描小票） | — | 24h/24、7天（入口 5 quai André-Citroën） | 高 | [1](https://beaugrenelle-paris.com/fr/autre/service-parking) | 官方页未给出价格和车位数 |
