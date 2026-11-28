@@ -66,9 +66,9 @@ Cloudflare → Web Analytics 新建站点，把 token 设为构建变量 `VITE_C
 ## 纠错批准后自动开 PR（可选）
 管理员在 /admin 采纳反馈时，可填一个白名单补丁（hours、fee、rateNote、spaces、address、freeRule、notes、operator、add_source）。后端通过 GitHub repository_dispatch 触发 `.github/workflows/apply-correction.yml`，工作流改 `places.json`、写 `data/corrections/<id>.json`，并开一个草稿 PR，必须人工审核后合并。
 
-需要在 Cloudflare Pages 的环境变量（Secret）里配置：
-- `GITHUB_TOKEN`：细粒度令牌，仅限本仓库，权限 Contents 读写（用于 dispatch）。
-- `GITHUB_REPO`：`sdmj45/parkimo`。
+需要在 GitHub 仓库的 Actions 设置里配置：
+- Secret `DISPATCH_TOKEN`：细粒度令牌，仅限本仓库，权限 Contents 读写（用于触发工作流；部署时写入 Pages 的 `GITHUB_TOKEN`）。
+- Variable `DISPATCH_REPO`：`sdmj45/parkimo`（部署时写入 Pages 的 `GITHUB_REPO`）。
 未配置时只更新状态，不开 PR。注意：工作流用默认令牌开的 PR 不会自动跑 CI，合并前请手动触发一次。
 
 
@@ -91,9 +91,21 @@ Cloudflare → Web Analytics 新建站点，把 token 设为构建变量 `VITE_C
 需要你在网页上配置（我没法代做）：
 1. **GitHub OAuth 应用**（可选）：GitHub → Settings → Developer settings → OAuth Apps → New。Authorization callback URL 填 `https://<你的域名>/api/auth/callback`。拿到 Client ID 和 Client Secret。
 2. **Google OAuth 客户端**（可选）：Google Cloud Console → APIs & Services → Credentials → OAuth client ID（Web）。Authorized redirect URI 填同一个回调地址；同意屏幕只需要 `openid profile`。
-3. **Cloudflare Pages → Settings → Environment variables**（Secret 类型）：`GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`（只配一个服务商也行，没配的不会显示按钮）；普通变量：`FEATURES=reviews`、`SITE_URL=https://<你的域名>`（回调地址用它拼接）。
+3. **GitHub 仓库 → Settings → Secrets and variables → Actions**：
+   - Secrets：`OAUTH_GITHUB_CLIENT_ID`、`OAUTH_GITHUB_CLIENT_SECRET`、`GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`（只配一个服务商也行，没配的不会显示按钮；Actions 的 secret 名不能以 `GITHUB_` 开头，所以带了 `OAUTH_` 前缀，部署时会自动换成运行时需要的名字）。
+   - Variables：`FEATURES=reviews`（照片功能再加 `photos`，如 `reviews,photos`）、`SITE_URL=https://<你的域名>`（回调地址用它拼接）。部署工作流会把 `FEATURES`、`SITE_URL` 写进 Pages 运行时变量。
 4. 构建变量（GitHub 仓库变量 `FEATURES`）里也加上 `reviews`，否则页面上不显示评价区。
 5. 数据库：`web/migrations/0002_reviews.sql` 只新增 users / sessions / reviews 三张表，下一次部署时由 `wrangler d1 migrations apply` 自动执行，不动现有表。
 6. 审核：评价提交后是"待审核"，在 `/admin` 页面底部"评价审核"通过后才公开显示。管理员鉴权沿用 Cloudflare Access。
 
 设计说明：不保存邮箱，只存服务商用户 id 和显示名（GitHub 用户名或 Google 名字的第一个词）；会话令牌库里只存 SHA-256；Cookie 为 HttpOnly + Secure + SameSite=Lax；写操作要求同源 Origin；每人每天最多 10 条；每人每个地点一条（再次提交会覆盖并重新审核）；登录后只会回到本站详情页。关闭 `FEATURES` 里的 `reviews` 后所有相关接口返回 404。
+
+
+### 照片上传（`photos`）
+依赖上面的登录配置（OAuth 应用、`OAUTH_*`/`GOOGLE_*` secrets、`SITE_URL`）。额外需要：
+1. Actions 变量 `FEATURES` 里加上 `photos`（例如 `reviews,photos`）。
+2. **Cloudflare API 令牌加上 R2 权限**（`Workers R2 Storage: Edit`），并在账户里开通 R2（免费额度够用，但首次需要在控制台点一下启用）。部署工作流会自动创建 R2 桶 `parkimo-photos` 并绑定为 `PHOTOS`；创建失败会在日志里提示，不会中断部署。
+3. 数据库：`web/migrations/0003_photos.sql` 只新增 `photos` 表，部署时自动执行。
+4. 审核：上传后是"待审核"，在 `/admin` 页面底部"照片审核"里预览并通过后才公开；拒绝会同时删除 R2 里的文件（不可恢复）。
+
+限制与安全：每张 ≤3 MB；只收 JPEG/PNG/WebP，按文件头判断而不是客户端声明的类型；每人每天最多 5 张；每个地点最多展示 8 张；对外只提供已通过的图片，响应带 `nosniff` 和 `default-src 'none'`。照片没有做缩图和 EXIF 清理（Cloudflare 无服务器环境里没有图像处理库）：审核时请留意带定位信息的照片，需要的话后续可接 Cloudflare Images。

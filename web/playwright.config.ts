@@ -7,5 +7,5 @@ export default defineConfig({
 	timeout: 30_000,
 	retries: 0,
 	use: { baseURL: 'http://localhost:4173', launchOptions: { executablePath: process.env.PW_CHROMIUM || undefined, args: ['--no-sandbox'] } },
-	webServer: { command: 'VITE_FEATURES=favorites,remember,reminders,reviews npm run build && npm run preview -- --port 4173', port: 4173, reuseExistingServer: true, timeout: 180_000 }
+	webServer: { command: 'VITE_FEATURES=favorites,remember,reminders,reviews,photos npm run build && npm run preview -- --port 4173', port: 4173, reuseExistingServer: true, timeout: 180_000 }
 });

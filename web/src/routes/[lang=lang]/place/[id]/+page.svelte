@@ -11,6 +11,7 @@
 	import FavoriteButton from '$lib/components/FavoriteButton.svelte';
 	import ReminderButton from '$lib/components/ReminderButton.svelte';
 	import ReviewsSection from '$lib/components/ReviewsSection.svelte';
+	import PhotosSection from '$lib/components/PhotosSection.svelte';
 	import { placePoints, rateLabel, RATE_H } from '$lib/fee';
 	import { SITE_URL } from '$lib/config';
 	import { communeSlug } from '$lib/seo';
@@ -64,6 +65,7 @@
 		<dt>{t(lang, 'sources')}</dt>
 		<dd>{#each p.sources as s}<div>{#if s.startsWith('http')}<a href={s} target="_blank" rel="noopener noreferrer">{host(s)}</a>{:else}{s}{/if}</div>{/each}</dd>
 	</dl>
+	<PhotosSection placeId={p.id} {lang} />
 	<ReviewsSection placeId={p.id} {lang} />
 	<FeedbackForm placeId={p.id} {lang} />
 </article>

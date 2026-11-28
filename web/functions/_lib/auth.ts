@@ -3,9 +3,17 @@ export interface D1Stmt { bind(...v: unknown[]): D1Stmt; run(): Promise<unknown>
 export interface AuthEnv {
 	DB: { prepare(sql: string): D1Stmt };
 	FEATURES?: string; SITE_URL?: string;
+	PHOTOS?: R2;
 	GITHUB_CLIENT_ID?: string; GITHUB_CLIENT_SECRET?: string; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string;
 }
+export interface R2 {
+	put(key: string, value: ArrayBuffer, opts?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
+	get(key: string): Promise<{ body: ReadableStream; httpMetadata?: { contentType?: string } } | null>;
+	delete(key: string): Promise<void>;
+}
 export const enabled = (env: { FEATURES?: string }, f: string) => (env.FEATURES ?? '').split(',').map((s) => s.trim()).includes(f);
+/** 登录相关接口：评价或照片任一功能开启即可用 */
+export const authEnabled = (env: { FEATURES?: string }) => enabled(env, 'reviews') || enabled(env, 'photos');
 export const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
 	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
 export const notFound = () => json({ error: 'not_found' }, 404);
