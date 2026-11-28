@@ -269,5 +269,38 @@
     "checked": "2026-11-28",
     "confidence": "low",
     "source_date": "2024-09"
+  },
+  {
+    "id": "cachan-voirie",
+    "scope": "Cachan",
+    "label": "Stationnement sur voirie à Cachan",
+    "note": "Trois zones. Zone rouge (centre-ville, secteurs RER Arcueil-Cachan et Pont-Royal) : payant du lundi au samedi 9h–19h, 2h maximum pour 4 € (2h10 : 14 €, puis jusqu'à 34 €). Zone bleue : gratuit 1h30 maximum avec disque (amende 35 €). Zone verte : gratuit à la demi-journée avec disque. Stationnement PMR gratuit et illimité. Jours fériés et août : non précisé sur la page.",
+    "sources": [
+      "https://ville-cachan.fr/zones-et-droit-de-stationnement/"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "high"
+  },
+  {
+    "id": "villeneuve-saint-georges-voirie",
+    "scope": "Villeneuve-Saint-Georges",
+    "label": "Stationnement sur voirie à Villeneuve-Saint-Georges",
+    "note": "Zones orange et verte payantes les lundi, mardi, jeudi et vendredi 9h–12h et 14h–19h, et les mercredi et samedi 14h–19h (jours de marché). Zone orange (moins de 2h) : première demi-heure gratuite une fois par jour et par véhicule, puis 45 min 0,75 €, 1h 1 €, 1h30 1,50 €, 2h 2 €. Zone verte (parking de la gare RER D, 377 places) : 2h 2 €, 4h 4 €, journée 8 €, semaine 20 €. Dimanche, jours fériés et août : non précisé sur la page.",
+    "sources": [
+      "https://www.villeneuve-saint-georges.fr/cadre-de-vie/voirie-espace-public/stationnement.html"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "high"
+  },
+  {
+    "id": "thiais-voirie",
+    "scope": "Thiais",
+    "label": "Stationnement sur voirie à Thiais",
+    "note": "La commune a choisi de ne pas rendre le stationnement payant : stationnement unilatéral alterné (1–15 du mois côté impair, 16–fin côté pair). Parkings du centre-ville gratuits (place du Général-Leclerc, souterrain place du Marché) ; le parking sous la place du Marché est en zone bleue (gratuit mais limité dans le temps, avec disque).",
+    "sources": [
+      "https://www.ville-thiais.fr/stationnement-circulation/"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "high"
   }
 ]
