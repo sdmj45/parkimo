@@ -19,7 +19,7 @@ export const onRequestGet = async ({ request, env }: { request: Request; env: Au
 		if (provider === 'github') {
 			const tok = (await (await fetch('https://github.com/login/oauth/access_token', { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify({ client_id: clientId, client_secret: secret, code, redirect_uri }) })).json()) as { access_token?: string };
 			if (!tok.access_token) return json({ error: 'token_failed' }, 400);
-			const u = (await (await fetch('https://api.github.com/user', { headers: { authorization: `Bearer ${tok.access_token}`, 'user-agent': 'parkimo', accept: 'application/vnd.github+json' } })).json()) as { id?: number; login?: string; name?: string };
+			const u = (await (await fetch('https://api.github.com/user', { headers: { authorization: `Bearer ${tok.access_token}`, 'user-agent': 'parking', accept: 'application/vnd.github+json' } })).json()) as { id?: number; login?: string; name?: string };
 			if (!u.id) return json({ error: 'profile_failed' }, 400);
 			id = `github:${u.id}`; name = first(u.login ?? u.name) || 'user';
 		} else {

@@ -80,6 +80,6 @@ test('到期提醒：设置后在页面显示，并保存在本机（功能开�
 	// 通知权限在不同环境的浏览器里可能是已授权或被拒绝（CI 的无头浏览器会拒绝）：两种情况都应给出提示，且提醒都要保存
 	await expect(page.locator('.rem [role=status]')).toContainText(/Rappel enregistré|Notifications refusées/);
 	await expect(page.locator('.rem')).toContainText('Invalides');
-	const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('parkimo:reminders') || '[]'));
+	const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('parking:reminders') || '[]'));
 	expect(stored).toHaveLength(1);
 });

@@ -22,7 +22,7 @@ def get(host, ds, tries=8):
     fn = os.path.join(cache or "", f"{host}__{ds}.json")
     if cache and os.path.exists(fn): return json.load(open(fn, encoding="utf-8"))
     for i in range(tries):
-        raw = subprocess.run(["curl", "-sL", "-m", "90", "--compressed", "-A", "Mozilla/5.0 (compatible; parkimo-research)", ODS(host, ds)], capture_output=True).stdout
+        raw = subprocess.run(["curl", "-sL", "-m", "90", "--compressed", "-A", "Mozilla/5.0 (compatible; parking-research)", ODS(host, ds)], capture_output=True).stdout
         try: return json.loads(raw)
         except Exception: time.sleep(2 + i)
     raise SystemExit("下载失败: " + host + " " + ds)
@@ -86,7 +86,7 @@ def getj(name, url, tries=8):
     fn = os.path.join(cache or "", name)
     if cache and os.path.exists(fn): return json.load(open(fn, encoding="utf-8"))
     for i in range(tries):
-        raw = subprocess.run(["curl", "-sL", "-m", "90", "--compressed", "-A", "Mozilla/5.0 (compatible; parkimo-research)", url], capture_output=True).stdout
+        raw = subprocess.run(["curl", "-sL", "-m", "90", "--compressed", "-A", "Mozilla/5.0 (compatible; parking-research)", url], capture_output=True).stdout
         try: return json.loads(raw)
         except Exception: time.sleep(2 + i)
     raise SystemExit("下载失败: " + url)

@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 ## 项目定位与技术栈
-- parkimo：巴黎及法兰西岛停车位地图网站（网页 + PWA，免费）。
+- parking：巴黎及法兰西岛停车位地图网站（网页 + PWA，免费）。
 - 技术栈：SvelteKit 3（adapter-static）+ MapLibre，部署 Cloudflare Pages；Node 22。路径 /fr /en /zh。
 
 ## 核心目录结构（一级）

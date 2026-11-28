@@ -26,7 +26,7 @@ export async function dispatchCorrection(env: DispatchEnv, row: FeedbackRow, pat
 	if (!env.GITHUB_TOKEN || !env.GITHUB_REPO || !/^[\w.-]+\/[\w.-]+$/.test(env.GITHUB_REPO)) return 'not_configured';
 	const res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/dispatches`, {
 		method: 'POST',
-		headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'parkimo-admin', 'content-type': 'application/json' },
+		headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'parking-admin', 'content-type': 'application/json' },
 		body: JSON.stringify({ event_type: 'feedback-accepted', client_payload: { id: row.id, place_id: row.place_id, kind: row.kind, message: row.message.slice(0, 1000), patch } })
 	});
 	return res.status === 204 ? 'sent' : 'failed';
