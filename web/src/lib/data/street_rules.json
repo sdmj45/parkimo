@@ -221,5 +221,53 @@
     "checked": "2026-11-28",
     "confidence": "high",
     "source_date": "2026-08-31"
+  },
+  {
+    "id": "le-perreux-voirie",
+    "scope": "Le Perreux-sur-Marne",
+    "label": "Stationnement sur voirie au Perreux-sur-Marne",
+    "note": "Décision municipale de 2022 (à confirmer, peut avoir été modifiée) : zones verte et rouge payantes du mardi au samedi 9h30–12h30 et 14h–19h, ainsi que le dimanche 9h30–12h30 ; gratuit le lundi, les jours fériés et en août. Zone violette (autour de la gare de Neuilly-Plaisance) payante du lundi au samedi 9h30–12h30 et 14h–19h ; gratuit le dimanche, jours fériés et en août. Durée maximale 181 minutes (FPS 25 €). Tarif : 30 min 1,10 €, 1h 2,20 €, 72 min 2,60 € (grille complète dans la décision).",
+    "sources": [
+      "https://www.leperreux94.fr/system/files/2022-09/DEC-20220079-DGS.pdf"
+    ],
+    "confidence": "medium",
+    "source_date": "2022-09",
+    "checked": "2026-11-28"
+  },
+  {
+    "id": "joinville-voirie",
+    "scope": "Joinville-le-Pont",
+    "label": "Stationnement sur voirie à Joinville-le-Pont",
+    "note": "220 places payantes, du lundi au samedi 9h–19h (sauf samedi 9h–14h avenue Gallieni, marché) ; gratuit le dimanche et les jours fériés ; 30 minutes gratuites par demi-journée. Tarif : 30 min 0,50 €, 1h 1,00 €, 1h30 2,00 €, 2h 3,00 €, de 2h10 à 2h59 10 €, 3h–4h 35 € (annexe RAPO juin 2024, à vérifier).",
+    "sources": [
+      "https://www.joinville-le-pont.fr/wp-content/uploads/2024/06/20240618-13-Bilan-RAPO-annexe-1-.pdf"
+    ],
+    "confidence": "medium",
+    "source_date": "2024-06",
+    "checked": "2026-11-28"
+  },
+  {
+    "id": "nogent-voirie",
+    "scope": "Nogent-sur-Marne",
+    "label": "Stationnement sur voirie à Nogent-sur-Marne",
+    "note": "Plan de stationnement 2023 (phase de test, à vérifier) : zones rouge (autour des gares RER, mairie, centre-ville, port), jaune longue durée (abonnement résident) et bleue (résidents gratuits avec macaron) en vigueur de 9h à 19h du lundi au samedi ; libre le dimanche, les jours fériés et en août. Tarifs non publiés dans ce document.",
+    "sources": [
+      "https://ville-nogentsurmarne.com/wp-content/uploads/2023/03/5e0bb4def5667b1e9febd5913f12b69c.pdf"
+    ],
+    "confidence": "low",
+    "source_date": "2023-03",
+    "checked": "2026-11-28"
+  },
+  {
+    "id": "alfortville-voirie",
+    "scope": "Alfortville",
+    "label": "Stationnement réglementé à Alfortville",
+    "note": "Selon un courrier officiel de la ville, la zone de stationnement réglementé a été étendue à l'ensemble de la commune à partir du 2 septembre 2024 (horodateurs). Horaires et tarifs : non précisés dans ce document, à vérifier auprès de la ville.",
+    "sources": [
+      "https://www.alfortville.fr/IMG/pdf/lettre-extension-stationnement-2024-hd.pdf"
+    ],
+    "checked": "2026-11-28",
+    "confidence": "low",
+    "source_date": "2024-09"
   }
 ]
