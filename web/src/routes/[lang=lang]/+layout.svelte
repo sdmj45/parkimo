@@ -26,7 +26,7 @@
 	:global(body) { display: flex; flex-direction: column; }
 	header { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 1rem; background: #1d4ed8; flex: none; }
 	.brand { color: #fff; font-weight: 700; text-decoration: none; font-size: 1.1rem; }
-	nav a { color: #dbeafe; margin-left: 0.75rem; text-decoration: none; font-size: 0.9rem; }
+	nav a { color: #dbeafe; margin-left: 0.25rem; text-decoration: none; font-size: 0.9rem; display: inline-block; min-width: 24px; min-height: 24px; padding: 0.3rem 0.45rem; text-align: center; }
 	nav a.active { color: #fff; font-weight: 700; }
 	main { flex: 1; min-height: 0; position: relative; }
 </style>
