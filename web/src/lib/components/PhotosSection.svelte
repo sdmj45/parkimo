@@ -11,6 +11,22 @@
 	let unavailable = $state(false);
 	let busy = $state(false);
 
+	// 上传前用 canvas 重新编码：丢掉 EXIF（含 GPS）等元数据，按方向信息转正，长边最多 2048 px。
+	async function strip(f: File): Promise<File | null> {
+		try {
+			const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' });
+			const k = Math.min(1, 2048 / Math.max(bmp.width, bmp.height));
+			const c = document.createElement('canvas');
+			c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+			c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+			bmp.close();
+						const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, f.type, 0.85));
+			if (!blob) return null;
+			const ext = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg';
+			return new File([blob], `photo.${ext}`, { type: blob.type });
+		} catch { return null; }
+	}
+
 	async function load() {
 		try {
 			const [r, m] = await Promise.all([fetch(`/api/photos?place_id=${encodeURIComponent(placeId)}`), fetch('/api/auth/me')]);
@@ -25,9 +41,11 @@
 		msg = '';
 		if (!f) return;
 		if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) { msg = t(lang, 'phType'); input.value = ''; return; }
-		if (f.size > MAX) { msg = t(lang, 'phSize'); input.value = ''; return; }
 		busy = true;
-		const fd = new FormData(); fd.set('place_id', placeId); fd.set('file', f);
+		const clean = await strip(f);
+		if (!clean) { busy = false; input.value = ''; msg = t(lang, 'phType'); return; }
+		if (clean.size > MAX) { busy = false; input.value = ''; msg = t(lang, 'phSize'); return; }
+		const fd = new FormData(); fd.set('place_id', placeId); fd.set('file', clean);
 		const r = await fetch('/api/photos', { method: 'POST', body: fd });
 		busy = false; input.value = '';
 		msg = r.ok ? t(lang, 'phPending') : r.status === 429 ? t(lang, 'revLimit') : r.status === 401 ? t(lang, 'revLogin') : t(lang, 'revError');
