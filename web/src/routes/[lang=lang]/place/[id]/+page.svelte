@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { FEE_COLOR } from '$lib/places';
+	import { FEE_COLOR, nowStatus } from '$lib/places';
+	import { nextChange } from '$lib/rules';
 	import { t, type Lang } from '$lib/i18n';
 	import FeedbackForm from '$lib/components/FeedbackForm.svelte';
 	import { SITE_NAME } from '$lib/config';
@@ -10,6 +11,9 @@
 	const lang = $derived(page.params.lang as Lang);
 	const na = $derived(t(lang, 'noData'));
 	const rates = $derived(Object.entries(p.rate ?? {}));
+	const st = $derived(nowStatus(p));
+	const nc = $derived(p.schedule ? nextChange(p.schedule, new Date()) : null);
+	const fmtTime = (d: Date) => d.toLocaleString(lang, { timeZone: 'Europe/Paris', weekday: 'short', hour: '2-digit', minute: '2-digit' });
 	const host = (u: string) => { try { return new URL(u).hostname; } catch { return u; } };
 	const rateKey: Record<string, string> = { tarif_1h: 'h1', tarif_2h: 'h2', tarif_24h: 'h24' };
 </script>
@@ -19,6 +23,7 @@
 <article>
 	<a href="/{lang}">← {t(lang, 'back')}</a>
 	<h1>{p.name} <span class="badge" style="background:{FEE_COLOR[p.fee]}">{t(lang, p.fee)}</span></h1>
+	<p class="now">{t(lang, 'now_' + st)}{#if nc} · {t(lang, 'until')} {fmtTime(nc.at)} ({t(lang, 'now_' + nc.status)}){/if}</p>
 	<dl>
 		<dt>{t(lang, 'address')}</dt><dd>{p.address ?? na}{#if p.geo === 'geocoded-approx'} <em>({t(lang, 'approx')})</em>{/if}</dd>
 		<dt>{t(lang, 'spaces')}</dt><dd>{p.spaces ?? na}</dd>
@@ -43,6 +48,7 @@
 	article { max-width: 40rem; margin: 0 auto; padding: 1rem; overflow: auto; height: 100%; box-sizing: border-box; }
 	h1 { font-size: 1.4rem; }
 	.badge { color: #fff; border-radius: 0.3rem; padding: 0.1rem 0.5rem; font-size: 0.8rem; vertical-align: middle; }
+	.now { font-weight: 600; }
 	dl { display: grid; grid-template-columns: 8rem 1fr; gap: 0.5rem 1rem; }
 	dt { color: #6b7280; } dd { margin: 0; }
 </style>

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import Map from '$lib/components/Map.svelte';
-	import { places, FEE_COLOR } from '$lib/places';
+	import { places, FEE_COLOR, nowStatus } from '$lib/places';
 	import { t, type Lang } from '$lib/i18n';
 
 	const lang = $derived(page.params.lang as Lang);
@@ -10,7 +10,7 @@
 	let freeNow = $state(false);
 	let selectedId = $state<string | null>(null);
 
-	const items = $derived(places.filter((p) => (type === 'all' || p.type === type) && (!freeNow || p.fee === 'free')));
+	const items = $derived(places.filter((p) => (type === 'all' || p.type === type) && (!freeNow || nowStatus(p) === 'free')));
 	const selected = $derived(places.find((p) => p.id === selectedId));
 </script>
 
