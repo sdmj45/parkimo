@@ -13,7 +13,7 @@ export const LEGAL: Record<Lang, LegalDoc> = {
 		sections: [
 			{ h: 'Éditeur et contact', p: ['Site édité à titre non commercial par son administrateur. Contact : voir ci-dessous. [Identité de l’éditeur à compléter avant la mise en ligne.]'] },
 			{ h: 'Données personnelles (RGPD)', p: [
-				'La consultation de la carte ne nécessite ni compte ni cookie de suivi. Aucun outil de mesure d’audience tiers n’est utilisé.',
+				'La consultation de la carte ne nécessite ni compte ni cookie de suivi. Si activée, la mesure d’audience repose uniquement sur Cloudflare Web Analytics (sans cookie, données agrégées).',
 				'Si vous envoyez un signalement de correction, nous enregistrons : l’identifiant du lieu, le type de signalement, votre message, la langue de la page, et votre contact si vous le renseignez (facultatif). Le signalement peut être anonyme.',
 				'Finalité : corriger et améliorer les données. Base légale : intérêt légitime. Les signalements ne sont conservés que le temps nécessaire à leur traitement.',
 				'Protection anti-robots : le formulaire utilise Cloudflare Turnstile, qui peut traiter votre adresse IP et des données techniques du navigateur. Le site est hébergé par Cloudflare.',
@@ -34,7 +34,7 @@ export const LEGAL: Record<Lang, LegalDoc> = {
 		sections: [
 			{ h: 'Publisher and contact', p: ['This site is run non-commercially by its administrator. Contact: see below. [Publisher identity to be completed before launch.]'] },
 			{ h: 'Personal data (GDPR)', p: [
-				'Browsing the map needs no account and sets no tracking cookie. No third-party analytics is used.',
+				'Browsing the map needs no account and sets no tracking cookie. If enabled, audience measurement uses only Cloudflare Web Analytics (cookie-free, aggregated).',
 				'If you submit a correction report we store: the place ID, the report type, your message, the page language, and your contact if you provide one (optional). Reports can be anonymous.',
 				'Purpose: correcting and improving the data. Legal basis: legitimate interest. Reports are kept only as long as needed to process them.',
 				'Bot protection: the form uses Cloudflare Turnstile, which may process your IP address and browser technical data. The site is hosted by Cloudflare.',
@@ -55,7 +55,7 @@ export const LEGAL: Record<Lang, LegalDoc> = {
 		sections: [
 			{ h: '运营方与联系方式', p: ['本站由管理员以非商业方式运营。联系方式见下方。【运营方身份信息需在上线前补全。】'] },
 			{ h: '个人数据（GDPR）', p: [
-				'浏览地图不需要账号，也不设置追踪 Cookie，不使用第三方统计工具。',
+				'浏览地图不需要账号，也不设置追踪 Cookie，如启用统计，仅使用 Cloudflare Web Analytics（无 Cookie、聚合数据）。',
 				'如果你提交纠错反馈，我们会保存：地点编号、反馈类型、你的留言、页面语言，以及你自愿填写的联系方式。反馈可以匿名。',
 				'目的：更正和改进数据。法律依据：正当利益。反馈仅在处理所需期间内保留。',
 				'防机器人：表单使用 Cloudflare Turnstile，它可能处理你的 IP 地址和浏览器技术信息。本站托管在 Cloudflare。',

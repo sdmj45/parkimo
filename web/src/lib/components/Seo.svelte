@@ -2,7 +2,9 @@
 	import { LANGS } from '$lib/i18n';
 	import { SITE_NAME, SITE_URL } from '$lib/config';
 	// path：不含语言前缀的路径，例如 "" 、"/legal"、"/place/xxx"
-	let { lang, path, title, description }: { lang: string; path: string; title: string; description: string } = $props();
+	let { lang, path, title, description, jsonld }: { lang: string; path: string; title: string; description: string; jsonld?: object } = $props();
+	// JSON-LD 注入 <script>：转义 < 防止提前结束标签
+	const ld = $derived(jsonld ? JSON.stringify(jsonld).replace(/</g, '\\u003c') : '');
 	const full = $derived(title === SITE_NAME ? title : `${title} · ${SITE_NAME}`);
 </script>
 
@@ -17,4 +19,8 @@
 	<meta property="og:type" content="website" />
 	<meta property="og:url" content="{SITE_URL}/{lang}{path}" />
 	<meta property="og:site_name" content={SITE_NAME} />
+	<meta property="og:image" content="{SITE_URL}/og.png" />
+	<meta property="og:locale" content={lang === 'zh' ? 'zh_CN' : lang === 'en' ? 'en_GB' : 'fr_FR'} />
+	<meta name="twitter:card" content="summary_large_image" />
+	{#if ld}{@html `<script type="application/ld+json">${ld}</script>`}{/if}
 </svelte:head>

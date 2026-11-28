@@ -21,7 +21,7 @@
 	const selected = $derived(places.find((p) => p.id === selectedId));
 </script>
 
-<Seo {lang} path="" title={SITE_NAME} description={t(lang, 'tagline')} />
+<Seo {lang} jsonld={{ '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, inLanguage: lang }} path="" title={SITE_NAME} description={t(lang, 'tagline')} />
 <Map {items} {selectedId} onselect={(id) => { selectedId = id; lsel = null; }} activeLayers={active} onzoom={(z) => (zoom = z)} onlayerselect={(layer, f) => { lsel = { layer, f }; selectedId = null; }} />
 
 <div class="panel">
