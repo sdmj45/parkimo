@@ -13,7 +13,7 @@
 	import { addParkingIcons, addPlaceLayers, bindClusterZoom, feeOf, kindOf, setSelected } from '$lib/mapIcons';
 	import { LAYERS, LAYER_COLOR, LAYER_MIN_ZOOM, STREET_LINE_ZOOM, STREET_COLOR, cellsFor, loadCell, toGeoJSON, toLines, toPolygons, type LayerName, type LayerFeature } from '$lib/layers';
 
-	let { items, selectedId = null, onselect, activeLayers = [], satellite = false, onlayerselect, onzoom, onbounds, dest = null, me = null, follow = false, onunfollow }: { me?: [number, number] | null; follow?: boolean; onunfollow?: () => void; dest?: [number, number] | null; items: Place[]; selectedId?: string | null; onselect: (id: string) => void; activeLayers?: LayerName[]; satellite?: boolean; onlayerselect?: (layer: LayerName, f: LayerFeature) => void; onzoom?: (z: number) => void; onbounds?: (b: [number, number, number, number], zoom: number) => void } = $props();
+	let { items, selectedId = null, onselect, activeLayers = [], satellite = false, onlayerselect, onzoom, onbounds, dest = null, me = null, follow = false, onunfollow, onbackground }: { onbackground?: () => void; me?: [number, number] | null; follow?: boolean; onunfollow?: () => void; dest?: [number, number] | null; items: Place[]; selectedId?: string | null; onselect: (id: string) => void; activeLayers?: LayerName[]; satellite?: boolean; onlayerselect?: (layer: LayerName, f: LayerFeature) => void; onzoom?: (z: number) => void; onbounds?: (b: [number, number, number, number], zoom: number) => void } = $props();
 	let ready = false;
 	const loaded: Record<string, Map<string, LayerFeature>> = { ev: new Map(), pmr: new Map(), delivery: new Map(), street: new Map() };
 
@@ -70,8 +70,10 @@
 			container: el,
 			center: start ? [start.lng, start.lat] : MAP_CENTER,
 			zoom: start ? start.zoom : 11.5,
-			style: baseStyle()
+			style: baseStyle(),
+			attributionControl: false
 		});
+		map.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-right');
 		if (!matchMedia('(pointer: coarse)').matches) map.addControl(new maplibregl.NavigationControl(), 'top-right'); // 触屏用双指缩放，不放按钮，避免挡住筛选按钮
 		map.on('load', () => {
 			addParkingIcons(map!, Math.min(2, Math.ceil(window.devicePixelRatio || 1)));
@@ -93,13 +95,21 @@
 			map!.on('click', 'layer-street-poly', (e) => { const f = e.features?.[0]; if (f) { e.originalEvent.cancelBubble = true; onlayerselect?.('street', f.properties as unknown as LayerFeature); } });
 			map!.on('mouseenter', 'layer-street-poly', () => (map!.getCanvas().style.cursor = 'pointer'));
 			map!.on('mouseleave', 'layer-street-poly', () => (map!.getCanvas().style.cursor = ''));
+			// 透明的粗线专门接收点击（手指点不准细线）
+			map!.addLayer({ id: 'layer-street-line-hit', type: 'line', source: 'layer-street-line', minzoom: STREET_LINE_ZOOM, layout: { visibility: vis, 'line-cap': 'round' }, paint: { 'line-width': 28, 'line-opacity': 0.01, 'line-color': '#000' } }, 'places-clusters');
+			map!.addLayer({ id: 'layer-street-poly-hit', type: 'line', source: 'layer-street-poly', minzoom: STREET_LINE_ZOOM, layout: { visibility: vis }, paint: { 'line-width': 20, 'line-opacity': 0.01, 'line-color': '#000' } }, 'places-clusters');
+			for (const id of ['layer-street-line-hit', 'layer-street-poly-hit']) {
+				map!.on('click', id, (e) => { const f = e.features?.[0]; if (f) { e.originalEvent.cancelBubble = true; onlayerselect?.('street', f.properties as unknown as LayerFeature); } });
+				map!.on('mouseenter', id, () => (map!.getCanvas().style.cursor = 'pointer'));
+				map!.on('mouseleave', id, () => (map!.getCanvas().style.cursor = ''));
+			}
 			map!.on('click', 'layer-street-line', (e) => { const f = e.features?.[0]; if (f) { e.originalEvent.cancelBubble = true; onlayerselect?.('street', f.properties as unknown as LayerFeature); } });
 			map!.on('mouseenter', 'layer-street-line', () => (map!.getCanvas().style.cursor = 'pointer'));
 			map!.on('mouseleave', 'layer-street-line', () => (map!.getCanvas().style.cursor = ''));
 			for (const l of LAYERS) {
 				map!.addSource('layer-' + l, { type: 'geojson', data: toGeoJSON([]) });
 				map!.addLayer({ id: 'layer-' + l, type: 'circle', source: 'layer-' + l, layout: { visibility: activeLayers.includes(l) ? 'visible' : 'none' }, ...(l === 'street' ? { maxzoom: STREET_LINE_ZOOM } : {}),
-					paint: { 'circle-radius': l === 'ev' ? 6 : 4.5, 'circle-color': LAYER_COLOR[l], 'circle-stroke-width': 1.5, 'circle-stroke-color': '#fff' } }, 'places-clusters');
+					paint: { 'circle-radius': l === 'ev' ? 8 : 7, 'circle-color': LAYER_COLOR[l], 'circle-stroke-width': 1.5, 'circle-stroke-color': '#fff' } }, 'places-clusters');
 				map!.on('click', 'layer-' + l, (e) => { const f = e.features?.[0]; if (f) { e.originalEvent.cancelBubble = true; onlayerselect?.(l, f.properties as unknown as LayerFeature); } });
 			}
 			// 路边停车里没有路段形状的点（面/节点）在放大后仍要显示、可点击；有形状的由上面的线承担
@@ -115,6 +125,12 @@
 			map!.on('moveend', refreshLayers);
 			if (feature('remember')) map!.on('moveend', () => { const c = map!.getCenter(); saveView({ lng: c.lng, lat: c.lat, zoom: map!.getZoom() }); });
 			refreshLayers();
+			// 点在空白处：通知页面收起面板/卡片
+			map!.on('click', (e) => {
+				const box: [maplibregl.PointLike, maplibregl.PointLike] = [[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]];
+				const ids = ['places', 'places-clusters', 'layer-street-line-hit', 'layer-street-poly', 'layer-street-poly-hit', 'layer-street-pt', ...LAYERS.map((l) => 'layer-' + l)].filter((i) => map!.getLayer(i));
+				if (!map!.queryRenderedFeatures(box, { layers: ids }).length) onbackground?.();
+			});
 			map!.on('click', 'places', (e) => { const id = e.features?.[0]?.properties?.id; if (id) onselect(id); });
 			map!.on('mouseenter', 'places', () => (map!.getCanvas().style.cursor = 'pointer'));
 			map!.on('mouseleave', 'places', () => (map!.getCanvas().style.cursor = ''));
@@ -134,7 +150,7 @@
 		const act = activeLayers; // 先读取以建立依赖
 		if (!map || !ready) return;
 		for (const l of LAYERS) if (map.getLayer('layer-' + l)) map.setLayoutProperty('layer-' + l, 'visibility', act.includes(l) ? 'visible' : 'none');
-		for (const id of ['layer-street-line', 'layer-street-pt', 'layer-street-poly', 'layer-street-poly-line']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', act.includes('street') ? 'visible' : 'none');
+		for (const id of ['layer-street-line', 'layer-street-line-hit', 'layer-street-pt', 'layer-street-poly', 'layer-street-poly-line', 'layer-street-poly-hit']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', act.includes('street') ? 'visible' : 'none');
 		refreshLayers();
 	});
 	let destMarker: maplibregl.Marker | undefined;

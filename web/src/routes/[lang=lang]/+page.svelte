@@ -11,7 +11,9 @@
 	import { t, type Lang } from '$lib/i18n';
 	import DestinationSearch from '$lib/components/DestinationSearch.svelte';
 	import Legend from '$lib/components/Legend.svelte';
-	import NavButtons from '$lib/components/NavButtons.svelte';
+	import PlaceCard from '$lib/components/PlaceCard.svelte';
+	import { placeTitle } from '$lib/placeName';
+	import { streetLabel } from '$lib/streetLabels';
 	import { LAYERS, LAYER_COLOR, LAYER_MIN_ZOOM, type LayerName, type LayerFeature } from '$lib/layers';
 
 	const lang = $derived(page.params.lang as Lang);
@@ -34,9 +36,9 @@
 	let lsel = $state<{ layer: LayerName; f: LayerFeature } | null>(null);
 	const toggle = (l: LayerName) => (active = active.includes(l) ? active.filter((x) => x !== l) : [...active, l]);
 
-	// 手机上默认折叠成一行（只留搜索框），展开后才显示筛选
-	let collapsed = $state(false);
-	onMount(() => { if (matchMedia('(max-width: 640px)').matches) collapsed = true; });
+	// 底部抽屉：默认只露出搜索栏；展开后显示筛选和附近列表；点地图空白处或选中地点会自动收起
+	let open = $state(false);
+	const closeAll = () => { open = false; selectedId = null; lsel = null; };
 	// 实时定位：持续跟随，并列出附近停车场
 	let me = $state<[number, number] | null>(null);
 	let follow = $state(false);
@@ -53,6 +55,7 @@
 			{ enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
 		);
 	}
+	$effect(() => { if (me) open = true; });
 	let dest = $state<[number, number] | null>(null);
 	let loadedPlaces = $state<Record<string, Place>>({});
 	async function onbounds(b: [number, number, number, number], z: number) {
@@ -66,78 +69,72 @@
 </script>
 
 <Seo {lang} jsonld={{ '@context': 'https://schema.org', '@type': 'WebSite', name: siteName(lang), inLanguage: lang }} path="" title={siteName(lang)} description={t(lang, 'tagline')} />
-{#if MapView}<MapView {items} {onbounds} {selectedId} onselect={(id) => { selectedId = id; lsel = null; }} activeLayers={active} {satellite} {dest} {me} {follow} onunfollow={() => (follow = false)} onzoom={(z) => (zoom = z)} onlayerselect={(layer, f) => { lsel = { layer, f }; selectedId = null; }} />{/if}
+{#if MapView}<MapView {items} {onbounds} {selectedId} onselect={(id) => { selectedId = id; lsel = null; open = false; }} activeLayers={active} {satellite} {dest} {me} {follow} onunfollow={() => (follow = false)} onbackground={closeAll} onzoom={(z) => (zoom = z)} onlayerselect={(layer, f) => { lsel = { layer, f }; selectedId = null; open = false; }} />{/if}
 
 <Legend {lang} />
-<button class="sat" class:on={satellite} aria-pressed={satellite} onclick={() => (satellite = !satellite)}>{satellite ? t(lang, 'mapPlan') : t(lang, 'satellite')}</button>
-<button class="loc" class:on={follow} aria-pressed={follow} onclick={locBtn}>◎ {follow ? t(lang, 'locateStop') : t(lang, 'locate')}</button>
-{#if locErr}<div class="card err sub" role="status">{t(lang, 'locateDenied')}</div>{/if}
-<div class="panel">
-	<div class="top">
-	<div class="grow"><DestinationSearch {lang} {me} onDest={(d) => (dest = d)} onPlaces={(l) => (loadedPlaces = { ...loadedPlaces, ...Object.fromEntries(l.map((p) => [p.id, p])) })} onPick={(id) => { selectedId = id; lsel = null; }} /></div>
-	<button class="ftoggle" class:on={!collapsed} aria-expanded={!collapsed} onclick={() => (collapsed = !collapsed)}>{collapsed ? t(lang, 'filters') + ' ▾' : t(lang, 'hideFilters') + ' ▴'}</button>
-	</div>
-	{#if !collapsed}<div class="filters">
-		<button class:on={type === 'all'} onclick={() => (type = 'all')}>{t(lang, 'all')}</button>
-		{#each types as k}
-			<button class:on={type === k} onclick={() => (type = k)}>{t(lang, k)}</button>
-		{/each}
-		<label><input type="checkbox" bind:checked={freeNow} /> {t(lang, 'freeNow')}</label>
-		{#each LAYERS as l}
-			<button class:on={active.includes(l)} style={active.includes(l) ? `background:${LAYER_COLOR[l]};border-color:${LAYER_COLOR[l]}` : ''} onclick={() => toggle(l)}>{t(lang, 'layer_' + l)}</button>
-		{/each}
-		<span class="count">{items.length} {t(lang, 'count')}</span>
-	</div>{/if}
-	{#if zoom < PLACES_MIN_ZOOM}<div class="card sub">{t(lang, 'zoomPlaces')}</div>{/if}
-	{#if active.length && zoom < LAYER_MIN_ZOOM}<div class="card sub">{t(lang, 'zoomHint')}</div>{/if}
+<div class="tools">
+	<button class="loc" class:on={follow} aria-pressed={follow} aria-label={follow ? t(lang, 'locateStop') : t(lang, 'locate')} title={follow ? t(lang, 'locateStop') : t(lang, 'locate')} onclick={locBtn}>◎</button>
+	<button class="sat" class:on={satellite} aria-pressed={satellite} onclick={() => (satellite = !satellite)}>{satellite ? t(lang, 'mapPlan') : t(lang, 'satellite')}</button>
+</div>
+{#if locErr}<div class="err" role="status">{t(lang, 'locateDenied')}</div>{/if}
+{#if zoom < PLACES_MIN_ZOOM || (active.length && zoom < LAYER_MIN_ZOOM)}<div class="hint" role="status">{zoom < PLACES_MIN_ZOOM ? t(lang, 'zoomPlaces') : t(lang, 'zoomHint')}</div>{/if}
+
+<div class="sheet">
 	{#if lsel}
 		{@const f = lsel.f}
-		<div class="card">
-			<button class="cx" onclick={() => (lsel = null)} aria-label={t(lang, 'close')}>×</button>
-			<strong>{lsel.layer === 'ev' ? (f.n || t(lang, 'layer_ev')) : t(lang, 'layer_' + lsel.layer)}</strong>
-			<div class="sub">{f.a ?? ''}</div>
-			{#if lsel.layer === 'ev'}
-				<div class="sub">{f.o ?? ''} · {f.k} {t(lang, 'points')}{#if f.w} · max {f.w} kW{/if}{#if f.t} · {f.t}{/if}</div>
-				<div class="sub">{t(lang, 'hours')}: {f.h ?? t(lang, 'noData')} · {t(lang, 'access')}: {f.c ?? t(lang, 'noData')}</div>
-			{:else if lsel.layer === 'street'}
-				<div class="sub">{[f.p, f.s, f.l ? `${f.l} m` : ''].filter(Boolean).join(' · ') || t(lang, 'noData')}</div>
-				<div class="sub">{t(lang, 'fee')}: {f.f === 'paid' ? t(lang, 'paid') : f.f === 'free' ? t(lang, 'free') : t(lang, 'unknown')}{#if f.r && f.r !== f.f} · {f.r}{/if} · {t(lang, 'spaces')}: {f.k ?? t(lang, 'noData')}</div>
-			{:else}
-				<div class="sub">{t(lang, 'spaces')}: {f.k ?? t(lang, 'noData')}{#if f.r} · {f.r}{/if}</div>
-			{/if}
-			<div class="sub">{t(lang, 'checked')}: {f.d ?? t(lang, 'noData')} · {lsel.layer === 'ev' ? 'IRVE / data.gouv.fr' : lsel.layer === 'street' ? (f.o === 'paris' ? 'Ville de Paris / opendata.paris.fr' : 'OpenStreetMap (ODbL)') : 'opendata.paris.fr'}</div>
-		</div>
+		{@const fee = f.f === 'paid' ? 'paid' : f.f === 'free' ? 'free' : 'unknown'}
+		<PlaceCard {lang}
+			title={lsel.layer === 'ev' ? String(f.n || t(lang, 'layer_ev')) : lsel.layer === 'street' ? (f.a ? `${t(lang, 'streetParking')} · ${f.a}` : t(lang, 'streetParking')) : t(lang, 'layer_' + lsel.layer)}
+			badge={lsel.layer === 'street' ? { text: t(lang, fee), color: FEE_COLOR[fee] } : undefined}
+			lat={f.y} lon={f.x} onclose={() => (lsel = null)}
+			lines={lsel.layer === 'ev'
+				? [`${f.o ?? ''} · ${f.k} ${t(lang, 'points')}${f.w ? ' · max ' + f.w + ' kW' : ''}${f.t ? ' · ' + f.t : ''}`, `${t(lang, 'hours')}: ${f.h ?? t(lang, 'noData')} · ${t(lang, 'access')}: ${f.c ?? t(lang, 'noData')}`, `${t(lang, 'checked')}: ${f.d ?? t(lang, 'noData')} · IRVE / data.gouv.fr`]
+				: lsel.layer === 'street'
+				? [[f.p && streetLabel(f.p, lang), f.s && streetLabel(f.s, lang), f.l ? `${f.l} m` : ''].filter(Boolean).join(' · '), `${t(lang, 'spaces')}: ${f.k ?? t(lang, 'noData')}${f.r && f.r !== f.f ? ' · ' + streetLabel(f.r, lang) : ''}`, `${t(lang, 'checked')}: ${f.d ?? t(lang, 'noData')} · ${f.o === 'paris' ? 'Ville de Paris / opendata.paris.fr' : 'OpenStreetMap (ODbL)'}`]
+				: [`${t(lang, 'spaces')}: ${f.k ?? t(lang, 'noData')}${f.r ? ' · ' + f.r : ''}`, `${t(lang, 'checked')}: ${f.d ?? t(lang, 'noData')} · opendata.paris.fr`]} />
+	{:else if selected}
+		<PlaceCard {lang} title={placeTitle(selected, lang)} badge={{ text: t(lang, selected.fee), color: FEE_COLOR[selected.fee] }}
+			lines={[selected.address ?? selected.commune ?? '']} lat={selected.lat} lon={selected.lon} onclose={() => (selectedId = null)}>
+			{#snippet extra()}
+				{#if !selected.id.startsWith('osm-')}<FavoriteButton id={selected.id} name={selected.name} {lang} />{/if}
+				{#if placePoints(selected).length}<FeeCalc {lang} points={placePoints(selected)} maxHours={24} compact />{/if}
+				{#if !selected.nd}<a href="/{lang}/place/{selected.id}">{t(lang, 'details')} →</a>{:else if selected.sources?.[0]}<a href={selected.sources[0]} target="_blank" rel="noopener">{selected.id.startsWith('osm-') ? 'OpenStreetMap' : t(lang, 'sources')} →</a>{/if}
+			{/snippet}
+		</PlaceCard>
 	{/if}
-	{#if selected}
-		<div class="card">
-			<button class="cx" onclick={() => (selectedId = null)} aria-label={t(lang, 'close')}>×</button>
-			<strong>{selected.name}</strong>
-			<span class="badge" style="background:{FEE_COLOR[selected.fee]}">{t(lang, selected.fee)}</span>
-			<div class="sub">{selected.address ?? selected.commune ?? ''}</div>
-			<NavButtons lat={selected.lat} lon={selected.lon} {lang} />
-			{#if !selected.id.startsWith('osm-')}<FavoriteButton id={selected.id} name={selected.name} {lang} />{/if}
-			{#if placePoints(selected).length}<FeeCalc {lang} points={placePoints(selected)} maxHours={24} compact />{/if}
-			{#if !selected.nd}<a href="/{lang}/place/{selected.id}">{t(lang, 'details')} →</a>{:else if selected.sources?.[0]}<a href={selected.sources[0]} target="_blank" rel="noopener">{selected.id.startsWith('osm-') ? 'OpenStreetMap' : t(lang, 'sources')} →</a>{/if}
+	<div class="bar">
+		<div class="grow"><DestinationSearch {lang} {me} showList={open} onopen={() => { open = true; selectedId = null; lsel = null; }} onDest={(d) => (dest = d)} onPlaces={(l) => (loadedPlaces = { ...loadedPlaces, ...Object.fromEntries(l.map((p) => [p.id, p])) })} onPick={(id) => { selectedId = id; lsel = null; open = false; }} /></div>
+		<button class="ftoggle" class:on={open} aria-expanded={open} onclick={() => (open = !open)}>{open ? '▾' : '▴ ' + t(lang, 'filters')}</button>
+	</div>
+	{#if open}
+		<div class="filters">
+			<button class:on={type === 'all'} onclick={() => (type = 'all')}>{t(lang, 'all')}</button>
+			{#each types as k}
+				<button class:on={type === k} onclick={() => (type = k)}>{t(lang, k)}</button>
+			{/each}
+			<label><input type="checkbox" bind:checked={freeNow} /> {t(lang, 'freeNow')}</label>
+			{#each LAYERS as l}
+				<button class:on={active.includes(l)} style={active.includes(l) ? `background:${LAYER_COLOR[l]};border-color:${LAYER_COLOR[l]}` : ''} onclick={() => toggle(l)}>{t(lang, 'layer_' + l)}</button>
+			{/each}
+			<span class="count">{items.length} {t(lang, 'count')}</span>
 		</div>
 	{/if}
 </div>
 
 <style>
-	.sat { position: absolute; right: 0.5rem; bottom: 2.4rem; z-index: 2; box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); }
-	.panel { position: absolute; left: 0.5rem; right: 0.5rem; top: 0.5rem; max-width: 40rem; z-index: 2; display: flex; flex-direction: column; gap: 0.5rem; pointer-events: none; }
-	.loc { position: absolute; right: 0.5rem; bottom: 4.6rem; z-index: 2; box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); }
-	.err { position: absolute; left: 0.5rem; right: 0.5rem; bottom: 7rem; z-index: 3; }
-	.top { display: flex; gap: 0.4rem; align-items: flex-start; }
-	.grow { flex: 1; min-width: 0; pointer-events: none; }
-	.ftoggle { pointer-events: auto; box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); white-space: nowrap; padding: 0.45rem 0.8rem; }
-	.card { position: relative; }
-	.cx { position: absolute; top: 0.25rem; right: 0.3rem; border: 0; background: none; font-size: 1.3rem; line-height: 1; padding: 0.2rem 0.5rem; }
-	.filters, .card { background: #fff; border-radius: 0.5rem; padding: 0.5rem; box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); pointer-events: auto; }
-	.filters { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+	.tools { position: absolute; right: 0.5rem; top: 2.6rem; z-index: 3; display: flex; flex-direction: column; gap: 0.4rem; align-items: flex-end; }
+	.tools button { box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); min-height: 2.6rem; }
+	.loc { width: 2.6rem; font-size: 1.4rem; padding: 0; line-height: 1; }
+	.err, .hint { position: absolute; left: 5.5rem; right: 3.8rem; top: 0.5rem; z-index: 3; background: #fff; border-radius: 0.5rem; padding: 0.4rem 0.6rem; font-size: 0.85rem; color: #6b7280; box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); }
+	.hint { top: 0.5rem; }
+	.err { top: 3.2rem; }
+	.sheet { position: absolute; left: 0; right: 0; bottom: 0; max-width: 40rem; z-index: 4; background: #fff; border-radius: 0.9rem 0.9rem 0 0; box-shadow: 0 -2px 10px rgb(0 0 0 / 0.25); max-height: 65%; overflow: auto; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); }
+	.bar { display: flex; align-items: flex-start; gap: 0.3rem; padding-right: 0.5rem; }
+	.grow { flex: 1; min-width: 0; }
+	.ftoggle { margin-top: 0.5rem; white-space: nowrap; min-height: 2.4rem; }
+	.filters { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; padding: 0.2rem 0.6rem 0.7rem; }
 	button { border: 1px solid #d1d5db; background: #fff; border-radius: 999px; padding: 0.25rem 0.7rem; cursor: pointer; font: inherit; font-size: 0.85rem; }
 	button.on { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
 	label { font-size: 0.85rem; margin-left: 0.25rem; }
 	.count { font-size: 0.8rem; color: #6b7280; margin-left: auto; }
-	.badge { color: #fff; border-radius: 0.3rem; padding: 0.05rem 0.4rem; font-size: 0.75rem; margin-left: 0.4rem; }
-	.sub { color: #6b7280; font-size: 0.85rem; margin: 0.2rem 0; }
 </style>

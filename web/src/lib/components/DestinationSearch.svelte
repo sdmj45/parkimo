@@ -3,9 +3,13 @@
 	import { FEE_COLOR, nowStatus, type Place } from '$lib/places';
 	import { placesIn } from '$lib/placeTiles';
 	import { RADIUS_M, distM, fetchDrive, nearby, suggest, withDrive, type Addr, type Ranked } from '$lib/destination';
-	import NavButtons from './NavButtons.svelte';
+	import { navUrl, defaultApp, type NavApp } from '$lib/nav';
+	import { placeTitle } from '$lib/placeName';
+	import { onMount } from 'svelte';
+	let app = $state<NavApp>('google');
+	onMount(() => (app = defaultApp()));
 
-	let { lang, me = null, onDest, onPlaces, onPick }: { lang: Lang; me?: [number, number] | null; onDest: (d: [number, number] | null) => void; onPlaces: (p: Place[]) => void; onPick: (id: string) => void } = $props();
+	let { lang, me = null, showList = true, onopen, onDest, onPlaces, onPick }: { lang: Lang; me?: [number, number] | null; showList?: boolean; onopen?: () => void; onDest: (d: [number, number] | null) => void; onPlaces: (p: Place[]) => void; onPick: (id: string) => void } = $props();
 	let q = $state('');
 	let sugg = $state<Addr[]>([]);
 	let results = $state<Ranked[] | null>(null);
@@ -31,7 +35,7 @@
 	});
 
 	async function choose(a: Addr) {
-		q = a.label; sugg = []; seq++; busy = true; nearMe = false;
+		q = a.label; sugg = []; seq++; busy = true; nearMe = false; onopen?.();
 		dest = [a.lat, a.lon]; onDest(dest);
 		const d = RADIUS_M / 111000;
 		all = await placesIn([a.lon - d * 1.6, a.lat - d, a.lon + d * 1.6, a.lat + d]);
@@ -76,7 +80,7 @@
 	{#if sugg.length}
 		<ul class="sugg">{#each sugg as a}<li><button onclick={() => choose(a)}>{a.label}</button></li>{/each}</ul>
 	{/if}
-	{#if results}
+	{#if results && showList}
 		{#if nearMe}<div class="sub"><strong>{t(lang, 'nearMe')}</strong></div>{/if}
 		<div class="opts">
 			<label><input type="checkbox" bind:checked={freeOnly} onchange={refilter} /> {t(lang, 'freeNow')}</label>
@@ -88,11 +92,11 @@
 				{@const s = nowStatus(r.place)}
 				<li>
 					<button class="pick" onclick={() => onPick(r.place.id)}>
-						<strong>{r.place.name}</strong>
+						<strong>{placeTitle(r.place, lang)}</strong>
 						<span class="badge" style="background:{FEE_COLOR[r.place.fee]}">{t(lang, r.place.fee)}</span>
 						<span class="sub">{t(lang, 'walkMin').replace('{n}', String(r.walkMin))} · {Math.round(r.distM / 10) * 10} m{#if r.total != null} · {t(lang, 'totalMin').replace('{n}', String(r.total))}{/if}{#if s === 'closed'} · {t(lang, 'now_closed')}{:else if s === 'free'} · {t(lang, 'now_free')}{/if}</span>
 					</button>
-					<NavButtons lat={r.place.lat} lon={r.place.lon} {lang} />
+					<a class="navi" href={navUrl(app, r.place.lat, r.place.lon)} target="_blank" rel="noopener noreferrer" aria-label={t(lang, 'navigate')}>➤</a>
 				</li>
 			{/each}
 		</ul>
@@ -100,14 +104,16 @@
 </div>
 
 <style>
-	.dest { background: #fff; border-radius: 0.5rem; padding: 0.5rem; box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); pointer-events: auto; }
+	.dest { padding: 0.5rem 0.6rem; }
 	.row { display: flex; gap: 0.3rem; }
 	input[type='search'] { flex: 1; font: inherit; padding: 0.35rem 0.6rem; border: 1px solid #d1d5db; border-radius: 0.4rem; min-width: 0; }
 	.x { border: 0; background: none; font-size: 1.2rem; cursor: pointer; }
-	ul { list-style: none; margin: 0.3rem 0 0; padding: 0; max-height: 32vh; overflow: auto; }
+	ul { list-style: none; margin: 0.3rem 0 0; padding: 0; max-height: 38vh; overflow: auto; }
 	.sugg button, .pick { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 0.35rem 0.2rem; cursor: pointer; font: inherit; }
 	.sugg button:hover, .pick:hover { background: #f3f4f6; }
-	.res li { border-top: 1px solid #e5e7eb; padding: 0.2rem 0; }
+	.res li { border-top: 1px solid #e5e7eb; padding: 0.1rem 0; display: flex; align-items: center; gap: 0.3rem; }
+	.res .pick { flex: 1; min-width: 0; }
+	.navi { flex: none; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: #1d4ed8; color: #fff; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-size: 1.1rem; }
 	.opts { display: flex; gap: 0.8rem; margin-top: 0.3rem; }
 	.opts label { font-size: 0.85rem; }
 	.badge { color: #fff; border-radius: 0.3rem; padding: 0.05rem 0.4rem; font-size: 0.75rem; margin-left: 0.4rem; }
