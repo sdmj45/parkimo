@@ -44,6 +44,8 @@
 ## OSM 每周更新
 `.github/workflows/update-osm.yml` 每周一下载 Geofabrik 的法兰西岛数据并开 PR。首次使用需在仓库 Settings → Actions → General 勾选 "Allow GitHub Actions to create and approve pull requests"，可先手动运行（workflow_dispatch）验证。
 
+运行时间优化：法国本土 PBF（约 4–5 GB）缓存在 Actions cache（key `france-pbf-*`）。有缓存时只用 `pyosmium-up-to-date` 下载 Geofabrik 的每日增量（几分钟）；没有缓存（首次，或 7 天未使用被清除）或增量失败时自动完整下载（约 1 小时，Geofabrik 限速）。若某周跳过运行导致缓存过期，下一次会慢一次，之后恢复。
+
 ## 站点地址与联系邮箱（SEO / 法律页）
 - 构建环境变量 `VITE_SITE_URL`：站点绝对地址（canonical、hreflang、sitemap 使用），上线后改成真实域名，默认 `https://parking.pages.dev`（占位）。
 - `VITE_CONTACT_EMAIL`：法律页显示的联系邮箱，未设置则不显示。

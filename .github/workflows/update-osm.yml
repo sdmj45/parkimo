@@ -1,5 +1,6 @@
 name: Update OSM parking
-# 每周一 03:00 UTC 下载法国本土 OSM 数据，合并停车场并开 PR（需要仓库设置里允许 Actions 创建 PR）
+# 每周一 03:00 UTC 更新法国本土 OSM 数据，合并停车场并开 PR（需要仓库设置里允许 Actions 创建 PR）。
+# France PBF 缓存在 Actions cache：有缓存只下载每日增量；缓存 7 天未使用会被清除，届时自动完整下载（约 1 小时）。
 on:
   schedule:
     - cron: '0 3 * * 1'
@@ -15,9 +16,31 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install osmium
         run: sudo apt-get update && sudo apt-get install -y osmium-tool
-      - name: Download and filter
+      - name: Restore cached France PBF
+        id: pbf-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: france.osm.pbf
+          key: france-pbf-${{ github.run_id }}
+          restore-keys: france-pbf-
+      - name: Get France PBF (cache + daily diffs, else full download)
         run: |
-          curl -fL --retry 5 -o france.osm.pbf https://download.geofabrik.de/europe/france-latest.osm.pbf
+          full() { rm -f france.osm.pbf; curl -fL --retry 5 -o france.osm.pbf https://download.geofabrik.de/europe/france-latest.osm.pbf; }
+          if [ -s france.osm.pbf ]; then
+            # 有缓存：只下载 Geofabrik 的每日增量（几分钟），失败就退回完整下载
+            pip install --quiet osmium
+            pyosmium-up-to-date -v --size 3000 france.osm.pbf || { echo "增量更新失败，改为完整下载"; full; }
+          else
+            full
+          fi
+          ls -l france.osm.pbf
+      - name: Save France PBF to cache
+        uses: actions/cache/save@v4
+        with:
+          path: france.osm.pbf
+          key: france-pbf-${{ github.run_id }}
+      - name: Filter
+        run: |
           osmium tags-filter france.osm.pbf nwr/amenity=parking -o parking.osm.pbf
           osmium export parking.osm.pbf --add-unique-id=type_id -f geojson -o parking.geojson
           # 路边停车图层：法兰西岛范围内，带 parking:left/right/both 的街道路段（取中点）+ 路边车位
