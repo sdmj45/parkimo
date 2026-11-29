@@ -84,14 +84,22 @@ def main(path):
         return any(math.hypot((g[0] - x) * KX, (g[1] - y) * KY) < 30 for dx in (-1, 0, 1) for dy in (-1, 0, 1) for g in grid.get((cx + dx, cy + dy), ()))
     cells = defaultdict(list)
     removed = 0
+    outlines = []  # 被取代的 OSM 记录若带面轮廓，转给官方记录，避免丢掉形状
     for fn in os.listdir(DIR):
         if not fn.endswith(".json"): continue
         keep = []
         for f in json.load(open(os.path.join(DIR, fn), encoding="utf-8")):
             if f["id"].startswith("pst-"): continue
-            if 48.81 <= f["y"] <= 48.91 and 2.22 <= f["x"] <= 2.48 and near(f["x"], f["y"]): removed += 1; continue
+            if 48.81 <= f["y"] <= 48.91 and 2.22 <= f["x"] <= 2.48 and near(f["x"], f["y"]):
+                removed += 1
+                if f.get("pg"): outlines.append(f)
+                continue
             keep.append(f)
         cells[fn[:-5]] = keep
+    for o in outlines:
+        c = [f for f in feats if "pg" not in f and "g" not in f and abs(f["x"] - o["x"]) < 5e-4 and abs(f["y"] - o["y"]) < 5e-4]
+        c = [f for f in c if math.hypot((f["x"] - o["x"]) * KX, (f["y"] - o["y"]) * KY) < 30]
+        if c: min(c, key=lambda f: math.hypot((f["x"] - o["x"]) * KX, (f["y"] - o["y"]) * KY))["pg"] = o["pg"]
     for f in feats: cells[f"{math.floor(f['x'] / CELL)}_{math.floor(f['y'] / CELL)}"].append(f)
     total = 0
     for c, fs in cells.items():
