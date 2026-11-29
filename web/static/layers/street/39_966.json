@@ -1,1 +1,1 @@
-[{"id":"st-way-225812588","a":"Avenue du Cimetière","g":[[1.99499,48.31245],[1.99498,48.3122]],"l":28,"p":"diagonal","s":"right","f":"free","r":"free","y":48.31233,"x":1.99499,"d":"2026-11-29"}]
+[{"id":"st-way-225812588","a":"Avenue du Cimetière","g":[[1.99499,48.31245],[1.99498,48.3122]],"l":28,"p":"diagonal","s":"right","f":"free","r":"free","e":"parking:condition:right=free","y":48.31233,"x":1.99499,"d":"2026-11-29"}]
