@@ -39,7 +39,7 @@ export function loadCell(layer: LayerName, key: string): Promise<LayerFeature[]>
 
 export const toGeoJSON = (fs: LayerFeature[]) => ({
 	type: 'FeatureCollection' as const,
-	features: fs.map((f) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [f.x, f.y] }, properties: f }))
+	features: fs.map(({ g, ...props }) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [props.x, props.y] }, properties: Array.isArray(g) && g.length > 1 ? { ...props, hl: 1 } : props }))
 });
 
 /** 路边停车的路段形状（字段 g = [[lon,lat],…]）转线；g 不进 properties，避免体积翻倍 */

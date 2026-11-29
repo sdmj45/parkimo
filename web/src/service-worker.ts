@@ -8,7 +8,7 @@ const CORE = `core-${version}`; // 应用外壳：安装时预缓存
 const RUNTIME = `runtime-${version}`; // 访问过的页面和数据：按需缓存
 const norm = (a: { path: string }) => (a.path.startsWith('/') ? a.path : '/' + a.path);
 const BULK = /^\/(places|layers|data|admin)(\/|\.|$)|\/(place|parking)\//; // 体量大或非必要的内容不预缓存
-const SHELL = ['/', '/fr', '/en', '/zh', '/manifest.webmanifest', '/icon.svg', '/404.html'];
+const SHELL = ['/', '/fr', '/en', '/zh', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/404.html'];
 const PRECACHE = [...new Set([...immutable.map(norm), ...assets.map(norm).filter((p) => !BULK.test(p)), ...prerendered.map(norm).filter((p) => SHELL.includes(p) || /^\/(fr|en|zh)\/(faq|legal)$/.test(p))])];
 const MAX_RUNTIME = 400; // 运行时缓存条数上限
 

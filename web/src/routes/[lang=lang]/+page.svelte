@@ -28,12 +28,31 @@
 	let type = $state('all');
 	let freeNow = $state(false);
 	let selectedId = $state<string | null>(null);
-	let active = $state<LayerName[]>([]);
+	let active = $state<LayerName[]>(['street']); // 路边停车默认打开
 	let zoom = $state(11.5);
 	let satellite = $state(false);
 	let lsel = $state<{ layer: LayerName; f: LayerFeature } | null>(null);
 	const toggle = (l: LayerName) => (active = active.includes(l) ? active.filter((x) => x !== l) : [...active, l]);
 
+	// 手机上默认折叠成一行（只留搜索框），展开后才显示筛选
+	let collapsed = $state(false);
+	onMount(() => { if (matchMedia('(max-width: 640px)').matches) collapsed = true; });
+	// 实时定位：持续跟随，并列出附近停车场
+	let me = $state<[number, number] | null>(null);
+	let follow = $state(false);
+	let locErr = $state(false);
+	let watchId: number | null = null;
+	function stopLocate() { if (watchId != null) navigator.geolocation.clearWatch(watchId); watchId = null; me = null; follow = false; }
+	function locBtn() { if (watchId == null) locate(); else if (!follow) follow = true; else stopLocate(); }
+	function locate() {
+		if (!('geolocation' in navigator)) { locErr = true; return; }
+		locErr = false; follow = true;
+		watchId = navigator.geolocation.watchPosition(
+			(p) => { me = [p.coords.latitude, p.coords.longitude]; },
+			() => { locErr = true; stopLocate(); },
+			{ enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
+		);
+	}
 	let dest = $state<[number, number] | null>(null);
 	let loadedPlaces = $state<Record<string, Place>>({});
 	async function onbounds(b: [number, number, number, number], z: number) {
@@ -47,13 +66,18 @@
 </script>
 
 <Seo {lang} jsonld={{ '@context': 'https://schema.org', '@type': 'WebSite', name: siteName(lang), inLanguage: lang }} path="" title={siteName(lang)} description={t(lang, 'tagline')} />
-{#if MapView}<MapView {items} {onbounds} {selectedId} onselect={(id) => { selectedId = id; lsel = null; }} activeLayers={active} {satellite} {dest} onzoom={(z) => (zoom = z)} onlayerselect={(layer, f) => { lsel = { layer, f }; selectedId = null; }} />{/if}
+{#if MapView}<MapView {items} {onbounds} {selectedId} onselect={(id) => { selectedId = id; lsel = null; }} activeLayers={active} {satellite} {dest} {me} {follow} onunfollow={() => (follow = false)} onzoom={(z) => (zoom = z)} onlayerselect={(layer, f) => { lsel = { layer, f }; selectedId = null; }} />{/if}
 
 <Legend {lang} />
 <button class="sat" class:on={satellite} aria-pressed={satellite} onclick={() => (satellite = !satellite)}>{satellite ? t(lang, 'mapPlan') : t(lang, 'satellite')}</button>
+<button class="loc" class:on={follow} aria-pressed={follow} onclick={locBtn}>◎ {follow ? t(lang, 'locateStop') : t(lang, 'locate')}</button>
+{#if locErr}<div class="card err sub" role="status">{t(lang, 'locateDenied')}</div>{/if}
 <div class="panel">
-	<DestinationSearch {lang} onDest={(d) => (dest = d)} onPlaces={(l) => (loadedPlaces = { ...loadedPlaces, ...Object.fromEntries(l.map((p) => [p.id, p])) })} onPick={(id) => { selectedId = id; lsel = null; }} />
-	<div class="filters">
+	<div class="top">
+	<div class="grow"><DestinationSearch {lang} {me} onDest={(d) => (dest = d)} onPlaces={(l) => (loadedPlaces = { ...loadedPlaces, ...Object.fromEntries(l.map((p) => [p.id, p])) })} onPick={(id) => { selectedId = id; lsel = null; }} /></div>
+	<button class="ftoggle" class:on={!collapsed} aria-expanded={!collapsed} onclick={() => (collapsed = !collapsed)}>{collapsed ? t(lang, 'filters') + ' ▾' : t(lang, 'hideFilters') + ' ▴'}</button>
+	</div>
+	{#if !collapsed}<div class="filters">
 		<button class:on={type === 'all'} onclick={() => (type = 'all')}>{t(lang, 'all')}</button>
 		{#each types as k}
 			<button class:on={type === k} onclick={() => (type = k)}>{t(lang, k)}</button>
@@ -63,12 +87,13 @@
 			<button class:on={active.includes(l)} style={active.includes(l) ? `background:${LAYER_COLOR[l]};border-color:${LAYER_COLOR[l]}` : ''} onclick={() => toggle(l)}>{t(lang, 'layer_' + l)}</button>
 		{/each}
 		<span class="count">{items.length} {t(lang, 'count')}</span>
-	</div>
+	</div>{/if}
 	{#if zoom < PLACES_MIN_ZOOM}<div class="card sub">{t(lang, 'zoomPlaces')}</div>{/if}
 	{#if active.length && zoom < LAYER_MIN_ZOOM}<div class="card sub">{t(lang, 'zoomHint')}</div>{/if}
 	{#if lsel}
 		{@const f = lsel.f}
 		<div class="card">
+			<button class="cx" onclick={() => (lsel = null)} aria-label={t(lang, 'close')}>×</button>
 			<strong>{lsel.layer === 'ev' ? (f.n || t(lang, 'layer_ev')) : t(lang, 'layer_' + lsel.layer)}</strong>
 			<div class="sub">{f.a ?? ''}</div>
 			{#if lsel.layer === 'ev'}
@@ -85,6 +110,7 @@
 	{/if}
 	{#if selected}
 		<div class="card">
+			<button class="cx" onclick={() => (selectedId = null)} aria-label={t(lang, 'close')}>×</button>
 			<strong>{selected.name}</strong>
 			<span class="badge" style="background:{FEE_COLOR[selected.fee]}">{t(lang, selected.fee)}</span>
 			<div class="sub">{selected.address ?? selected.commune ?? ''}</div>
@@ -99,6 +125,13 @@
 <style>
 	.sat { position: absolute; right: 0.5rem; bottom: 2.4rem; z-index: 2; box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); }
 	.panel { position: absolute; left: 0.5rem; right: 0.5rem; top: 0.5rem; max-width: 40rem; z-index: 2; display: flex; flex-direction: column; gap: 0.5rem; pointer-events: none; }
+	.loc { position: absolute; right: 0.5rem; bottom: 4.6rem; z-index: 2; box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); }
+	.err { position: absolute; left: 0.5rem; right: 0.5rem; bottom: 7rem; z-index: 3; }
+	.top { display: flex; gap: 0.4rem; align-items: flex-start; }
+	.grow { flex: 1; min-width: 0; pointer-events: none; }
+	.ftoggle { pointer-events: auto; box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); white-space: nowrap; padding: 0.45rem 0.8rem; }
+	.card { position: relative; }
+	.cx { position: absolute; top: 0.25rem; right: 0.3rem; border: 0; background: none; font-size: 1.3rem; line-height: 1; padding: 0.2rem 0.5rem; }
 	.filters, .card { background: #fff; border-radius: 0.5rem; padding: 0.5rem; box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); pointer-events: auto; }
 	.filters { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
 	button { border: 1px solid #d1d5db; background: #fff; border-radius: 999px; padding: 0.25rem 0.7rem; cursor: pointer; font: inherit; font-size: 0.85rem; }
