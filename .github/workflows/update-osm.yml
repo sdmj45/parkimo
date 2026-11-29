@@ -29,6 +29,12 @@ jobs:
           export OSM_DATE=$(date -u +%F)
           python3 -I scripts/add_osm_places.py parking.geojson
           python3 -I scripts/build_osm_street.py street.geojson
+      - name: Check data size
+        run: |
+          # GitHub 单文件上限 100 MB：超过 90 MB 就中止，需改为按区域切片存储（见 docs/data-size.md）
+          SIZE=$(stat -c %s web/src/lib/data/places.json)
+          echo "places.json: $SIZE bytes"
+          if [ "$SIZE" -gt 94371840 ]; then echo "::error::places.json 超过 90 MB，请先改为按区域切片存储"; exit 1; fi
       - name: Open PR
         env:
           GH_TOKEN: ${{ github.token }}

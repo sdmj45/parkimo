@@ -32,6 +32,7 @@ jobs:
           path: data-quality-report.md
       - run: python3 scripts/test_apply_correction.py
       - run: python3 scripts/test_build_osm_street.py
+      - run: python3 scripts/test_dedupe_places.py
   e2e:
     runs-on: ubuntu-latest
     defaults:
