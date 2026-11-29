@@ -63,6 +63,8 @@ def outer_ring(g):
     """Polygon / MultiPolygon（取面积最大的一块）→ 简化后的外环 [[lon,lat],...]；少于 3 个点或过大(>2 km 跨度，疑似错误)返回 None。"""
     if g["type"] == "Polygon": rings = [g["coordinates"][0]]
     elif g["type"] == "MultiPolygon": rings = [pl[0] for pl in g["coordinates"]]
+    elif g["type"] == "LineString" and len(g["coordinates"]) >= 4 and g["coordinates"][0] == g["coordinates"][-1]:
+        rings = [g["coordinates"]]  # osmium export 可能把闭合的 amenity=parking 路径导出为闭合线而不是面
     else: return None
     def area(r): return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(r, r[1:] + r[:1]))) / 2
     r = max(rings, key=area)

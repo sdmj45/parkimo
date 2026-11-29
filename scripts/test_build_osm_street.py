@@ -7,6 +7,10 @@ def way(i, tags, coords=((2.344, 48.816), (2.346, 48.817))):
     return {"id": i, "properties": tags, "geometry": {"type": "LineString", "coordinates": [list(c) for c in coords]}}
 
 class T(unittest.TestCase):
+    def test_closed_linestring_lane_gets_outline(self):
+        ring = [[2.3480, 48.8164], [2.3484, 48.8164], [2.3484, 48.8165], [2.3480, 48.8165], [2.3480, 48.8164]]
+        f = feature({"id": "w10", "properties": {"amenity": "parking", "parking": "lane"}, "geometry": {"type": "LineString", "coordinates": ring}})
+        self.assertEqual(len(f["pg"]), 4)
     def test_lane_polygon_keeps_outline(self):
         ring = [[2.3480, 48.8164], [2.3484, 48.8164], [2.3484, 48.8165], [2.3480, 48.8165], [2.3480, 48.8164]]
         f = feature({"id": "w9", "properties": {"amenity": "parking", "parking": "lane"}, "geometry": {"type": "Polygon", "coordinates": [ring]}})
