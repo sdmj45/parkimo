@@ -52,3 +52,7 @@
 - **Gentilly、Italie 2、Argenteuil、saint-denis.fr（93）**：用户电脑上也打不开（拒绝/超时），跳过。ville-saint-denis.fr 仍跳到留尼汪的同名站，不采用。
 - **Bay 2**（Collégien，77，Carrefour 的 centre-commercial.fr/bay2）：可访问，但"Infos pratiques"页只有营业时间、5 个充电桩，无车位数/停车价格，未录入。
 - 未尝试：Le Kremlin-Bicêtre、Indigo 动态价格、波尔多/雷恩/格勒诺布尔。
+
+## Antony（2026-11-29，置信度：低 / 待核实）
+- ville-antony.fr 对自动请求返回 403（已放行域名，站点本身拒绝脚本），未读官网。仅用网页搜索得到第三方（Yespark、Parkopedia）信息：紫/橙/绿区周一至周六 9:00–12:30、14:00–18:30，周日 9:00–12:30 收费，其余时段免费；各区限时不同；两家对价格不一致。
+- 没有各街道所属区的数据，故**不录入结构化时间表**，只作为 Antony 的说明和来源（置信度低）。Rue de la Station 是否路边免费：待核实，不能按此推断。

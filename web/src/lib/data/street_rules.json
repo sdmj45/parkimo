@@ -458,5 +458,17 @@
     ],
     "checked": "2026-11-29",
     "confidence": "medium"
+  },
+  {
+    "id": "antony-voirie",
+    "scope": "Antony",
+    "label": "Stationnement sur voirie à Antony",
+    "note": "Sources tierces (non officielles, qui ne concordent pas sur les tarifs) : zones violette (1 h), orange (2 h) et verte (journée) payantes du lundi au samedi 9h–12h30 et 14h–18h30, et le dimanche 9h–12h30 ; 20 premières minutes offertes avec ticket ; hors plages payantes, gratuit. Les zones exactes (dont Rue de la Station) ne sont pas publiées sous forme de carte : se fier à la signalisation et au site de la mairie. À vérifier.",
+    "sources": [
+      "https://www.yespark.fr/location-parking/antony/guide-du-stationnement-a-antony",
+      "https://www.parkopedia.fr/parking/horodateur/10_avenue_rabelais/92160/antony/"
+    ],
+    "checked": "2026-11-29",
+    "confidence": "low"
   }
 ]
