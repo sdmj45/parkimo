@@ -447,5 +447,16 @@
     ],
     "checked": "2026-11-28",
     "confidence": "high"
+  },
+  {
+    "id": "sucy-en-brie-voirie",
+    "scope": "Sucy-en-Brie",
+    "label": "Stationnement sur voirie à Sucy-en-Brie",
+    "note": "路边停车免费，一般按半月轮换停放侧，需用欧洲停车盘。部分高客流区限时：蓝区 2h，白区 5h，橙区/短停 30 分钟；限时适用周一至周六 8h–19h，周日和法定节假日不适用。三个地下停车场（Espace Jean-Marie Poirier 180 位、Village 100 位、Marché 94 位）由 Effia 管理，7 天 24 小时开放，首小时免费（Poirier 地面层除外）；周六免费 2h，周日至周五免费 1h；凭演出/电影票 1h+1h30。居民月卡 70€起。RER 站旁 P+R 491 位：Navigo 年卡免费，其他人 45€/月（官方页该段写的是 2019 年运营信息，可能已过时）。8 月是否特殊：页面未写。",
+    "sources": [
+      "https://www.ville-sucy.fr/mon-quotidien/le-stationnement-parking"
+    ],
+    "checked": "2026-11-29",
+    "confidence": "medium"
   }
 ]
