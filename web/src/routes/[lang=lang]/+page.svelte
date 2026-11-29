@@ -67,7 +67,7 @@
 				<div class="sub">{f.o ?? ''} · {f.k} {t(lang, 'points')}{#if f.w} · max {f.w} kW{/if}{#if f.t} · {f.t}{/if}</div>
 				<div class="sub">{t(lang, 'hours')}: {f.h ?? t(lang, 'noData')} · {t(lang, 'access')}: {f.c ?? t(lang, 'noData')}</div>
 			{:else if lsel.layer === 'street'}
-				<div class="sub">{[f.p, f.s].filter(Boolean).join(' · ') || t(lang, 'noData')}</div>
+				<div class="sub">{[f.p, f.s, f.l ? `${f.l} m` : ''].filter(Boolean).join(' · ') || t(lang, 'noData')}</div>
 				<div class="sub">{t(lang, 'fee')}: {f.f === 'paid' ? t(lang, 'paid') : f.f === 'free' ? t(lang, 'free') : t(lang, 'unknown')}{#if f.r && f.r !== f.f} · {f.r}{/if} · {t(lang, 'spaces')}: {f.k ?? t(lang, 'noData')}</div>
 			{:else}
 				<div class="sub">{t(lang, 'spaces')}: {f.k ?? t(lang, 'noData')}{#if f.r} · {f.r}{/if}</div>
