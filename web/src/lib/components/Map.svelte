@@ -3,7 +3,7 @@
 	import { lastView, saveView } from '$lib/local';
 	import { onMount } from 'svelte';
 	import * as maplibregl from 'maplibre-gl';
-	import 'maplibre-gl/dist/maplibre-gl.css';
+	import mapCss from 'maplibre-gl/dist/maplibre-gl.css?url';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 	maplibregl.setWorkerUrl(workerUrl);
 	import { Protocol } from 'pmtiles';
@@ -55,6 +55,8 @@
 	}
 
 	onMount(() => {
+		// 地图样式表随地图一起延后加载，避免它阻塞首屏渲染
+		if (!document.querySelector('link[data-maplibre-css]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = mapCss; l.dataset.maplibreCss = ''; document.head.append(l); }
 		const start = feature('remember') ? lastView() : null;
 		const protocol = new Protocol();
 		maplibregl.addProtocol('pmtiles', protocol.tile);
