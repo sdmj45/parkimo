@@ -17,7 +17,7 @@ def main(out, files):
         for t, refs in ways.values():
             c = [nodes[r] for r in refs if r in nodes]
             if len(c) > 1:
-                fh.write(json.dumps({"type": "Feature", "properties": {k: t[k] for k in ("name", "highway") if k in t}, "geometry": {"type": "LineString", "coordinates": c}}, ensure_ascii=False) + "\n")
+                fh.write(json.dumps({"type": "Feature", "properties": {k: t[k] for k in ("name", "highway", "access") if k in t}, "geometry": {"type": "LineString", "coordinates": c}}, ensure_ascii=False) + "\n")
     print(len(ways), "highway ways")
 
 if __name__ == "__main__": main(sys.argv[1], sys.argv[2:])
