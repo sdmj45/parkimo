@@ -6,12 +6,14 @@
 	let deferred = $state<BIP | null>(null);
 	let ios = $state(false);
 	let hint = $state(false);
+	let show = $state(false);
 	onMount(() => {
 		const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 		if (standalone) return;
+		show = true;
 		ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 		const on = (e: Event) => { e.preventDefault(); deferred = e as BIP; };
-		const done = () => (deferred = null);
+		const done = () => { deferred = null; show = false; hint = false; };
 		addEventListener('beforeinstallprompt', on);
 		addEventListener('appinstalled', done);
 		return () => { removeEventListener('beforeinstallprompt', on); removeEventListener('appinstalled', done); };
@@ -22,9 +24,9 @@
 	}
 </script>
 
-{#if deferred || ios}
+{#if show}
 	<button class="inst" onclick={install}>⬇ {t(lang, 'install')}</button>
-	{#if hint}<div class="hint" role="status">{t(lang, 'iosInstall')}</div>{/if}
+	{#if hint}<div class="hint" role="status">{ios ? t(lang, 'iosInstall') : t(lang, 'installManual')}</div>{/if}
 {/if}
 
 <style>
