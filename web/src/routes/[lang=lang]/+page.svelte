@@ -105,7 +105,7 @@
 			{:else}
 				<div class="sub">{t(lang, 'spaces')}: {f.k ?? t(lang, 'noData')}{#if f.r} · {f.r}{/if}</div>
 			{/if}
-			<div class="sub">{t(lang, 'checked')}: {f.d ?? t(lang, 'noData')} · {lsel.layer === 'ev' ? 'IRVE / data.gouv.fr' : lsel.layer === 'street' ? 'OpenStreetMap (ODbL)' : 'opendata.paris.fr'}</div>
+			<div class="sub">{t(lang, 'checked')}: {f.d ?? t(lang, 'noData')} · {lsel.layer === 'ev' ? 'IRVE / data.gouv.fr' : lsel.layer === 'street' ? (f.o === 'paris' ? 'Ville de Paris / opendata.paris.fr' : 'OpenStreetMap (ODbL)') : 'opendata.paris.fr'}</div>
 		</div>
 	{/if}
 	{#if selected}
