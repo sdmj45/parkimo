@@ -8,11 +8,12 @@
 	maplibregl.setWorkerUrl(workerUrl);
 	import { Protocol } from 'pmtiles';
 	import { layers, namedTheme } from 'protomaps-themes-base';
-	import { MAP_CENTER, PMTILES_URL } from '$lib/config';
-	import { FEE_COLOR, type Place } from '$lib/places';
+	import { BASEMAP_STYLE_URL, MAP_CENTER, PMTILES_URL } from '$lib/config';
+	import type { Place } from '$lib/places';
+	import { addParkingIcons, addPlaceLayers, bindClusterZoom, feeOf, kindOf, setSelected } from '$lib/mapIcons';
 	import { LAYERS, LAYER_COLOR, LAYER_MIN_ZOOM, STREET_LINE_ZOOM, STREET_COLOR, cellsFor, loadCell, toGeoJSON, toLines, type LayerName, type LayerFeature } from '$lib/layers';
 
-	let { items, selectedId = null, onselect, activeLayers = [], onlayerselect, onzoom, onbounds }: { items: Place[]; selectedId?: string | null; onselect: (id: string) => void; activeLayers?: LayerName[]; onlayerselect?: (layer: LayerName, f: LayerFeature) => void; onzoom?: (z: number) => void; onbounds?: (b: [number, number, number, number], zoom: number) => void } = $props();
+	let { items, selectedId = null, onselect, activeLayers = [], satellite = false, onlayerselect, onzoom, onbounds, dest = null }: { dest?: [number, number] | null; items: Place[]; selectedId?: string | null; onselect: (id: string) => void; activeLayers?: LayerName[]; satellite?: boolean; onlayerselect?: (layer: LayerName, f: LayerFeature) => void; onzoom?: (z: number) => void; onbounds?: (b: [number, number, number, number], zoom: number) => void } = $props();
 	let ready = false;
 	const loaded: Record<string, Map<string, LayerFeature>> = { ev: new Map(), pmr: new Map(), delivery: new Map(), street: new Map() };
 
@@ -36,23 +37,17 @@
 
 	const geojson = (list: Place[]) => ({
 		type: 'FeatureCollection' as const,
-		features: list.map((p) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [p.lon, p.lat] }, properties: { id: p.id, fee: p.fee } }))
+		features: list.map((p) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [p.lon, p.lat] }, properties: { id: p.id, fee: feeOf(p.fee), kind: kindOf(p.type) } }))
 	});
 
-	// 配置了 VITE_PMTILES_URL 用 Protomaps 矢量底图；否则用 OSM 栅格瓦片（仅开发）
-	function baseStyle(): maplibregl.StyleSpecification {
-		if (PMTILES_URL) {
-			return {
-				version: 8,
-				glyphs: 'https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf',
-				sources: { protomaps: { type: 'vector', url: `pmtiles://${PMTILES_URL}`, attribution: '© OpenStreetMap contributors · Protomaps' } },
-				layers: layers('protomaps', namedTheme('light'), { lang: 'fr' })
-			};
-		}
+	// 配置了 VITE_PMTILES_URL 用自托管 Protomaps 矢量底图；否则用 OpenFreeMap 的样式（URL，含字体、图标、署名）
+	function baseStyle(): maplibregl.StyleSpecification | string {
+		if (!PMTILES_URL) return BASEMAP_STYLE_URL;
 		return {
 			version: 8,
-			sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '© OpenStreetMap contributors' } },
-			layers: [{ id: 'osm', type: 'raster', source: 'osm' }]
+			glyphs: 'https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf',
+			sources: { protomaps: { type: 'vector', url: `pmtiles://${PMTILES_URL}`, attribution: '© OpenStreetMap contributors · Protomaps' } },
+			layers: layers('protomaps', namedTheme('light'), { lang: 'fr' })
 		};
 	}
 
@@ -70,28 +65,23 @@
 		});
 		map.addControl(new maplibregl.NavigationControl(), 'top-right');
 		map.on('load', () => {
-			map!.addSource('places', { type: 'geojson', data: geojson(items) });
-			map!.addLayer({
-				id: 'places', type: 'circle', source: 'places',
-				paint: {
-					'circle-radius': ['case', ['==', ['get', 'id'], selectedId ?? ''], 11, 7],
-					'circle-color': ['match', ['get', 'fee'], 'free', FEE_COLOR.free, 'conditional', FEE_COLOR.conditional, 'paid', FEE_COLOR.paid, FEE_COLOR.unknown],
-					'circle-stroke-width': 2, 'circle-stroke-color': '#fff'
-				}
-			});
+			addParkingIcons(map!, Math.min(2, Math.ceil(window.devicePixelRatio || 1)));
+			map!.addSource('places', { type: 'geojson', data: geojson(items), cluster: true, clusterRadius: 45, clusterMaxZoom: 12 });
+			addPlaceLayers(map!, 'places', selectedId);
+			bindClusterZoom(map!, 'places');
 			// 路边停车路段（放大后画线）：绿=免费，橙=收费，灰=待核实
 			map!.addSource('layer-street-line', { type: 'geojson', data: toLines([]) });
 			map!.addLayer({ id: 'layer-street-line', type: 'line', source: 'layer-street-line', minzoom: STREET_LINE_ZOOM,
 				layout: { visibility: activeLayers.includes('street') ? 'visible' : 'none', 'line-cap': 'round' },
 				paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4, 18, 8], 'line-opacity': 0.85,
-					'line-color': ['match', ['get', 'f'], 'free', STREET_COLOR.free, 'paid', STREET_COLOR.paid, STREET_COLOR.unknown] } }, 'places');
+					'line-color': ['match', ['get', 'f'], 'free', STREET_COLOR.free, 'paid', STREET_COLOR.paid, STREET_COLOR.unknown] } }, 'places-clusters');
 			map!.on('click', 'layer-street-line', (e) => { const f = e.features?.[0]; if (f) { e.originalEvent.cancelBubble = true; onlayerselect?.('street', f.properties as unknown as LayerFeature); } });
 			map!.on('mouseenter', 'layer-street-line', () => (map!.getCanvas().style.cursor = 'pointer'));
 			map!.on('mouseleave', 'layer-street-line', () => (map!.getCanvas().style.cursor = ''));
 			for (const l of LAYERS) {
 				map!.addSource('layer-' + l, { type: 'geojson', data: toGeoJSON([]) });
 				map!.addLayer({ id: 'layer-' + l, type: 'circle', source: 'layer-' + l, layout: { visibility: activeLayers.includes(l) ? 'visible' : 'none' }, ...(l === 'street' ? { maxzoom: STREET_LINE_ZOOM } : {}),
-					paint: { 'circle-radius': l === 'ev' ? 6 : 4.5, 'circle-color': LAYER_COLOR[l], 'circle-stroke-width': 1.5, 'circle-stroke-color': '#fff' } }, 'places');
+					paint: { 'circle-radius': l === 'ev' ? 6 : 4.5, 'circle-color': LAYER_COLOR[l], 'circle-stroke-width': 1.5, 'circle-stroke-color': '#fff' } }, 'places-clusters');
 				map!.on('click', 'layer-' + l, (e) => { const f = e.features?.[0]; if (f) { e.originalEvent.cancelBubble = true; onlayerselect?.(l, f.properties as unknown as LayerFeature); } });
 			}
 			ready = true;
@@ -120,9 +110,17 @@
 		if (map.getLayer('layer-street-line')) map.setLayoutProperty('layer-street-line', 'visibility', act.includes('street') ? 'visible' : 'none');
 		refreshLayers();
 	});
+	let destMarker: maplibregl.Marker | undefined;
 	$effect(() => {
-		const sel = selectedId ?? '';
-		if (map?.getLayer('places')) map.setPaintProperty('places', 'circle-radius', ['case', ['==', ['get', 'id'], sel], 11, 7]);
+		const d = dest; // 先读取以建立依赖
+		destMarker?.remove(); destMarker = undefined;
+		if (!map || !d) return;
+		destMarker = new maplibregl.Marker({ color: '#1d4ed8' }).setLngLat([d[1], d[0]]).addTo(map);
+		map.flyTo({ center: [d[1], d[0]], zoom: Math.max(map.getZoom(), 15.5) });
+	});
+	$effect(() => {
+		const sel = selectedId; // 先读取以建立依赖
+		if (map && ready) setSelected(map, 'places', sel);
 	});
 </script>
 

@@ -9,6 +9,9 @@
 	import { FEE_COLOR, nowStatus, type Place } from '$lib/places';
 	import { placesIn, PLACES_MIN_ZOOM } from '$lib/placeTiles';
 	import { t, type Lang } from '$lib/i18n';
+	import DestinationSearch from '$lib/components/DestinationSearch.svelte';
+	import Legend from '$lib/components/Legend.svelte';
+	import NavButtons from '$lib/components/NavButtons.svelte';
 	import { LAYERS, LAYER_COLOR, LAYER_MIN_ZOOM, type LayerName, type LayerFeature } from '$lib/layers';
 
 	const lang = $derived(page.params.lang as Lang);
@@ -27,9 +30,11 @@
 	let selectedId = $state<string | null>(null);
 	let active = $state<LayerName[]>([]);
 	let zoom = $state(11.5);
+	let satellite = $state(false);
 	let lsel = $state<{ layer: LayerName; f: LayerFeature } | null>(null);
 	const toggle = (l: LayerName) => (active = active.includes(l) ? active.filter((x) => x !== l) : [...active, l]);
 
+	let dest = $state<[number, number] | null>(null);
 	let loadedPlaces = $state<Record<string, Place>>({});
 	async function onbounds(b: [number, number, number, number], z: number) {
 		if (z < PLACES_MIN_ZOOM) return;
@@ -42,9 +47,12 @@
 </script>
 
 <Seo {lang} jsonld={{ '@context': 'https://schema.org', '@type': 'WebSite', name: siteName(lang), inLanguage: lang }} path="" title={siteName(lang)} description={t(lang, 'tagline')} />
-{#if MapView}<MapView {items} {onbounds} {selectedId} onselect={(id) => { selectedId = id; lsel = null; }} activeLayers={active} onzoom={(z) => (zoom = z)} onlayerselect={(layer, f) => { lsel = { layer, f }; selectedId = null; }} />{/if}
+{#if MapView}<MapView {items} {onbounds} {selectedId} onselect={(id) => { selectedId = id; lsel = null; }} activeLayers={active} {satellite} {dest} onzoom={(z) => (zoom = z)} onlayerselect={(layer, f) => { lsel = { layer, f }; selectedId = null; }} />{/if}
 
+<Legend {lang} />
+<button class="sat" class:on={satellite} aria-pressed={satellite} onclick={() => (satellite = !satellite)}>{satellite ? t(lang, 'mapPlan') : t(lang, 'satellite')}</button>
 <div class="panel">
+	<DestinationSearch {lang} onDest={(d) => (dest = d)} onPlaces={(l) => (loadedPlaces = { ...loadedPlaces, ...Object.fromEntries(l.map((p) => [p.id, p])) })} onPick={(id) => { selectedId = id; lsel = null; }} />
 	<div class="filters">
 		<button class:on={type === 'all'} onclick={() => (type = 'all')}>{t(lang, 'all')}</button>
 		{#each types as k}
@@ -80,6 +88,7 @@
 			<strong>{selected.name}</strong>
 			<span class="badge" style="background:{FEE_COLOR[selected.fee]}">{t(lang, selected.fee)}</span>
 			<div class="sub">{selected.address ?? selected.commune ?? ''}</div>
+			<NavButtons lat={selected.lat} lon={selected.lon} {lang} />
 			{#if !selected.id.startsWith('osm-')}<FavoriteButton id={selected.id} name={selected.name} {lang} />{/if}
 			{#if placePoints(selected).length}<FeeCalc {lang} points={placePoints(selected)} maxHours={24} compact />{/if}
 			{#if !selected.nd}<a href="/{lang}/place/{selected.id}">{t(lang, 'details')} →</a>{:else if selected.sources?.[0]}<a href={selected.sources[0]} target="_blank" rel="noopener">{selected.id.startsWith('osm-') ? 'OpenStreetMap' : t(lang, 'sources')} →</a>{/if}
@@ -88,6 +97,7 @@
 </div>
 
 <style>
+	.sat { position: absolute; right: 0.5rem; bottom: 2.4rem; z-index: 2; box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); }
 	.panel { position: absolute; left: 0.5rem; right: 0.5rem; top: 0.5rem; max-width: 40rem; z-index: 2; display: flex; flex-direction: column; gap: 0.5rem; pointer-events: none; }
 	.filters, .card { background: #fff; border-radius: 0.5rem; padding: 0.5rem; box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); pointer-events: auto; }
 	.filters { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
