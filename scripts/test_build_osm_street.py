@@ -7,6 +7,12 @@ def way(i, tags, coords=((2.344, 48.816), (2.346, 48.817))):
     return {"id": i, "properties": tags, "geometry": {"type": "LineString", "coordinates": [list(c) for c in coords]}}
 
 class T(unittest.TestCase):
+    def test_lane_polygon_keeps_outline(self):
+        ring = [[2.3480, 48.8164], [2.3484, 48.8164], [2.3484, 48.8165], [2.3480, 48.8165], [2.3480, 48.8164]]
+        f = feature({"id": "w9", "properties": {"amenity": "parking", "parking": "lane"}, "geometry": {"type": "Polygon", "coordinates": [ring]}})
+        self.assertEqual(f["p"], "lane")
+        self.assertEqual(len(f["pg"]), 4)
+        self.assertNotIn("g", f)
     def test_segment_both_sides_ticket(self):
         f = feature(way("w1", {"name": "Rue A", "parking:both": "parallel", "parking:condition:both": "ticket"}))
         self.assertEqual((f["id"], f["a"], f["s"], f["f"]), ("st-way-1", "Rue A", "both", "paid"))

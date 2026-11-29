@@ -39,7 +39,7 @@ export function loadCell(layer: LayerName, key: string): Promise<LayerFeature[]>
 
 export const toGeoJSON = (fs: LayerFeature[]) => ({
 	type: 'FeatureCollection' as const,
-	features: fs.map(({ g, ...props }) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [props.x, props.y] }, properties: Array.isArray(g) && g.length > 1 ? { ...props, hl: 1 } : props }))
+	features: fs.map(({ g, pg, ...props }) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [props.x, props.y] }, properties: (Array.isArray(g) && g.length > 1) || (Array.isArray(pg) && pg.length > 2) ? { ...props, hl: 1 } : props }))
 });
 
 /** 路边停车的路段形状（字段 g = [[lon,lat],…]）转线；g 不进 properties，避免体积翻倍 */
@@ -48,4 +48,12 @@ export const toLines = (fs: LayerFeature[]) => ({
 	features: fs
 		.filter((f) => Array.isArray(f.g) && (f.g as unknown[]).length > 1)
 		.map(({ g, ...props }) => ({ type: 'Feature' as const, geometry: { type: 'LineString' as const, coordinates: g as number[][] }, properties: props }))
+});
+
+/** 路边停车面（字段 pg = 外环 [[lon,lat],…]）转多边形 */
+export const toPolygons = (fs: LayerFeature[]) => ({
+	type: 'FeatureCollection' as const,
+	features: fs
+		.filter((f) => Array.isArray(f.pg) && (f.pg as unknown[]).length > 2)
+		.map(({ pg, g, ...props }) => { const r = pg as number[][]; return { type: 'Feature' as const, geometry: { type: 'Polygon' as const, coordinates: [[...r, r[0]]] }, properties: props }; })
 });

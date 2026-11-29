@@ -117,3 +117,6 @@
 - 收录两类：`amenity=parking` + `parking=street_side/lane/on_kerb/half_on_kerb`；街道路段上的 `parking:left/right/both`（及 `parking:lane:*`）取路段中点。值为 `no/separate` 的一侧不收。
 - 普通小型停车场（如 Place Camille Blanc）仍走 `add_osm_places.py`，该脚本不按车位数过滤，只排除路边类和私有/仅顾客；与已有地点 60 m 内视为重复。
 - 收费/限时只采用 OSM 的 `parking:fee/condition` 标签，没有的显示"待核实"，不猜测。真实数据在首次运行 "Update OSM parking" 后生成（沙箱连不上 Geofabrik/Overpass，仅用模拟数据做过单测）。
+
+### 路边停车面的轮廓（2026-11-29）
+- `build_osm_street.py` 对 `amenity=parking` + `parking=lane/street_side/on_kerb/half_on_kerb` 的面保留简化后的外环 `pg`（5 位小数、约 1.5 m 容差，跨度 >2 km 的疑似错误面丢弃）；前端缩放 ≥15 画彩色多边形（绿免费/橙收费/灰待核实），点击弹窗与线段一致。数据在下次 OSM 更新后生成。
