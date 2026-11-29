@@ -11,6 +11,8 @@
 	import FavoriteButton from '$lib/components/FavoriteButton.svelte';
 	import ReminderButton from '$lib/components/ReminderButton.svelte';
 	import ReviewsSection from '$lib/components/ReviewsSection.svelte';
+	import NavButtons from '$lib/components/NavButtons.svelte';
+	import StreetPhoto from '$lib/components/StreetPhoto.svelte';
 	import PhotosSection from '$lib/components/PhotosSection.svelte';
 	import { placePoints, rateLabel, RATE_H } from '$lib/fee';
 	import { SITE_URL } from '$lib/config';
@@ -45,6 +47,7 @@
 	{#if p.commune && communeSlug(p.commune)}<div><a href="/{lang}/parking/{communeSlug(p.commune)}">{t(lang, 'parkingIn')} {p.commune}</a></div>{/if}
 	<h1>{p.name} <span class="badge" style="background:{FEE_COLOR[p.fee]}">{t(lang, p.fee)}</span></h1>
 	<p class="now">{#if st}{t(lang, 'now_' + st)}{/if}{#if nc} · {t(lang, 'until')} {fmtTime(nc.at)} ({t(lang, 'now_' + nc.status)}){/if}</p>
+	<NavButtons lat={p.lat} lon={p.lon} {lang} />
 	<FavoriteButton id={p.id} name={p.name} {lang} />
 	<ReminderButton name={p.name} {lang} />
 	<dl>
@@ -65,6 +68,7 @@
 		<dt>{t(lang, 'sources')}</dt>
 		<dd>{#each p.sources as s}<div>{#if s.startsWith('http')}<a href={s} target="_blank" rel="noopener noreferrer">{host(s)}</a>{:else}{s}{/if}</div>{/each}</dd>
 	</dl>
+	<StreetPhoto lat={p.lat} lon={p.lon} {lang} />
 	<PhotosSection placeId={p.id} {lang} />
 	<ReviewsSection placeId={p.id} {lang} />
 	<FeedbackForm placeId={p.id} {lang} />

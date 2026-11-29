@@ -30,7 +30,7 @@
 ## 手动部署（备选）
 1. Cloudflare 控制台 → Workers & Pages → Create → Pages → Connect to Git，选 `sdmj45/parking`。
 2. 构建设置：Root directory `web`；Build command `npm run build`；Output directory `build`；环境变量 `NODE_VERSION=22`。
-3. 可选环境变量：`VITE_BRAND_NAME`（主品牌，默认为空；设置后站名显示为“<品牌> Stationnement / Parking / 停车”，未设置则只显示 Stationnement / Parking / 停车）、`VITE_PMTILES_URL`（Protomaps PMTiles 地址，上线前必须配置，否则用 OSM 开发瓦片）。
+3. 可选环境变量：`VITE_BRAND_NAME`（主品牌，默认为空；设置后站名显示为“<品牌> Stationnement / Parking / 停车”，未设置则只显示 Stationnement / Parking / 停车）、`VITE_PMTILES_URL`（可选：自托管 Protomaps PMTiles；不设置则用 OpenFreeMap 的 Liberty 底图，免费、无需密钥）、`VITE_BASEMAP_STYLE_URL`（可选：换 OpenFreeMap 其他风格，如 `https://tiles.openfreemap.org/styles/bright` 或 `positron`）。
 4. 首次部署后得到 `*.pages.dev` 子域名；总域名确定后在 Pages → Custom domains 绑定子域名，无需改代码。
 5. 数据更新：运行 `python3 -I scripts/build_places.py`、`python3 -I scripts/add_idf_places.py` 后提交 `web/src/lib/data/places.json`。
 
@@ -43,6 +43,8 @@
 
 ## OSM 每周更新
 `.github/workflows/update-osm.yml` 每周一下载 Geofabrik 的法兰西岛数据并开 PR。首次使用需在仓库 Settings → Actions → General 勾选 "Allow GitHub Actions to create and approve pull requests"，可先手动运行（workflow_dispatch）验证。
+
+运行时间优化：法国本土 PBF（约 4–5 GB）缓存在 Actions cache（key `france-pbf-*`）。有缓存时只用 `pyosmium-up-to-date` 下载 Geofabrik 的每日增量（几分钟）；没有缓存（首次，或 7 天未使用被清除）或增量失败时自动完整下载（约 1 小时，Geofabrik 限速）。为避免缓存 7 天未使用被清除，工作流每天 03:00 UTC 跑一次：周一完整更新并开 PR，其余日子只刷新缓存（几分钟，不开 PR）。
 
 ## 站点地址与联系邮箱（SEO / 法律页）
 - 构建环境变量 `VITE_SITE_URL`：站点绝对地址（canonical、hreflang、sitemap 使用），上线后改成真实域名，默认 `https://parking.pages.dev`（占位）。
@@ -61,6 +63,15 @@ Cloudflare → Web Analytics 新建站点，把 token 设为构建变量 `VITE_C
 
 ### 错误监控
 不引入第三方 SDK。服务端（Pages Functions）错误在 Cloudflare 控制台 → Pages 项目 → Functions → Real-time logs 查看；前端暂无错误上报（需要时再加，默认关闭）。
+
+## 底图与卫星图
+- 默认底图：OpenFreeMap Liberty（基于 OpenStreetMap，免费、无密钥、无流量限制，署名由地图右下角自动显示）。
+- 卫星图：地图左下角按钮切换，来源 Esri World Imagery（免费，需署名，地图署名栏和法律页已标注；仅用于展示，不要批量下载瓦片）。卫星图盖在底图上，底图的街道名称在卫星模式下不显示。
+- 在线服务不可用时（OpenFreeMap/Esri 宕机），地图底图空白但停车点仍可用；需要自托管时设 `VITE_PMTILES_URL`。
+
+## 导航与街景
+- 详情卡片和详情页有"导航"按钮：iPhone/iPad/Mac 默认 Apple 地图，其余默认 Google 地图，另外两个应用并列显示；还有"街景"按钮（跳转 Google 街景页面）。都只是跳转链接，不需要密钥。
+- 详情页嵌入 Mapillary 街景照片（可选，默认关闭）：到 https://www.mapillary.com/developer 注册应用，拿到免费的 Client Token（公开值），设为 GitHub Actions 仓库变量 `MAPILLARY_TOKEN`（构建变量 `VITE_MAPILLARY_TOKEN`）。附近 35 米内没有照片时不显示；照片为 CC BY-SA，页面已标注来源。
 
 ## Google Search Console
 部署后用"网址前缀"验证站点，提交 `https://<站点>/sitemap.xml`。若选 HTML 标签验证，把 meta 标签加到 `Seo.svelte`；若用 DNS 验证则无需改代码。
