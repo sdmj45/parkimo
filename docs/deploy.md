@@ -41,6 +41,15 @@
 4. Pages 环境变量：`VITE_TURNSTILE_SITEKEY` = Site key（构建时）；`TURNSTILE_SECRET` = Secret key（Secret，运行时）。
 5. 未配置时，详情页只显示"即将上线"，API 返回 503，不会接收未验证内容。
 
+## 按目的地找停车场（BAN 地址搜索 + 可选"不绕路"排序）
+- 地址提示用法国政府 BAN（api-adresse.data.gouv.fr），免费、无需密钥，无需配置。搜到地址后列出 1 km 内的停车场，按步行距离排序，可筛"现在免费 / 现在开放"，每项带导航按钮。
+- **"不绕路"排序（可选）**：以用户当前位置为起点，按"开车时间 + 步行时间"最短排序，由 `/api/route-rank` 调用 OpenRouteService matrix（一次请求算完所有候选）。
+  1. 到 <https://openrouteservice.org/dev/#/signup> 注册，Dashboard → Request a token（类型 Free），复制密钥。
+  2. GitHub 仓库 Settings → Secrets → Actions 新建 Secret `ORS_API_KEY`，重新运行部署（工作流会同步到 Pages）。
+  3. 可选：Pages 环境变量 `ORS_DAILY_LIMIT`（默认 500，按你 ORS 面板上 matrix 的每日额度填；用到 90% 即提前切换）；可选绑定 KV 命名空间 `ORS_KV` 让计数全局准确（不绑定则用 Cache API，按数据中心各自计数，偏保守）。
+- **静默降级**：没配密钥、用户没给定位权限、额度接近用完（或 ORS 返回 429）、超时（4 秒）、任何报错，都自动退回按距离排序，界面没有任何提示或错误。同一批坐标 10 分钟内命中缓存，不重复扣额度。
+- 注意：ORS 免费额度以其面板为准（directions 约 2000 次/天，matrix 约 500 次/天）；本功能只用 matrix。
+
 ## OSM 每周更新
 `.github/workflows/update-osm.yml` 每周一下载 Geofabrik 的法兰西岛数据并开 PR。首次使用需在仓库 Settings → Actions → General 勾选 "Allow GitHub Actions to create and approve pull requests"，可先手动运行（workflow_dispatch）验证。
 

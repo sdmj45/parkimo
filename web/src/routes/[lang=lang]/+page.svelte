@@ -9,6 +9,7 @@
 	import { FEE_COLOR, nowStatus, type Place } from '$lib/places';
 	import { placesIn, PLACES_MIN_ZOOM } from '$lib/placeTiles';
 	import { t, type Lang } from '$lib/i18n';
+	import DestinationSearch from '$lib/components/DestinationSearch.svelte';
 	import Legend from '$lib/components/Legend.svelte';
 	import NavButtons from '$lib/components/NavButtons.svelte';
 	import { LAYERS, LAYER_COLOR, LAYER_MIN_ZOOM, type LayerName, type LayerFeature } from '$lib/layers';
@@ -33,6 +34,7 @@
 	let lsel = $state<{ layer: LayerName; f: LayerFeature } | null>(null);
 	const toggle = (l: LayerName) => (active = active.includes(l) ? active.filter((x) => x !== l) : [...active, l]);
 
+	let dest = $state<[number, number] | null>(null);
 	let loadedPlaces = $state<Record<string, Place>>({});
 	async function onbounds(b: [number, number, number, number], z: number) {
 		if (z < PLACES_MIN_ZOOM) return;
@@ -45,11 +47,12 @@
 </script>
 
 <Seo {lang} jsonld={{ '@context': 'https://schema.org', '@type': 'WebSite', name: siteName(lang), inLanguage: lang }} path="" title={siteName(lang)} description={t(lang, 'tagline')} />
-{#if MapView}<MapView {items} {onbounds} {selectedId} onselect={(id) => { selectedId = id; lsel = null; }} activeLayers={active} {satellite} onzoom={(z) => (zoom = z)} onlayerselect={(layer, f) => { lsel = { layer, f }; selectedId = null; }} />{/if}
+{#if MapView}<MapView {items} {onbounds} {selectedId} onselect={(id) => { selectedId = id; lsel = null; }} activeLayers={active} {satellite} {dest} onzoom={(z) => (zoom = z)} onlayerselect={(layer, f) => { lsel = { layer, f }; selectedId = null; }} />{/if}
 
 <Legend {lang} />
 <button class="sat" class:on={satellite} aria-pressed={satellite} onclick={() => (satellite = !satellite)}>{satellite ? t(lang, 'mapPlan') : t(lang, 'satellite')}</button>
 <div class="panel">
+	<DestinationSearch {lang} onDest={(d) => (dest = d)} onPlaces={(l) => (loadedPlaces = { ...loadedPlaces, ...Object.fromEntries(l.map((p) => [p.id, p])) })} onPick={(id) => { selectedId = id; lsel = null; }} />
 	<div class="filters">
 		<button class:on={type === 'all'} onclick={() => (type = 'all')}>{t(lang, 'all')}</button>
 		{#each types as k}
