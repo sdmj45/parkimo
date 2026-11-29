@@ -96,6 +96,13 @@ class T(unittest.TestCase):
         with self.assertRaises(cf.R2Full): self.st.put("b", b"123456")
         cf.R2_MAX_BYTES = 8 * 1024 ** 3
 
+    def test_pick_flash(self):
+        from llm import pick_flash
+        ns = ["models/gemini-2.5-flash", "models/gemini-3-flash", "models/gemini-3-flash-lite", "models/gemini-3-flash-preview", "models/gemini-2.5-pro", "models/gemini-3-flash-image"]
+        self.assertEqual(pick_flash(ns), "gemini-3-flash")
+        self.assertEqual(pick_flash(["models/gemini-4-flash-preview-x", "models/gemini-4-flash-lite"]), "gemini-4-flash-preview-x")
+        self.assertIsNone(pick_flash(["models/gemini-3-pro"]))
+
     def test_quota(self):
         import llm; llm.LIMITS["gemini"] = 1
         l = LLM(self.st); l._count("gemini")
