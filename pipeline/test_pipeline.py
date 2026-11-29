@@ -117,4 +117,14 @@ class T(unittest.TestCase):
         l = LLM(self.st); l._count("gemini")
         with self.assertRaises(QuotaExhausted): l._count("gemini")
 
+def test_discover_site():
+    import discover, fetch
+    html = "<a href='/vie/stationnement-payant'>Stationnement</a><a href='/a.pdf'>Arrêté parking</a><a href='https://x.com/stationnement'>x</a><a href='/contact'>c</a>".encode()
+    old = (fetch.get, discover.official_site)
+    fetch.get = lambda u: (200, "text/html", html); discover.official_site = lambda c: "https://www.ville.fr/"
+    try: pages, home = discover.discover_site({"insee": "1"})
+    finally: fetch.get, discover.official_site = old
+    assert [p["url"] for p in pages] == ["https://www.ville.fr/vie/stationnement-payant", "https://www.ville.fr/a.pdf"]
+
+
 if __name__ == "__main__": unittest.main()

@@ -1,5 +1,6 @@
 """用 Gemini + Google 搜索找各市镇的路边停车规则页面和市长令（arrêté）。只收 URL，真伪由 fetch 阶段验证（能打开、正文提到该市镇和 stationnement）。"""
-import re, urllib.parse
+import json, re, urllib.parse, urllib.request
+from html.parser import HTMLParser
 from llm import parse_json
 
 PROMPT = """Tu aides à recenser les règles officielles de stationnement sur voirie (payant / gratuit / zones / durées) de la commune de {name} (code INSEE {insee}, département {dept}, France).
@@ -10,7 +11,85 @@ Règles : au plus 6 URL ; seulement des URL que tu as réellement vues dans les 
 BAD_HOST = ("yespark", "parkopedia", "zenpark", "onepark", "facebook", "wikipedia", "youtube", "pagesjaunes", "vertexaisearch", "google.")
 
 
+KEY = re.compile(r"stationnement|parking|parcm|zone[- ]?(?:verte|bleue|orange|rouge)|horodateur|arr[eê]t[eé]", re.I)
+UA = "parkimo-pipeline/1.0 (+https://github.com/sdmj45/parkimo; open parking data research)"
+
+
+class _A(HTMLParser):
+    def __init__(self): super().__init__(); self.out = []; self.h = None; self.t = ""
+    def handle_starttag(self, tag, attrs):
+        if tag == "a": self.h = dict(attrs).get("href"); self.t = ""
+    def handle_data(self, d):
+        if self.h is not None: self.t += d
+    def handle_endtag(self, tag):
+        if tag == "a" and self.h: self.out.append((self.h, " ".join(self.t.split()))); self.h = None
+
+
+def _json(url, headers=None):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})}), timeout=40) as r: return json.loads(r.read())
+    except Exception: return None
+
+
+def official_site(c):
+    """市政府官网：先查 service-public 目录，再查 Wikidata（P374=INSEE，P856=官网）。只用公开开放接口。"""
+    q = urllib.parse.urlencode({"where": f'code_insee_commune="{c["insee"]}" and nom like "Mairie"', "select": "site_internet", "limit": 5})
+    j = _json("https://api-lannuaire.service-public.fr/api/explore/v2.1/catalog/datasets/api-lannuaire-administration/records?" + q) or {}
+    for r in j.get("results", []):
+        try: u = json.loads(r.get("site_internet") or "[]")[0].get("valeur")
+        except Exception: u = None
+        if u and u.startswith("http"): return u
+    j = _json("https://query.wikidata.org/sparql?" + urllib.parse.urlencode({"query": f'SELECT ?w WHERE {{ ?c wdt:P374 "{c["insee"]}"; wdt:P856 ?w }} LIMIT 1'}), {"Accept": "application/sparql-results+json"}) or {}
+    b = (j.get("results") or {}).get("bindings") or []
+    return b[0]["w"]["value"] if b else None
+
+
+def site_links(url):
+    import fetch
+    st, ct, data = fetch.get(url)
+    if st != 200 or b"html" not in ct.lower().encode(): return []
+    p = _A(); p.feed(data.decode("utf-8", "ignore"))
+    return [(urllib.parse.urljoin(url, h.split("#")[0]), t) for h, t in p.out if h and not h.startswith(("mailto:", "tel:", "javascript:"))]
+
+
+def discover_site(c):
+    """不用搜索模型：从官网首页出发，按链接文字/地址里的 stationnement 等关键词爬两层（总请求数有上限）"""
+    home = official_site(c)
+    if not home: return [], None
+    host = urllib.parse.urlparse(home).netloc.replace("www.", "")
+    seen, found, queue, n = set(), {}, [home], 0
+    for depth in range(2):
+        nxt = []
+        for u in queue:
+            if n >= 10: break
+            n += 1
+            for l, t in site_links(u):
+                h = urllib.parse.urlparse(l)
+                if l in seen or host.split(".")[-2:] != h.netloc.replace("www.", "").split(".")[-2:] or any(b in h.netloc for b in BAD_HOST): continue
+                seen.add(l)
+                if KEY.search(urllib.parse.unquote(l) + " " + t):
+                    found[l] = {"url": l, "kind": "arrete" if l.lower().split("?")[0].endswith(".pdf") else "page", "title": t[:120]}
+                    if not l.lower().split("?")[0].endswith(".pdf"): nxt.append(l)
+        queue = nxt[:4]
+    pages = sorted(found.values(), key=lambda p: (p["kind"] != "page", len(p["url"])))
+    return pages[:6], home
+
+
 def discover(llm, c):
+    pages, home = discover_site(c)
+    print(f"  官网发现 {c['insee']}：{'找到官网' if home else '没有官网地址'}，候选页面 {len(pages)} 个")
+    if pages: return pages
+    return discover_search(llm, c)
+
+
+def discover_search(llm, c):
+    from llm import QuotaExhausted
+    if "gemini" in llm.dead: return []
+    try: return _search(llm, c)
+    except QuotaExhausted: return []  # 搜索额度没了：这个市镇记人工清单，不拖累其他市镇
+
+
+def _search(llm, c):
     text, titles = llm.gemini(PROMPT.format(name=c["name"], insee=c["insee"], dept=c["dept"]), search=True)
     j = parse_json(text)
     raw = len((j or {}).get("pages") or []) if isinstance(j, dict) else -1
