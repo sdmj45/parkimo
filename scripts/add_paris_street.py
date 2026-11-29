@@ -54,7 +54,7 @@ def build(records, date):
             k = sum(p[2] for p in c)
             f = {"id": f"pst-{abs(hash_id(name, arr, par, reg, regpar, typsta, c[0])):x}", "a": name or None, "p": (typsta or "").lower() or None,
                  "s": (par or "").lower() or None, "k": k or None, "f": KEEP[reg], "r": (regpar or "").lower() or None,
-                 "y": round(la, 5), "x": round(lo, 5), "d": date, "o": "paris", "arr": arr}
+                 "y": round(la, 5), "x": round(lo, 5), "d": date, "o": "paris", "arr": arr, "e": f"regpri={reg}"}
             if len(c) > 1:
                 g = simplify([[round(p[0], 5), round(p[1], 5)] for p in c])
                 if len(g) > 1:

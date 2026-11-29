@@ -9,12 +9,10 @@
 	let app = $state<NavApp>('google');
 	onMount(() => (app = defaultApp()));
 
-	let { lang, me = null, showList = true, onopen, onDest, onPlaces, onPick }: { lang: Lang; me?: [number, number] | null; showList?: boolean; onopen?: () => void; onDest: (d: [number, number] | null) => void; onPlaces: (p: Place[]) => void; onPick: (id: string) => void } = $props();
+	let { lang, me = null, showList = true, freeNow = false, openNow = false, onopen, onDest, onPlaces, onPick, children }: { children?: import('svelte').Snippet; freeNow?: boolean; openNow?: boolean; lang: Lang; me?: [number, number] | null; showList?: boolean; onopen?: () => void; onDest: (d: [number, number] | null) => void; onPlaces: (p: Place[]) => void; onPick: (id: string) => void } = $props();
 	let q = $state('');
 	let sugg = $state<Addr[]>([]);
 	let results = $state<Ranked[] | null>(null);
-	let freeOnly = $state(false);
-	let openOnly = $state(false);
 	let busy = $state(false);
 	let seq = 0;
 	let timer: ReturnType<typeof setTimeout>;
@@ -63,11 +61,12 @@
 	});
 	function recompute() {
 		if (!dest) return;
-		const first = nearby(dest, all, { freeNow: freeOnly, open: openOnly });
+		const first = nearby(dest, all, { freeNow, open: openNow });
 		base = first;
 		results = withDrive(first, drive && drive.length === first.length ? drive : null);
 	}
 	// 筛选条件变化后候选集会变，开车时间不再对应，丢弃后保持距离排序
+	$effect(() => { freeNow; openNow; refilter(); });
 	function refilter() { drive = null; recompute(); }
 	function clear() { nearMe = false; lastMe = null; q = ''; sugg = []; results = null; dest = null; drive = null; seq++; onDest(null); }
 </script>
@@ -80,12 +79,9 @@
 	{#if sugg.length}
 		<ul class="sugg">{#each sugg as a}<li><button onclick={() => choose(a)}>{a.label}</button></li>{/each}</ul>
 	{/if}
+	{#if showList}{@render children?.()}{/if}
 	{#if results && showList}
 		{#if nearMe}<div class="sub"><strong>{t(lang, 'nearMe')}</strong></div>{/if}
-		<div class="opts">
-			<label><input type="checkbox" bind:checked={freeOnly} onchange={refilter} /> {t(lang, 'freeNow')}</label>
-			<label><input type="checkbox" bind:checked={openOnly} onchange={refilter} /> {t(lang, 'openNow')}</label>
-		</div>
 		{#if !results.length}<div class="sub">{busy ? '…' : t(lang, 'destNone')}</div>{/if}
 		<ul class="res">
 			{#each results as r}
@@ -114,8 +110,6 @@
 	.res li { border-top: 1px solid #e5e7eb; padding: 0.1rem 0; display: flex; align-items: center; gap: 0.3rem; }
 	.res .pick { flex: 1; min-width: 0; }
 	.navi { flex: none; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: #1d4ed8; color: #fff; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-size: 1.1rem; }
-	.opts { display: flex; gap: 0.8rem; margin-top: 0.3rem; }
-	.opts label { font-size: 0.85rem; }
 	.badge { color: #fff; border-radius: 0.3rem; padding: 0.05rem 0.4rem; font-size: 0.75rem; margin-left: 0.4rem; }
 	.sub { display: block; color: #6b7280; font-size: 0.85rem; }
 </style>
