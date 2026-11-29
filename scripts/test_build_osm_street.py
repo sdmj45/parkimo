@@ -1,0 +1,24 @@
+import unittest, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent))
+from build_osm_street import feature
+
+def way(i, tags, coords=((2.344, 48.816), (2.346, 48.817))):
+    return {"id": i, "properties": tags, "geometry": {"type": "LineString", "coordinates": [list(c) for c in coords]}}
+
+class T(unittest.TestCase):
+    def test_segment_both_sides_ticket(self):
+        f = feature(way("w1", {"name": "Rue A", "parking:both": "parallel", "parking:condition:both": "ticket"}))
+        self.assertEqual((f["id"], f["a"], f["s"], f["f"]), ("st-way-1", "Rue A", "both", "paid"))
+    def test_no_parking_sides_skipped(self):
+        self.assertIsNone(feature(way("w2", {"parking:left": "no", "parking:right": "separate"})))
+    def test_unknown_fee_left_empty(self):
+        self.assertNotIn("f", feature(way("w3", {"parking:left": "lane"})))
+    def test_street_side_point_and_capacity(self):
+        f = feature({"id": "n4", "properties": {"amenity": "parking", "parking": "street_side", "capacity": "4"}, "geometry": {"type": "Point", "coordinates": [2.3445, 48.8162]}})
+        self.assertEqual((f["p"], f["k"]), ("street_side", 4))
+    def test_surface_lot_not_in_street_layer(self):
+        self.assertIsNone(feature({"id": "n5", "properties": {"amenity": "parking"}, "geometry": {"type": "Point", "coordinates": [2.3, 48.8]}}))
+    def test_outside_idf_skipped(self):
+        self.assertIsNone(feature(way("w6", {"parking:both": "lane"}, ((4.8, 45.7), (4.81, 45.71)))))
+if __name__ == "__main__": unittest.main()

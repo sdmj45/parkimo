@@ -111,3 +111,9 @@
   - Nice：opendata.nicecotedazur.org 是 CKAN，停车 GeoJSON 为 2014 年数据，太旧。
   - Angers、Dijon 等未找到可用接口。
 - 以上城市只给了停车场/P+R；路边车位和价格分区（如 Toulouse `stationnement-sur-voierie` 28961 条、Nantes `stationnement-nantes-zones`、Bordeaux `bor_sigstapayant` 1117 段、Rennes `stationnement_payant_rennes`）未导入，需要另行建模。
+
+## 路边停车图层（OSM）
+- `scripts/build_osm_street.py street.geojson` 生成 `web/static/layers/street/`（仅法兰西岛，0.05° 网格）并更新 `index.json`；由 `update-osm.yml` 每周运行。
+- 收录两类：`amenity=parking` + `parking=street_side/lane/on_kerb/half_on_kerb`；街道路段上的 `parking:left/right/both`（及 `parking:lane:*`）取路段中点。值为 `no/separate` 的一侧不收。
+- 普通小型停车场（如 Place Camille Blanc）仍走 `add_osm_places.py`，该脚本不按车位数过滤，只排除路边类和私有/仅顾客；与已有地点 60 m 内视为重复。
+- 收费/限时只采用 OSM 的 `parking:fee/condition` 标签，没有的显示"待核实"，不猜测。真实数据在首次运行 "Update OSM parking" 后生成（沙箱连不上 Geofabrik/Overpass，仅用模拟数据做过单测）。
