@@ -44,3 +44,26 @@ describe('suggest / fetchDrive 的静默失败', () => {
 		expect(await fetchDrive(dest, list, vi.fn(async () => new Response('{"minutes":[7]}')) as unknown as typeof fetch)).toEqual([7]);
 	});
 });
+
+import { nearbyStreets, streetGeometry, nearestStreetName, type StreetFeat } from './destination';
+describe('路边路段', () => {
+	const S = (id: string, x: number, y: number, extra: Partial<StreetFeat> = {}): StreetFeat => ({ id, x, y, ...extra });
+	const near = S('n', 2.3522, 48.8570, { a: 'Rue A', f: 'free' }), inf = S('i', 2.3522, 48.8572, { f: 'free', i: 1 }), far = S('f', 2.3522, 48.90);
+	it('只留 1 km 内，按距离升序；freeOnly 去掉推断', () => {
+		expect(nearbyStreets(dest, [far, inf, near]).map((r) => r.f.id)).toEqual(['n', 'i']);
+		expect(nearbyStreets(dest, [far, inf, near], { freeOnly: true }).map((r) => r.f.id)).toEqual(['n']);
+	});
+	it('用形状顶点算距离：中心远但线经过目的地也算近', () => {
+		const line = S('l', 2.40, 48.86, { g: [[2.3522, 48.8566], [2.40, 48.86]] });
+		expect(nearbyStreets(dest, [line])[0].distM).toBeLessThan(5);
+	});
+	it('高亮形状：线 > 面 > 点', () => {
+		expect(streetGeometry(S('a', 1, 2, { g: [[1, 2], [3, 4]] })).type).toBe('LineString');
+		expect(streetGeometry(S('a', 1, 2, { pg: [[1, 2], [3, 4], [5, 6]] })).type).toBe('Polygon');
+		expect(streetGeometry(S('a', 1, 2)).type).toBe('Point');
+	});
+	it('补街道名：50 m 内最近的有名路段', () => {
+		expect(nearestStreetName(dest, [near, far])).toBe('Rue A');
+		expect(nearestStreetName([48.80, 2.30], [near])).toBeNull();
+	});
+});

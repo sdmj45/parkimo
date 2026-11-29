@@ -55,3 +55,42 @@ export async function fetchDrive(origin: [number, number], list: Ranked[], f: ty
 		return Array.isArray(m) ? (m as (number | null)[]) : null;
 	} catch { return null; }
 }
+
+// ---- 路边路段（来自 /layers/street 分块）----
+export type StreetFeat = { id: string; x: number; y: number; a?: string; f?: string; i?: unknown; pt?: unknown; g?: number[][]; pg?: number[][]; [k: string]: unknown };
+export type StreetHit = { f: StreetFeat; distM: number; walkMin: number };
+
+/** 点到路段的最近距离（取形状顶点和中心点里最近的，路段不长，足够准确） */
+export function streetDist(pt: [number, number], f: StreetFeat): number {
+	const pts: number[][] = [[f.x, f.y], ...(Array.isArray(f.g) ? f.g : []), ...(Array.isArray(f.pg) ? f.pg : [])];
+	let best = Infinity;
+	for (const c of pts) best = Math.min(best, distM(pt, [c[1], c[0]]));
+	return best;
+}
+/** 目的地 RADIUS_M 内的路边路段，按距离升序；freeOnly 只留明确免费（不含推断） */
+export function nearbyStreets(dest: [number, number], feats: StreetFeat[], opts: { freeOnly?: boolean; limit?: number } = {}): StreetHit[] {
+	const out: StreetHit[] = [];
+	for (const f of feats) {
+		if (opts.freeOnly && (f.f !== 'free' || f.i)) continue;
+		const d = streetDist(dest, f);
+		if (d <= RADIUS_M) out.push({ f, distM: d, walkMin: walkMin(d) });
+	}
+	out.sort((a, b) => a.distM - b.distM);
+	return out.slice(0, opts.limit ?? 8);
+}
+/** 路段的高亮形状：线优先，其次面，否则中心点 */
+export function streetGeometry(f: StreetFeat): { type: 'LineString'; coordinates: number[][] } | { type: 'Polygon'; coordinates: number[][][] } | { type: 'Point'; coordinates: number[] } {
+	if (Array.isArray(f.g) && f.g.length > 1) return { type: 'LineString', coordinates: f.g };
+	if (Array.isArray(f.pg) && f.pg.length > 2) return { type: 'Polygon', coordinates: [[...f.pg, f.pg[0]]] };
+	return { type: 'Point', coordinates: [f.x, f.y] };
+}
+/** 离某点最近的有名路段的街名（max 米内），给没有名字/地址的停车场补标题 */
+export function nearestStreetName(pt: [number, number], feats: StreetFeat[], max = 50): string | null {
+	let best: string | null = null, bd = max;
+	for (const f of feats) {
+		if (!f.a) continue;
+		const d = streetDist(pt, f);
+		if (d <= bd) { bd = d; best = String(f.a); }
+	}
+	return best;
+}
