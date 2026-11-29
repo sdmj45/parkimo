@@ -3,6 +3,10 @@ export type LayerName = 'ev' | 'pmr' | 'delivery' | 'street';
 export const LAYERS: LayerName[] = ['ev', 'pmr', 'delivery', 'street'];
 export const LAYER_COLOR: Record<LayerName, string> = { ev: '#0ea5e9', pmr: '#7c3aed', delivery: '#ea580c', street: '#16a34a' };
 export const LAYER_MIN_ZOOM = 12;
+/** 路边停车：缩放 ≥ 此级别画整条路段（线），低于它只显示点 */
+export const STREET_LINE_ZOOM = 15;
+/** 路边停车线颜色：绿=免费，橙=收费，灰=待核实 */
+export const STREET_COLOR = { free: '#16a34a', paid: '#ea580c', unknown: '#6b7280' };
 
 type Index = { cell: number; layers: Record<LayerName, { count: number; cells: string[]; cell?: number }> };
 export type LayerFeature = { id: string; x: number; y: number; [k: string]: unknown };
@@ -36,4 +40,12 @@ export function loadCell(layer: LayerName, key: string): Promise<LayerFeature[]>
 export const toGeoJSON = (fs: LayerFeature[]) => ({
 	type: 'FeatureCollection' as const,
 	features: fs.map((f) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [f.x, f.y] }, properties: f }))
+});
+
+/** 路边停车的路段形状（字段 g = [[lon,lat],…]）转线；g 不进 properties，避免体积翻倍 */
+export const toLines = (fs: LayerFeature[]) => ({
+	type: 'FeatureCollection' as const,
+	features: fs
+		.filter((f) => Array.isArray(f.g) && (f.g as unknown[]).length > 1)
+		.map(({ g, ...props }) => ({ type: 'Feature' as const, geometry: { type: 'LineString' as const, coordinates: g as number[][] }, properties: props }))
 });

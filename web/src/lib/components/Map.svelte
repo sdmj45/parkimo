@@ -10,7 +10,7 @@
 	import { layers, namedTheme } from 'protomaps-themes-base';
 	import { MAP_CENTER, PMTILES_URL } from '$lib/config';
 	import { FEE_COLOR, type Place } from '$lib/places';
-	import { LAYERS, LAYER_COLOR, LAYER_MIN_ZOOM, cellsFor, loadCell, toGeoJSON, type LayerName, type LayerFeature } from '$lib/layers';
+	import { LAYERS, LAYER_COLOR, LAYER_MIN_ZOOM, STREET_LINE_ZOOM, STREET_COLOR, cellsFor, loadCell, toGeoJSON, toLines, type LayerName, type LayerFeature } from '$lib/layers';
 
 	let { items, selectedId = null, onselect, activeLayers = [], onlayerselect, onzoom, onbounds }: { items: Place[]; selectedId?: string | null; onselect: (id: string) => void; activeLayers?: LayerName[]; onlayerselect?: (layer: LayerName, f: LayerFeature) => void; onzoom?: (z: number) => void; onbounds?: (b: [number, number, number, number], zoom: number) => void } = $props();
 	let ready = false;
@@ -26,7 +26,9 @@
 			for (const key of await cellsFor(l, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()])) {
 				for (const f of await loadCell(l, key)) loaded[l].set(f.id, f);
 			}
-			(map.getSource('layer-' + l) as maplibregl.GeoJSONSource | undefined)?.setData(toGeoJSON([...loaded[l].values()]));
+			const all = [...loaded[l].values()];
+			(map.getSource('layer-' + l) as maplibregl.GeoJSONSource | undefined)?.setData(toGeoJSON(all));
+			if (l === 'street') (map.getSource('layer-street-line') as maplibregl.GeoJSONSource | undefined)?.setData(toLines(all));
 		}
 	}
 	let el: HTMLDivElement;
@@ -77,9 +79,18 @@
 					'circle-stroke-width': 2, 'circle-stroke-color': '#fff'
 				}
 			});
+			// 路边停车路段（放大后画线）：绿=免费，橙=收费，灰=待核实
+			map!.addSource('layer-street-line', { type: 'geojson', data: toLines([]) });
+			map!.addLayer({ id: 'layer-street-line', type: 'line', source: 'layer-street-line', minzoom: STREET_LINE_ZOOM,
+				layout: { visibility: activeLayers.includes('street') ? 'visible' : 'none', 'line-cap': 'round' },
+				paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4, 18, 8], 'line-opacity': 0.85,
+					'line-color': ['match', ['get', 'f'], 'free', STREET_COLOR.free, 'paid', STREET_COLOR.paid, STREET_COLOR.unknown] } }, 'places');
+			map!.on('click', 'layer-street-line', (e) => { const f = e.features?.[0]; if (f) { e.originalEvent.cancelBubble = true; onlayerselect?.('street', f.properties as unknown as LayerFeature); } });
+			map!.on('mouseenter', 'layer-street-line', () => (map!.getCanvas().style.cursor = 'pointer'));
+			map!.on('mouseleave', 'layer-street-line', () => (map!.getCanvas().style.cursor = ''));
 			for (const l of LAYERS) {
 				map!.addSource('layer-' + l, { type: 'geojson', data: toGeoJSON([]) });
-				map!.addLayer({ id: 'layer-' + l, type: 'circle', source: 'layer-' + l, layout: { visibility: activeLayers.includes(l) ? 'visible' : 'none' },
+				map!.addLayer({ id: 'layer-' + l, type: 'circle', source: 'layer-' + l, layout: { visibility: activeLayers.includes(l) ? 'visible' : 'none' }, ...(l === 'street' ? { maxzoom: STREET_LINE_ZOOM } : {}),
 					paint: { 'circle-radius': l === 'ev' ? 6 : 4.5, 'circle-color': LAYER_COLOR[l], 'circle-stroke-width': 1.5, 'circle-stroke-color': '#fff' } }, 'places');
 				map!.on('click', 'layer-' + l, (e) => { const f = e.features?.[0]; if (f) { e.originalEvent.cancelBubble = true; onlayerselect?.(l, f.properties as unknown as LayerFeature); } });
 			}
@@ -106,6 +117,7 @@
 		const act = activeLayers; // 先读取以建立依赖
 		if (!map || !ready) return;
 		for (const l of LAYERS) if (map.getLayer('layer-' + l)) map.setLayoutProperty('layer-' + l, 'visibility', act.includes(l) ? 'visible' : 'none');
+		if (map.getLayer('layer-street-line')) map.setLayoutProperty('layer-street-line', 'visibility', act.includes('street') ? 'visible' : 'none');
 		refreshLayers();
 	});
 	$effect(() => {

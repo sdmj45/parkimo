@@ -3,7 +3,7 @@
 用法: python3 -I scripts/build_osm_street.py street.geojson
   street.geojson = osmium export 的结果，包含：
     1) amenity=parking 且 parking=street_side/lane/on_kerb/half_on_kerb（点/面）
-    2) 带 parking:left / parking:right / parking:both（或 parking:lane:*）的街道路段（线），取路段中点
+    2) 带 parking:left / parking:right / parking:both（或 parking:lane:*）的街道路段（线）：点图层用路段中点，放大后用简化后的整条路段 g 画线，l 为长度(m)
 范围仅限法兰西岛大区 BBOX（避免全国数据过大）；0.05° 网格分块，字段与其他图层一致（y/x/a/k…）。
 收费/限时以 OSM 标签为准；没有标签的不猜测，留空（前端显示"待核实/暂无数据"）。
 OSM 数据 © OpenStreetMap contributors, ODbL。"""
@@ -32,6 +32,23 @@ def line_mid(coords):
             return a[1] + (b[1] - a[1]) * r, a[0] + (b[0] - a[0]) * r
         half -= d
     return coords[-1][1], coords[-1][0]
+
+def simplify(pts, tol=1.5e-5):
+    """Douglas-Peucker 简化（度，约 1.5 m）；返回 [[lon,lat],...]，坐标保留 5 位小数。"""
+    if len(pts) < 3: return pts
+    (x1, y1), (x2, y2) = pts[0], pts[-1]
+    dx, dy = x2 - x1, y2 - y1
+    n = math.hypot(dx, dy)
+    best, idx = -1, 0
+    for i in range(1, len(pts) - 1):
+        x, y = pts[i]
+        d = abs(dy * (x - x1) - dx * (y - y1)) / n if n else math.hypot(x - x1, y - y1)
+        if d > best: best, idx = d, i
+    if best <= tol: return [pts[0], pts[-1]]
+    return simplify(pts[:idx + 1], tol)[:-1] + simplify(pts[idx:], tol)
+
+def length_m(pts):
+    return sum(math.hypot((b[0] - a[0]) * 73000, (b[1] - a[1]) * 111000) for a, b in zip(pts, pts[1:]))
 
 def center(g):
     pts = []
@@ -73,6 +90,9 @@ def feature(f):
         if not info or g["type"] != "LineString": return None
         la, lo = line_mid(g["coordinates"])
         sides, kinds, fees, conds = info
+        line = simplify([[round(c[0], 5), round(c[1], 5)] for c in g["coordinates"]])
+        d["g"] = line  # 路段形状，前端放大后画线
+        d["l"] = round(length_m(line))
         d.update(p="/".join(sorted(kinds)), s="+".join(sides), k=t.get("capacity") or t.get("parking:capacity:both"),
                  f=fees.pop() if len(fees) == 1 else None, r=conds.pop() if len(conds) == 1 else None)
     if not (BBOX[0] <= la <= BBOX[1] and BBOX[2] <= lo <= BBOX[3]): return None
