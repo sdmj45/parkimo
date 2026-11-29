@@ -9,7 +9,8 @@
 	import { Protocol } from 'pmtiles';
 	import { layers, namedTheme } from 'protomaps-themes-base';
 	import { MAP_CENTER, PMTILES_URL } from '$lib/config';
-	import { FEE_COLOR, type Place } from '$lib/places';
+	import type { Place } from '$lib/places';
+	import { addParkingIcons, addPlaceLayers, bindClusterZoom, feeOf, kindOf, setSelected } from '$lib/mapIcons';
 	import { LAYERS, LAYER_COLOR, LAYER_MIN_ZOOM, cellsFor, loadCell, toGeoJSON, type LayerName, type LayerFeature } from '$lib/layers';
 
 	let { items, selectedId = null, onselect, activeLayers = [], onlayerselect, onzoom, onbounds }: { items: Place[]; selectedId?: string | null; onselect: (id: string) => void; activeLayers?: LayerName[]; onlayerselect?: (layer: LayerName, f: LayerFeature) => void; onzoom?: (z: number) => void; onbounds?: (b: [number, number, number, number], zoom: number) => void } = $props();
@@ -34,7 +35,7 @@
 
 	const geojson = (list: Place[]) => ({
 		type: 'FeatureCollection' as const,
-		features: list.map((p) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [p.lon, p.lat] }, properties: { id: p.id, fee: p.fee } }))
+		features: list.map((p) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [p.lon, p.lat] }, properties: { id: p.id, fee: feeOf(p.fee), kind: kindOf(p.type) } }))
 	});
 
 	// 配置了 VITE_PMTILES_URL 用 Protomaps 矢量底图；否则用 OSM 栅格瓦片（仅开发）
@@ -49,6 +50,7 @@
 		}
 		return {
 			version: 8,
+			glyphs: 'https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf',
 			sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '© OpenStreetMap contributors' } },
 			layers: [{ id: 'osm', type: 'raster', source: 'osm' }]
 		};
@@ -68,19 +70,14 @@
 		});
 		map.addControl(new maplibregl.NavigationControl(), 'top-right');
 		map.on('load', () => {
-			map!.addSource('places', { type: 'geojson', data: geojson(items) });
-			map!.addLayer({
-				id: 'places', type: 'circle', source: 'places',
-				paint: {
-					'circle-radius': ['case', ['==', ['get', 'id'], selectedId ?? ''], 11, 7],
-					'circle-color': ['match', ['get', 'fee'], 'free', FEE_COLOR.free, 'conditional', FEE_COLOR.conditional, 'paid', FEE_COLOR.paid, FEE_COLOR.unknown],
-					'circle-stroke-width': 2, 'circle-stroke-color': '#fff'
-				}
-			});
+			addParkingIcons(map!, Math.min(2, Math.ceil(window.devicePixelRatio || 1)));
+			map!.addSource('places', { type: 'geojson', data: geojson(items), cluster: true, clusterRadius: 45, clusterMaxZoom: 12 });
+			addPlaceLayers(map!, 'places', selectedId);
+			bindClusterZoom(map!, 'places');
 			for (const l of LAYERS) {
 				map!.addSource('layer-' + l, { type: 'geojson', data: toGeoJSON([]) });
 				map!.addLayer({ id: 'layer-' + l, type: 'circle', source: 'layer-' + l, layout: { visibility: activeLayers.includes(l) ? 'visible' : 'none' },
-					paint: { 'circle-radius': l === 'ev' ? 6 : 4.5, 'circle-color': LAYER_COLOR[l], 'circle-stroke-width': 1.5, 'circle-stroke-color': '#fff' } }, 'places');
+					paint: { 'circle-radius': l === 'ev' ? 6 : 4.5, 'circle-color': LAYER_COLOR[l], 'circle-stroke-width': 1.5, 'circle-stroke-color': '#fff' } }, 'places-clusters');
 				map!.on('click', 'layer-' + l, (e) => { const f = e.features?.[0]; if (f) { e.originalEvent.cancelBubble = true; onlayerselect?.(l, f.properties as unknown as LayerFeature); } });
 			}
 			ready = true;
@@ -109,8 +106,8 @@
 		refreshLayers();
 	});
 	$effect(() => {
-		const sel = selectedId ?? '';
-		if (map?.getLayer('places')) map.setPaintProperty('places', 'circle-radius', ['case', ['==', ['get', 'id'], sel], 11, 7]);
+		const sel = selectedId; // 先读取以建立依赖
+		if (map && ready) setSelected(map, 'places', sel);
 	});
 </script>
 
