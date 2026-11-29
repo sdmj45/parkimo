@@ -5,7 +5,9 @@ export const LAYER_COLOR: Record<LayerName, string> = { ev: '#0ea5e9', pmr: '#7c
 export const LAYER_MIN_ZOOM = 12;
 /** 路边停车：缩放 ≥ 此级别画整条路段（线），低于它只显示点 */
 export const STREET_LINE_ZOOM = 15;
-/** 路边停车线颜色：绿=免费，橙=收费，灰=待核实 */
+/** 选中高亮色：品红，和免费绿/收费橙/待核实灰/定位蓝点都不混淆 */
+export const FOCUS_COLOR = '#c026d3';
+/** 路边停车线颜色：绿=免费，橙=收费（分段只管一部分的用橙色虚线），灰=待核实 */
 export const STREET_COLOR = { free: '#16a34a', paid: '#ea580c', unknown: '#6b7280', infer: '#86efac' };
 
 type Index = { cell: number; layers: Record<LayerName, { count: number; cells: string[]; cell?: number }> };

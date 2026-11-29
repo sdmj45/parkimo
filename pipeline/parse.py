@@ -1,0 +1,51 @@
+"""R2 里的原始文件 → 文本（pdftotext -layout / HTML 去标签）→ 按条款切块。"""
+import re, subprocess, tempfile, os
+from html.parser import HTMLParser
+
+KEEP = re.compile(r"stationnement|payant|gratuit|zone|arr[eê]t|tarif|rue |avenue|boulevard|place ", re.I)
+
+
+class Strip(HTMLParser):
+    def __init__(self): super().__init__(); self.t = []; self.skip = 0
+    def handle_starttag(self, tag, a):
+        if tag in ("script", "style", "noscript", "nav", "footer"): self.skip += 1
+        if tag in ("p", "br", "li", "tr", "h1", "h2", "h3", "h4", "div"): self.t.append("\n")
+    def handle_endtag(self, tag):
+        if tag in ("script", "style", "noscript", "nav", "footer") and self.skip: self.skip -= 1
+    def handle_data(self, d):
+        if not self.skip: self.t.append(d)
+
+
+def to_text(data: bytes, pdf: bool) -> str:
+    if pdf:
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "in.pdf"); open(p, "wb").write(data)
+            r = subprocess.run(["pdftotext", "-layout", p, "-"], capture_output=True, timeout=120)
+            return r.stdout.decode("utf-8", "ignore")
+    s = Strip(); s.feed(data.decode("utf-8", "ignore"))
+    return re.sub(r"\n\s*\n+", "\n", re.sub(r"[ \t]+", " ", "".join(s.t)))
+
+
+def chunks(text, size=9000):
+    """先按 "Article N" 切；仍太长再按行硬切。只保留和停车相关的块，每块带上文件开头 600 字（含 arrêté 编号/日期）。"""
+    head = text[:600]
+    parts = re.split(r"(?=^\s*(?:ARTICLE|Article)\s+\d+)", text, flags=re.M) if re.search(r"^\s*(?:ARTICLE|Article)\s+\d+", text, re.M) else [text]
+    out, cur = [], ""
+    for p in parts:
+        if len(cur) + len(p) > size and cur: out.append(cur); cur = ""
+        while len(p) > size:
+            cut = p.rfind("\n", 0, size) or size
+            out.append(p[:cut]); p = p[cut:]
+        cur += p
+    if cur.strip(): out.append(cur)
+    return [(head if i else "") + c for i, c in enumerate(out) if len(KEEP.findall(c)) >= 3]
+
+
+def ref_and_date(text):
+    """从原文开头抓 arrêté 编号和日期（找不到就 None，不猜）"""
+    h = text[:3000]
+    m = re.search(r"(?:arr[eê]t[eé]\s*(?:n[°o]|n\s*°)?\s*|n[°o]\s*)([A-Z]{0,3}\s?\d{2,4}[/\-_ ]\d{1,4}(?:[/\-_ ]\d{1,5})?)", h, re.I)
+    d = re.search(r"(\d{1,2})(?:er)?\s+(janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre)\s+(20\d\d)", h, re.I)
+    mon = {"janvier": 1, "fevrier": 2, "février": 2, "mars": 3, "avril": 4, "mai": 5, "juin": 6, "juillet": 7, "aout": 8, "août": 8, "septembre": 9, "octobre": 10, "novembre": 11, "decembre": 12, "décembre": 12}
+    date = f"{d.group(3)}-{mon[d.group(2).lower()]:02d}-{int(d.group(1)):02d}" if d else None
+    return (m.group(1).strip() if m else None), date

@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""流水线入口。用法：
+  python3 -I pipeline/run.py --dept 92 [--limit 20] [--max-minutes 100] [--only 92002]
+  python3 -I pipeline/run.py --report          # 只打印进度（计数 + 人工清单，不含数据内容）
+状态机（communes.status）：pending → discovered → fetched → published；失败/被拦/无规则 → manual（人工清单）。
+免费额度按日计数（usage 表）：用完当天就停，明天接着做；每个市镇一次只前进到做不完就保持原状态，下次继续。"""
+import argparse, json, os, sys, time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cf, communes, discover, fetch, parse, extract, crosscheck, osm, publish
+from llm import LLM, QuotaExhausted
+
+MAX_DOCS, MAX_CHUNKS, MAX_TRIES = 3, 12, 3
+
+
+def now(): return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+def plus_days(n): return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + n * 86400))
+def setc(st, insee, **kw):
+    kw["updated_at"] = now()
+    st.query(f"UPDATE communes SET {', '.join(k + '=?' for k in kw)} WHERE insee=?", (*kw.values(), insee))
+def manual(st, insee, reason): setc(st, insee, status="manual", manual_reason=reason)
+
+
+def step_discover(st, llm, c):
+    pages = discover.discover(llm, c)
+    if not pages: return manual(st, c["insee"], "no_pages")
+    setc(st, c["insee"], status="discovered", pages=json.dumps(pages), last_error=None)
+
+
+def step_fetch(st, c):
+    pages = json.loads(c["pages"] or "[]")
+    ok, blocked = fetch.fetch_commune(st, c, pages)
+    if ok: setc(st, c["insee"], status="fetched", last_error=None)
+    else: manual(st, c["insee"], "blocked" if blocked else "unreadable")
+
+
+def step_extract(st, llm, c):
+    insee = c["insee"]
+    docs = st.query("SELECT * FROM documents WHERE insee=? AND status='ok' ORDER BY (kind='pdf') DESC, id DESC LIMIT ?", (insee, MAX_DOCS))
+    ver, rev, ex = [], [], []
+    src = {}
+    for d in docs:
+        data = st.get(d["r2_key"]); text = parse.to_text(data, d["kind"] == "pdf")
+        if len(text.strip()) < 200:  # 扫描件：无文本层，pdftotext 取不到；交人工（不做 OCR，免费额度太贵）
+            continue
+        ref, date = parse.ref_and_date(text)
+        cs = parse.chunks(text)[:MAX_CHUNKS]
+        if llm.left("gemini") < len(cs) or llm.left("mistral") < len(cs): raise QuotaExhausted("今日额度不够处理该市镇")
+        for ch in cs:
+            a, ea = extract.run_model(llm, "gemini", c, ch); b, eb = extract.run_model(llm, "mistral", c, ch)
+            v, r = crosscheck.cross(a, b)
+            for x in v + r: x["_src"] = {"url": d["url"], "ref": ref, "date": date}
+            ver += v; rev += r; ex += [ea is True and eb is True]
+    if not ver and not rev: return manual(st, insee, "no_text_or_rules")
+    ways = osm.to_lines(osm.fetch_ways(insee))
+    st.query("DELETE FROM segments WHERE insee=? AND agreement='both'", (insee,))
+    st.query("DELETE FROM segments WHERE insee=? AND kind='infer' AND agreement='both'", (insee,))
+    ruled_keys, ruled_cores = set(), set()
+    for lst, status in ((ver, "verified"), (rev, "review")):
+        for s in lst:
+            seg = {"street": s["street"], "side": s["side"], "from_street": s["from"], "to_street": s["to"], "limits_fr": s["limits"], "fee": s["fee"], "zone": s["zone"],
+                   "max_minutes": s["max_minutes"], "hours": s["hours"], "quote_fr": s["quote"]}
+            publish.add_segment(st, insee, seg, ways, s["_src"], "both", status)
+            from names import key, core
+            ruled_keys.add(key(s["street"])); ruled_cores.add(core(s["street"]))
+    exhaustive = bool(ex) and all(ex)
+    if exhaustive and ver: publish.add_inferred(st, insee, ways, ruled_keys, ruled_cores, ver[0]["_src"])
+    setc(st, insee, status="published" if ver else "manual", manual_reason=None if ver else "no_agreement", exhaustive=int(exhaustive), published_at=now(), next_review_at=plus_days(90), last_error=None)
+
+
+def process(st, llm, c):
+    s = c["status"]
+    if s == "pending": step_discover(st, llm, c); c = st.query("SELECT * FROM communes WHERE insee=?", (c["insee"],))[0]; s = c["status"]
+    if s == "discovered": step_fetch(st, c); c = st.query("SELECT * FROM communes WHERE insee=?", (c["insee"],))[0]; s = c["status"]
+    if s == "fetched": step_extract(st, llm, c)
+
+
+def report(st, dept=None):
+    w, a = ("WHERE dept=?", (dept,)) if dept else ("", ())
+    rows = st.query(f"SELECT status, COUNT(*) n FROM communes {w} GROUP BY status", a)
+    print("进度：" + "，".join(f"{r['status']} {r['n']}" for r in rows))
+    man = st.query(f"SELECT name, insee, manual_reason FROM communes {w + ' AND' if w else 'WHERE'} status='manual' ORDER BY name", a)
+    if man: print("人工清单（市镇 / 原因代码）：" + "；".join(f"{m['name']}({m['manual_reason']})" for m in man))
+    seg = st.query("SELECT status, COUNT(*) n FROM segments WHERE kind='rule' GROUP BY status")
+    print("分段：" + "，".join(f"{r['status']} {r['n']}" for r in seg))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dept"); ap.add_argument("--limit", type=int, default=30); ap.add_argument("--max-minutes", type=float, default=100); ap.add_argument("--only"); ap.add_argument("--report", action="store_true")
+    a = ap.parse_args()
+    if not cf.configured(): print("缺少 Cloudflare 凭据，已跳过。"); return 0
+    st = cf.Store()
+    if a.report: report(st, a.dept); return 0
+    if a.dept: print(f"市镇名单 {a.dept}：{communes.load_dept(st, a.dept)} 个")
+    st.query("UPDATE communes SET status='pending', attempts=0 WHERE status='published' AND next_review_at IS NOT NULL AND next_review_at < ?", (now(),))  # 定期复查
+    need_keys = {"GEMINI_API_KEY", "MISTRAL_API_KEY"} - set(os.environ)
+    if need_keys: print("缺少 API key：" + ", ".join(sorted(need_keys)) + "；只做市镇名单入库，其余跳过。"); report(st, a.dept); return 0
+    llm = LLM(st); t0 = time.time(); done = 0; started = now()
+    q = "SELECT * FROM communes WHERE status IN ('pending','discovered','fetched') AND attempts < ?" + (" AND dept=?" if a.dept else "") + (" AND insee=?" if a.only else "") + " ORDER BY (status='fetched') DESC, (status='discovered') DESC, insee"
+    params = (MAX_TRIES,) + ((a.dept,) if a.dept else ()) + ((a.only,) if a.only else ())
+    for c in st.query(q, params):
+        if done >= a.limit or time.time() - t0 > a.max_minutes * 60: break
+        try:
+            process(st, llm, c); done += 1
+        except QuotaExhausted as e:
+            print(f"免费额度用完或不足（{e}），今天到此为止。"); break
+        except Exception as e:
+            n = c["attempts"] + 1; msg = type(e).__name__ + ":" + str(e)[:80]
+            setc(st, c["insee"], attempts=n, last_error=msg)
+            if n >= MAX_TRIES: manual(st, c["insee"], "error")
+            print(f"  {c['insee']} 出错（第 {n} 次）：{type(e).__name__}")
+    print(f"本次处理 {done} 个市镇。"); report(st, a.dept)
+    if os.environ.get("GITHUB_OUTPUT"):  # 供工作流判断是否要重新部署
+        n = st.query("SELECT COUNT(*) n FROM communes WHERE status='published' AND published_at >= ?", (started,))[0]["n"]
+        open(os.environ["GITHUB_OUTPUT"], "a").write(f"published={n}\n")
+    return 0
+
+
+if __name__ == "__main__": sys.exit(main())

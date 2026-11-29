@@ -12,7 +12,7 @@
 	import { BASEMAP_STYLE_URL, MAP_CENTER, PMTILES_URL } from '$lib/config';
 	import type { Place } from '$lib/places';
 	import { addParkingIcons, addPlaceLayers, bindClusterZoom, feeOf, kindOf, setSelected } from '$lib/mapIcons';
-	import { LAYERS, LAYER_COLOR, LAYER_MIN_ZOOM, STREET_LINE_ZOOM, STREET_COLOR, cellsFor, loadCell, toGeoJSON, toLines, toPolygons, type LayerName, type LayerFeature } from '$lib/layers';
+	import { LAYERS, LAYER_COLOR, LAYER_MIN_ZOOM, STREET_LINE_ZOOM, STREET_COLOR, FOCUS_COLOR, cellsFor, loadCell, toGeoJSON, toLines, toPolygons, type LayerName, type LayerFeature } from '$lib/layers';
 
 	let { items, selectedId = null, onselect, activeLayers = [], satellite = false, onlayerselect, onzoom, onbounds, dest = null, me = null, follow = false, onunfollow, onbackground, focus = null, onstreetcount }: { onstreetcount?: (n: number, c: [number, number]) => void; focus?: Geo | null; onbackground?: () => void; me?: [number, number] | null; follow?: boolean; onunfollow?: () => void; dest?: [number, number] | null; items: Place[]; selectedId?: string | null; onselect: (id: string) => void; activeLayers?: LayerName[]; satellite?: boolean; onlayerselect?: (layer: LayerName, f: LayerFeature, geometry?: Geo) => void; onzoom?: (z: number) => void; onbounds?: (b: [number, number, number, number], zoom: number) => void } = $props();
 	type Geo = Geometry;
@@ -108,10 +108,19 @@
 			bindClusterZoom(map!, 'places');
 			// 路边停车路段（放大后画线）：绿=免费，橙=收费，灰=待核实
 			map!.addSource('layer-street-line', { type: 'geojson', data: toLines([]) });
-			map!.addLayer({ id: 'layer-street-line', type: 'line', source: 'layer-street-line', minzoom: STREET_LINE_ZOOM, filter: ['!', ['has', 'i']],
+			map!.addLayer({ id: 'layer-street-line', type: 'line', source: 'layer-street-line', minzoom: STREET_LINE_ZOOM, filter: ['all', ['!', ['has', 'i']], ['!', ['has', 'pt']]],
 				layout: { visibility: activeLayers.includes('street') ? 'visible' : 'none', 'line-cap': 'round' },
 				paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4, 18, 8], 'line-opacity': 0.85,
 					'line-color': ['match', ['get', 'f'], 'free', STREET_COLOR.free, 'paid', STREET_COLOR.paid, STREET_COLOR.unknown] } }, 'places-clusters');
+			// 收费但只管街的一部分（分段未能按段画出）：橙色虚线，卡片写"收费（分段，以现场标志为准）"
+			map!.addLayer({ id: 'layer-street-line-part', type: 'line', source: 'layer-street-line', minzoom: STREET_LINE_ZOOM, filter: ['all', ['!', ['has', 'i']], ['has', 'pt']],
+				layout: { visibility: activeLayers.includes('street') ? 'visible' : 'none', 'line-cap': 'butt' },
+				paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4, 18, 8], 'line-opacity': 0.8, 'line-color': STREET_COLOR.paid, 'line-dasharray': [2, 1.5] } }, 'places-clusters');
+			for (const id of ['layer-street-line-part']) {
+				map!.on('click', id, (e) => { const f = e.features?.[0]; if (f) { e.originalEvent.cancelBubble = true; onlayerselect?.('street', f.properties as unknown as LayerFeature, f.geometry); } });
+				map!.on('mouseenter', id, () => (map!.getCanvas().style.cursor = 'pointer'));
+				map!.on('mouseleave', id, () => (map!.getCanvas().style.cursor = ''));
+			}
 			// 推断层：市镇有收费区范围数据时，收费区外的居住类道路（≥16 级）画浅色虚线，"可能免费，待核实"
 			map!.addLayer({ id: 'layer-street-infer', type: 'line', source: 'layer-street-line', minzoom: 16, filter: ['has', 'i'],
 				layout: { visibility: activeLayers.includes('street') ? 'visible' : 'none', 'line-cap': 'butt' },
@@ -152,12 +161,12 @@
 			map!.on('click', 'layer-street-pt', (e) => { const f = e.features?.[0]; if (f) { e.originalEvent.cancelBubble = true; onlayerselect?.('street', f.properties as unknown as LayerFeature, f.geometry); } });
 			map!.on('mouseenter', 'layer-street-pt', () => (map!.getCanvas().style.cursor = 'pointer'));
 			map!.on('mouseleave', 'layer-street-pt', () => (map!.getCanvas().style.cursor = ''));
-			// 选中项高亮：蓝色描边/光圈（线、面、点都可）
+			// 选中项高亮：品红描边/光圈（避开免费绿、收费橙、定位蓝点）（线、面、点都可）
 			map!.addSource('focus', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-			map!.addLayer({ id: 'focus-fill', type: 'fill', source: 'focus', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#2563eb', 'fill-opacity': 0.2 } });
+			map!.addLayer({ id: 'focus-fill', type: 'fill', source: 'focus', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': FOCUS_COLOR, 'fill-opacity': 0.2 } });
 			map!.addLayer({ id: 'focus-halo', type: 'line', source: 'focus', filter: ['!=', ['geometry-type'], 'Point'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 9, 'line-opacity': 0.9 } });
-			map!.addLayer({ id: 'focus-line', type: 'line', source: 'focus', filter: ['!=', ['geometry-type'], 'Point'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#2563eb', 'line-width': 5 } });
-			map!.addLayer({ id: 'focus-pt', type: 'circle', source: 'focus', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 20, 'circle-color': '#2563eb', 'circle-opacity': 0.2, 'circle-stroke-width': 3, 'circle-stroke-color': '#2563eb' } });
+			map!.addLayer({ id: 'focus-line', type: 'line', source: 'focus', filter: ['!=', ['geometry-type'], 'Point'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': FOCUS_COLOR, 'line-width': 5 } });
+			map!.addLayer({ id: 'focus-pt', type: 'circle', source: 'focus', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 20, 'circle-color': FOCUS_COLOR, 'circle-opacity': 0.2, 'circle-stroke-width': 3, 'circle-stroke-color': FOCUS_COLOR } });
 			hideBasemapParking(map!);
 			applyFocus();
 			ready = true;
@@ -168,7 +177,7 @@
 			// 点在空白处：通知页面收起面板/卡片
 			map!.on('click', (e) => {
 				const box: [maplibregl.PointLike, maplibregl.PointLike] = [[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]];
-				const ids = ['places', 'places-clusters', 'layer-street-infer', 'layer-street-infer-hit', 'layer-street-line-hit', 'layer-street-poly', 'layer-street-poly-hit', 'layer-street-pt', ...LAYERS.map((l) => 'layer-' + l)].filter((i) => map!.getLayer(i));
+				const ids = ['places', 'places-clusters', 'layer-street-line', 'layer-street-line-part', 'layer-street-infer', 'layer-street-infer-hit', 'layer-street-line-hit', 'layer-street-poly', 'layer-street-poly-hit', 'layer-street-pt', ...LAYERS.map((l) => 'layer-' + l)].filter((i) => map!.getLayer(i));
 				if (!map!.queryRenderedFeatures(box, { layers: ids }).length) onbackground?.();
 			});
 			map!.on('click', 'places', (e) => { const id = e.features?.[0]?.properties?.id; if (id) onselect(id); });
@@ -190,7 +199,7 @@
 		const act = activeLayers; // 先读取以建立依赖
 		if (!map || !ready) return;
 		for (const l of LAYERS) if (map.getLayer('layer-' + l)) map.setLayoutProperty('layer-' + l, 'visibility', act.includes(l) ? 'visible' : 'none');
-		for (const id of ['layer-street-line', 'layer-street-infer', 'layer-street-infer-hit', 'layer-street-line-hit', 'layer-street-pt', 'layer-street-poly', 'layer-street-poly-line', 'layer-street-poly-hit']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', act.includes('street') ? 'visible' : 'none');
+		for (const id of ['layer-street-line', 'layer-street-line-part', 'layer-street-infer', 'layer-street-infer-hit', 'layer-street-line-hit', 'layer-street-pt', 'layer-street-poly', 'layer-street-poly-line', 'layer-street-poly-hit']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', act.includes('street') ? 'visible' : 'none');
 		refreshLayers();
 	});
 	let destMarker: maplibregl.Marker | undefined;

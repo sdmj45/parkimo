@@ -37,6 +37,7 @@
 ## 文档索引
 - `docs/deploy.md` — 部署、环境变量、功能开关、法律页待填项
 - `docs/data-sources.md` / `data-quality.md` / `data-size.md` — 数据来源、质量报告、体积预案
+- `docs/pipeline.md` — 路边停车规则 AI 流水线（D1/R2 私有存储、Secrets、运行方式）
 - `docs/map-icons.md` — 地图图标、聚合、图例和复用方法
 - `docs/quality.md` — 测试与 Lighthouse 记录；`docs/street-rules.md` — 路边规则
 - 按需读取，不展开正文。
