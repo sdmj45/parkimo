@@ -1,4 +1,4 @@
-"""交给 Gemini 和 Mistral 分别提取分段规则（相同提示词、相同 JSON 结构），再由 crosscheck 比对。"""
+"""交给 Gemini 和 Groq 分别提取分段规则（相同提示词、相同 JSON 结构），再由 crosscheck 比对。"""
 from llm import parse_json
 from names import norm_text, key
 
@@ -39,7 +39,7 @@ def clean(seg, text_norm):
 
 def run_model(llm, model, c, chunk):
     prompt = PROMPT.format(name=c["name"], text=chunk)
-    raw = llm.gemini(prompt)[0] if model == "gemini" else llm.mistral(prompt)
+    raw = llm.gemini(prompt)[0] if model == "gemini" else llm.groq(prompt)
     j = parse_json(raw)
     if not isinstance(j, dict): raise RuntimeError(f"{model} 返回不是 JSON")
     tn = norm_text(chunk)

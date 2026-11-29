@@ -1,6 +1,6 @@
 # 路边停车规则流水线（pipeline/）
 
-目标：用免费的 Gemini 和 Mistral API，自动把法兰西岛各市镇的路边停车规则采集、整理成结构化数据，不用人工逐城搜索。
+目标：用免费的 Gemini 和 Groq API，自动把法兰西岛各市镇的路边停车规则采集、整理成结构化数据，不用人工逐城搜索。
 **数据只存 Cloudflare 私有存储，不进公开仓库**：D1 库 `parking-rules`（结构化）+ R2 桶 `parking-pipeline`（原始 PDF/网页，按 `communes/<INSEE>/<日期>/` 归档）。Actions 日志只打印计数和"市镇名 + 原因代码"。
 
 ## 流程（`pipeline/run.py`，GitHub Actions `pipeline.yml` 每天 04:23 UTC）
@@ -8,20 +8,20 @@
 2. **找页面**：Gemini + Google 搜索，找官方"停车"页和市长令 PDF（不收第三方站）。
 3. **下载**：遵守 robots.txt、同主机限速 3 秒；403/验证页不绕过，记为 blocked → 人工清单。原文存 R2。
 4. **解析**：`pdftotext -layout`（HTML 去标签），按 Article 切块；扫描件无文本层 → 人工清单。
-5. **提取**：每块同时交给 Gemini 和 Mistral（同提示词、同 JSON：街名、侧、起止、收费/免费、分区、最长时长、时段、原文引文）。街名必须真的出现在原文里，否则丢弃。
+5. **提取**：每块同时交给 Gemini 和 Groq（同提示词、同 JSON：街名、侧、起止、收费/免费、分区、最长时长、时段、原文引文）。街名必须真的出现在原文里，否则丢弃。
 6. **交叉核对**：街名/侧/起止/收费/分区/时长/时段全部一致才 `verified`；不一致 → `review`（不公开）。
 7. **OSM 校验**：用 Overpass 按 INSEE 取市镇道路；街名对不上 OSM → `review`。有起止路口的分段，找到唯一交点就按段截取（`part`）；找不到 → 整条街画出并标 `partial`，前端显示"收费（分段，以现场标志为准）"。
 8. **三语说明**：英/中/法说明由结构化字段模板生成（不让 AI 自由翻译）；官方法语原文摘录单独存 `quote_fr`，前端折叠显示。
 9. **写入 D1**。状态记在 `communes.status`（pending→discovered→fetched→published，失败 3 次或被拦 → manual）。已发布的市镇 90 天后自动重新处理（复查）。
 10. 有新发布时自动触发 `deploy.yml`；部署时 `pipeline/export_layers.py` 从 D1 读出 verified 分段合并进 `web/static/layers/street/`（只在构建产物里，不提交）。
 
-免费额度：按天计数（`usage` 表），默认 Gemini 200 次/天、Mistral 400 次/天（变量 `GEMINI_DAILY_CALLS` / `MISTRAL_DAILY_CALLS` 可调；`GEMINI_MODEL` / `MISTRAL_MODEL` 可换模型）。用完当天停，次日接着做。
+免费额度：按天计数（`usage` 表），默认 Gemini 200 次/天、Groq 400 次/天（变量 `GEMINI_DAILY_CALLS` / `GROQ_DAILY_CALLS` 可调；`GEMINI_MODEL` / `GROQ_MODEL` 可换模型）。用完当天停，次日接着做。
 
 ## 需要在 GitHub Secrets 里填的（仓库 → Settings → Secrets and variables → Actions → New repository secret）
 | Secret | 去哪里申请 | 权限/备注 |
 |---|---|---|
 | `GEMINI_API_KEY` | https://aistudio.google.com/apikey → Create API key（免费层，不用绑卡） | 免费层带 Google 搜索的调用有每日上限 |
-| `MISTRAL_API_KEY` | https://console.mistral.ai → 先在 Admin → Billing 选 **Experiment（免费）**计划，再到 API Keys → Create new key | 免费计划有每分钟/每月限额，够用 |
+| `GROQ_API_KEY` | https://console.groq.com/keys → Create API Key（免费层，不用绑卡） | 免费层有每分钟/每日请求和 token 限额，流水线按日计数并自动回退模型 |
 | `CLOUDFLARE_API_TOKEN` | 已有（部署用）。到 https://dash.cloudflare.com/profile/api-tokens 编辑该令牌 | 需包含：**Account → D1 → Edit**、**Account → Workers R2 Storage → Edit**、Cloudflare Pages → Edit |
 | `CLOUDFLARE_ACCOUNT_ID` | 已有 | Cloudflare 控制台右侧栏 / Workers & Pages 概览页 |
 

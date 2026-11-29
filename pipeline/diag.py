@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""诊断 API key / 额度：各打一次最小请求（Gemini 普通、Gemini+搜索、Mistral），只打印状态码和 Google/Mistral 的额度说明，不打印内容。"""
+"""诊断 API key / 额度：各打一次最小请求（Gemini 普通、Gemini+搜索、Groq），只打印状态码和 Google/Groq 的额度说明，不打印内容。"""
 import json, os, sys, urllib.error, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -17,7 +17,7 @@ def call(name, url, headers, body):
 
 
 def main():
-    gk, mk = os.environ.get("GEMINI_API_KEY"), os.environ.get("MISTRAL_API_KEY")
+    gk, mk = os.environ.get("GEMINI_API_KEY"), os.environ.get("GROQ_API_KEY")
     if gk:
         ms = []
         try:
@@ -32,8 +32,16 @@ def main():
             call(f"Gemini {m} 普通", u, h, {"contents": [{"parts": [{"text": "OK?"}]}]})
             call(f"Gemini {m} +搜索", u, h, {"contents": [{"parts": [{"text": "Capitale de la France ?"}]}], "tools": [{"google_search": {}}]})
     else: print("没有 GEMINI_API_KEY")
-    if mk: call("Mistral small", "https://api.mistral.ai/v1/chat/completions", {"Authorization": "Bearer " + mk}, {"model": "mistral-small-latest", "messages": [{"role": "user", "content": "OK?"}], "max_tokens": 5})
-    else: print("没有 MISTRAL_API_KEY")
+    if mk:
+        try:
+            with urllib.request.urlopen(urllib.request.Request("https://api.groq.com/openai/v1/models", headers={"Authorization": "Bearer " + mk, "User-Agent": "parkimo-pipeline/1.0"}), timeout=60) as r:
+                ids = [m["id"] for m in json.loads(r.read()).get("data", [])]
+            print(f"Groq ListModels: OK，{len(ids)} 个模型")
+            from llm import rank_groq
+            for m in rank_groq(ids)[:2]:
+                call(f"Groq {m}", "https://api.groq.com/openai/v1/chat/completions", {"Authorization": "Bearer " + mk, "User-Agent": "parkimo-pipeline/1.0"}, {"model": m, "messages": [{"role": "user", "content": "OK?"}], "max_tokens": 5})
+        except urllib.error.HTTPError as e: print(f"Groq ListModels: HTTP {e.code}")
+    else: print("没有 GROQ_API_KEY")
 
 
 if __name__ == "__main__": main()
