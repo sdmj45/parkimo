@@ -1,10 +1,10 @@
-"""Gemini（可联网搜索）和 Mistral 的最小客户端，只用标准库。按日调用额度计数，写入 D1 usage 表。
-API key 只从环境变量读（GEMINI_API_KEY / MISTRAL_API_KEY），不打印任何请求或响应内容。"""
+"""Gemini（可联网搜索）和 Groq（OpenAI 兼容接口）的最小客户端，只用标准库。按日调用额度计数，写入 D1 usage 表。
+API key 只从环境变量读（GEMINI_API_KEY / GROQ_API_KEY），不打印任何请求或响应内容。"""
 import json, os, re, time, urllib.error, urllib.request
 
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL") or ""  # 为空则向 API 查询可用模型，自动选最新的 flash
-MISTRAL_MODEL = os.environ.get("MISTRAL_MODEL", "mistral-small-latest")
-LIMITS = {"gemini": int(os.environ.get("GEMINI_DAILY_CALLS", "200")), "mistral": int(os.environ.get("MISTRAL_DAILY_CALLS", "400"))}
+GROQ_MODEL = os.environ.get("GROQ_MODEL") or ""  # 为空则向 Groq 查询可用模型，自动选 llama 70b / gpt-oss
+LIMITS = {"gemini": int(os.environ.get("GEMINI_DAILY_CALLS", "200")), "groq": int(os.environ.get("GROQ_DAILY_CALLS", "400"))}
 
 
 class QuotaExhausted(Exception):
@@ -112,10 +112,37 @@ class LLM:
         chunks = ((c.get("groundingMetadata") or {}).get("groundingChunks")) or []
         return text, [(x.get("web") or {}).get("title", "") for x in chunks]
 
-    def mistral(self, prompt):
-        r = self._post("mistral", "https://api.mistral.ai/v1/chat/completions", {"Authorization": "Bearer " + os.environ["MISTRAL_API_KEY"]},
-                       {"model": MISTRAL_MODEL, "temperature": 0, "response_format": {"type": "json_object"}, "messages": [{"role": "user", "content": prompt}]})
-        return r["choices"][0]["message"]["content"]
+    def _groq_models(self):
+        req = urllib.request.Request("https://api.groq.com/openai/v1/models", headers={"Authorization": "Bearer " + os.environ["GROQ_API_KEY"], "User-Agent": "parkimo-pipeline/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r: ids = [m["id"] for m in json.loads(r.read()).get("data", [])]
+        except urllib.error.HTTPError as e: raise RuntimeError(f"groq ListModels HTTP {e.code}") from None
+        ranked = rank_groq(ids)
+        if not ranked: raise RuntimeError("groq 没有可用的聊天模型")
+        print("Groq 候选：" + ", ".join(ranked)); return ranked
+
+    def groq(self, prompt):
+        """JSON 模式；候选模型依次回退（404/400=模型不可用；429=该模型额度用完）"""
+        if not hasattr(self, "groq_models"): self.groq_models = [GROQ_MODEL] if GROQ_MODEL else self._groq_models()
+        for i, model in enumerate(list(self.groq_models)):
+            try:
+                r = self._post("groq", "https://api.groq.com/openai/v1/chat/completions", {"Authorization": "Bearer " + os.environ["GROQ_API_KEY"], "User-Agent": "parkimo-pipeline/1.0"},
+                               {"model": model, "temperature": 0, "response_format": {"type": "json_object"}, "messages": [{"role": "user", "content": prompt}]}, dead_on_429=False)
+                self.groq_models = [model] + [m for m in self.groq_models if m != model]
+                return r["choices"][0]["message"]["content"]
+            except (QuotaExhausted, RuntimeError) as e:
+                print(f"  Groq {model} 不可用：{str(e)[:200]}")
+                if i == len(self.groq_models) - 1: self.dead.add("groq"); raise QuotaExhausted("groq 所有候选模型都不可用") from None
+
+
+def rank_groq(ids):
+    """Groq 模型 id → 优先级：llama-3.3-70b / 更大的 llama 与 gpt-oss-120b / gpt-oss-20b；排除 whisper、guard、tts 等"""
+    bad = re.compile(r"whisper|guard|tts|embed|vision|distil|prompt|safeguard|compound|orpheus")
+    ok = [i for i in ids if not bad.search(i)]
+    pri = [r"llama-3\.3-70b", r"gpt-oss-120b", r"llama.*70b", r"gpt-oss-20b", r"llama.*(?:8b|scout|maverick)", r"qwen"]
+    out = []
+    for p in pri: out += [i for i in sorted(ok, reverse=True) if re.search(p, i) and i not in out]
+    return out[:4]
 
 
 def parse_json(text):

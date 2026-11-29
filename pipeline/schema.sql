@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS segments (
   geom TEXT, geom_status TEXT NOT NULL DEFAULT 'none',      -- JSON [[lon,lat],…]；full=整条街 / part=已按起止截取 / none=对不上 OSM
   partial INTEGER NOT NULL DEFAULT 0,                       -- 1=只规定了街的一部分，但没能按段画出
   kind TEXT NOT NULL DEFAULT 'rule',                        -- rule / infer（名单外居住路，仅 exhaustive 市镇）
-  agreement TEXT NOT NULL DEFAULT 'both',                   -- both=Gemini 和 Mistral 一致 / manual=人工/迁移的既有数据
+  agreement TEXT NOT NULL DEFAULT 'both',                   -- both=Gemini 和 Groq 两个模型一致 / manual=人工/迁移的既有数据
   status TEXT NOT NULL DEFAULT 'verified',                  -- verified / review（不一致，不公开）
   checked_at TEXT, lat REAL, lon REAL, length_m INTEGER
 );

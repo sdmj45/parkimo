@@ -45,9 +45,9 @@ def step_extract(st, llm, c):
             continue
         ref, date = parse.ref_and_date(text)
         cs = parse.chunks(text)[:MAX_CHUNKS]
-        if llm.left("gemini") < len(cs) or llm.left("mistral") < len(cs): raise QuotaExhausted("今日额度不够处理该市镇")
+        if llm.left("gemini") < len(cs) or llm.left("groq") < len(cs): raise QuotaExhausted("今日额度不够处理该市镇")
         for ch in cs:
-            a, ea = extract.run_model(llm, "gemini", c, ch); b, eb = extract.run_model(llm, "mistral", c, ch)
+            a, ea = extract.run_model(llm, "gemini", c, ch); b, eb = extract.run_model(llm, "groq", c, ch)
             v, r = crosscheck.cross(a, b)
             for x in v + r: x["_src"] = {"url": d["url"], "ref": ref, "date": date}
             ver += v; rev += r; ex += [ea is True and eb is True]
@@ -94,7 +94,7 @@ def main():
     if a.report: report(st, a.dept); return 0
     if a.dept: print(f"市镇名单 {a.dept}：{communes.load_dept(st, a.dept)} 个")
     st.query("UPDATE communes SET status='pending', attempts=0 WHERE status='published' AND next_review_at IS NOT NULL AND next_review_at < ?", (now(),))  # 定期复查
-    need_keys = {"GEMINI_API_KEY", "MISTRAL_API_KEY"} - set(os.environ)
+    need_keys = {"GEMINI_API_KEY", "GROQ_API_KEY"} - set(os.environ)
     if need_keys: print("缺少 API key：" + ", ".join(sorted(need_keys)) + "；只做市镇名单入库，其余跳过。"); report(st, a.dept); return 0
     llm = LLM(st); t0 = time.time(); done = 0; started = now(); fails = 0; last_tag = None
     q = "SELECT * FROM communes WHERE status IN ('pending','discovered','fetched') AND attempts < ?" + (" AND dept=?" if a.dept else "") + (" AND insee=?" if a.only else "") + " ORDER BY (status='fetched') DESC, (status='discovered') DESC, insee"

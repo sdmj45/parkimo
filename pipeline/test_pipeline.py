@@ -17,7 +17,7 @@ class Fake:
     def __init__(self, g, m): self.g, self.m, self.dead = g, m, set()
     def left(self, p): return 99
     def gemini(self, prompt, search=False, schema=None): return json.dumps(self.g), []
-    def mistral(self, prompt): return json.dumps(self.m)
+    def groq(self, prompt): return json.dumps(self.m)
 
 class T(unittest.TestCase):
     def setUp(self):
@@ -106,6 +106,11 @@ class T(unittest.TestCase):
     def test_rank_gemma(self):
         from llm import rank_gemma
         self.assertEqual(rank_gemma(["models/gemma-3-27b-it", "models/gemma-4-26b-a4b-it", "models/gemma-4-31b-it", "models/gemini-3-flash"]), ["gemma-4-31b-it", "gemma-4-26b-a4b-it", "gemma-3-27b-it"])
+
+    def test_rank_groq(self):
+        from llm import rank_groq
+        r = rank_groq(["whisper-large-v3", "llama-3.1-8b-instant", "llama-3.3-70b-versatile", "openai/gpt-oss-120b", "meta-llama/llama-guard-4-12b", "openai/gpt-oss-20b"])
+        self.assertEqual(r[:3], ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "openai/gpt-oss-20b"]); self.assertNotIn("whisper-large-v3", r)
 
     def test_quota(self):
         import llm; llm.LIMITS["gemini"] = 1
