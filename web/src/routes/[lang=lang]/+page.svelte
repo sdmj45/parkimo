@@ -29,6 +29,7 @@
 	let selectedId = $state<string | null>(null);
 	let active = $state<LayerName[]>([]);
 	let zoom = $state(11.5);
+	let satellite = $state(false);
 	let lsel = $state<{ layer: LayerName; f: LayerFeature } | null>(null);
 	const toggle = (l: LayerName) => (active = active.includes(l) ? active.filter((x) => x !== l) : [...active, l]);
 
@@ -44,9 +45,10 @@
 </script>
 
 <Seo {lang} jsonld={{ '@context': 'https://schema.org', '@type': 'WebSite', name: siteName(lang), inLanguage: lang }} path="" title={siteName(lang)} description={t(lang, 'tagline')} />
-{#if MapView}<MapView {items} {onbounds} {selectedId} onselect={(id) => { selectedId = id; lsel = null; }} activeLayers={active} onzoom={(z) => (zoom = z)} onlayerselect={(layer, f) => { lsel = { layer, f }; selectedId = null; }} />{/if}
+{#if MapView}<MapView {items} {onbounds} {selectedId} onselect={(id) => { selectedId = id; lsel = null; }} activeLayers={active} {satellite} onzoom={(z) => (zoom = z)} onlayerselect={(layer, f) => { lsel = { layer, f }; selectedId = null; }} />{/if}
 
 <Legend {lang} />
+<button class="sat" class:on={satellite} aria-pressed={satellite} onclick={() => (satellite = !satellite)}>{satellite ? t(lang, 'mapPlan') : t(lang, 'satellite')}</button>
 <div class="panel">
 	<div class="filters">
 		<button class:on={type === 'all'} onclick={() => (type = 'all')}>{t(lang, 'all')}</button>
@@ -92,6 +94,7 @@
 </div>
 
 <style>
+	.sat { position: absolute; right: 0.5rem; bottom: 2.4rem; z-index: 2; box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); }
 	.panel { position: absolute; left: 0.5rem; right: 0.5rem; top: 0.5rem; max-width: 40rem; z-index: 2; display: flex; flex-direction: column; gap: 0.5rem; pointer-events: none; }
 	.filters, .card { background: #fff; border-radius: 0.5rem; padding: 0.5rem; box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); pointer-events: auto; }
 	.filters { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }

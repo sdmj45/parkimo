@@ -8,12 +8,12 @@
 	maplibregl.setWorkerUrl(workerUrl);
 	import { Protocol } from 'pmtiles';
 	import { layers, namedTheme } from 'protomaps-themes-base';
-	import { MAP_CENTER, PMTILES_URL } from '$lib/config';
+	import { BASEMAP_STYLE_URL, MAP_CENTER, PMTILES_URL } from '$lib/config';
 	import type { Place } from '$lib/places';
 	import { addParkingIcons, addPlaceLayers, bindClusterZoom, feeOf, kindOf, setSelected } from '$lib/mapIcons';
 	import { LAYERS, LAYER_COLOR, LAYER_MIN_ZOOM, STREET_LINE_ZOOM, STREET_COLOR, cellsFor, loadCell, toGeoJSON, toLines, type LayerName, type LayerFeature } from '$lib/layers';
 
-	let { items, selectedId = null, onselect, activeLayers = [], onlayerselect, onzoom, onbounds }: { items: Place[]; selectedId?: string | null; onselect: (id: string) => void; activeLayers?: LayerName[]; onlayerselect?: (layer: LayerName, f: LayerFeature) => void; onzoom?: (z: number) => void; onbounds?: (b: [number, number, number, number], zoom: number) => void } = $props();
+	let { items, selectedId = null, onselect, activeLayers = [], satellite = false, onlayerselect, onzoom, onbounds }: { items: Place[]; selectedId?: string | null; onselect: (id: string) => void; activeLayers?: LayerName[]; satellite?: boolean; onlayerselect?: (layer: LayerName, f: LayerFeature) => void; onzoom?: (z: number) => void; onbounds?: (b: [number, number, number, number], zoom: number) => void } = $props();
 	let ready = false;
 	const loaded: Record<string, Map<string, LayerFeature>> = { ev: new Map(), pmr: new Map(), delivery: new Map(), street: new Map() };
 
@@ -40,21 +40,14 @@
 		features: list.map((p) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [p.lon, p.lat] }, properties: { id: p.id, fee: feeOf(p.fee), kind: kindOf(p.type) } }))
 	});
 
-	// 配置了 VITE_PMTILES_URL 用 Protomaps 矢量底图；否则用 OSM 栅格瓦片（仅开发）
-	function baseStyle(): maplibregl.StyleSpecification {
-		if (PMTILES_URL) {
-			return {
-				version: 8,
-				glyphs: 'https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf',
-				sources: { protomaps: { type: 'vector', url: `pmtiles://${PMTILES_URL}`, attribution: '© OpenStreetMap contributors · Protomaps' } },
-				layers: layers('protomaps', namedTheme('light'), { lang: 'fr' })
-			};
-		}
+	// 配置了 VITE_PMTILES_URL 用自托管 Protomaps 矢量底图；否则用 OpenFreeMap 的样式（URL，含字体、图标、署名）
+	function baseStyle(): maplibregl.StyleSpecification | string {
+		if (!PMTILES_URL) return BASEMAP_STYLE_URL;
 		return {
 			version: 8,
 			glyphs: 'https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf',
-			sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '© OpenStreetMap contributors' } },
-			layers: [{ id: 'osm', type: 'raster', source: 'osm' }]
+			sources: { protomaps: { type: 'vector', url: `pmtiles://${PMTILES_URL}`, attribution: '© OpenStreetMap contributors · Protomaps' } },
+			layers: layers('protomaps', namedTheme('light'), { lang: 'fr' })
 		};
 	}
 

@@ -30,7 +30,7 @@
 ## 手动部署（备选）
 1. Cloudflare 控制台 → Workers & Pages → Create → Pages → Connect to Git，选 `sdmj45/parking`。
 2. 构建设置：Root directory `web`；Build command `npm run build`；Output directory `build`；环境变量 `NODE_VERSION=22`。
-3. 可选环境变量：`VITE_BRAND_NAME`（主品牌，默认为空；设置后站名显示为“<品牌> Stationnement / Parking / 停车”，未设置则只显示 Stationnement / Parking / 停车）、`VITE_PMTILES_URL`（Protomaps PMTiles 地址，上线前必须配置，否则用 OSM 开发瓦片）。
+3. 可选环境变量：`VITE_BRAND_NAME`（主品牌，默认为空；设置后站名显示为“<品牌> Stationnement / Parking / 停车”，未设置则只显示 Stationnement / Parking / 停车）、`VITE_PMTILES_URL`（可选：自托管 Protomaps PMTiles；不设置则用 OpenFreeMap 的 Liberty 底图，免费、无需密钥）、`VITE_BASEMAP_STYLE_URL`（可选：换 OpenFreeMap 其他风格，如 `https://tiles.openfreemap.org/styles/bright` 或 `positron`）。
 4. 首次部署后得到 `*.pages.dev` 子域名；总域名确定后在 Pages → Custom domains 绑定子域名，无需改代码。
 5. 数据更新：运行 `python3 -I scripts/build_places.py`、`python3 -I scripts/add_idf_places.py` 后提交 `web/src/lib/data/places.json`。
 
@@ -61,6 +61,11 @@ Cloudflare → Web Analytics 新建站点，把 token 设为构建变量 `VITE_C
 
 ### 错误监控
 不引入第三方 SDK。服务端（Pages Functions）错误在 Cloudflare 控制台 → Pages 项目 → Functions → Real-time logs 查看；前端暂无错误上报（需要时再加，默认关闭）。
+
+## 底图与卫星图
+- 默认底图：OpenFreeMap Liberty（基于 OpenStreetMap，免费、无密钥、无流量限制，署名由地图右下角自动显示）。
+- 卫星图：地图左下角按钮切换，来源 Esri World Imagery（免费，需署名，地图署名栏和法律页已标注；仅用于展示，不要批量下载瓦片）。卫星图盖在底图上，底图的街道名称在卫星模式下不显示。
+- 在线服务不可用时（OpenFreeMap/Esri 宕机），地图底图空白但停车点仍可用；需要自托管时设 `VITE_PMTILES_URL`。
 
 ## 导航与街景
 - 详情卡片和详情页有"导航"按钮：iPhone/iPad/Mac 默认 Apple 地图，其余默认 Google 地图，另外两个应用并列显示；还有"街景"按钮（跳转 Google 街景页面）。都只是跳转链接，不需要密钥。
