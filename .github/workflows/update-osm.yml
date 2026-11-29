@@ -15,14 +15,42 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install osmium
         run: sudo apt-get update && sudo apt-get install -y osmium-tool
-      - name: Download and filter
+      # 缓存全法 pbf（约 4.5 GB，仓库缓存上限 10 GB）：命中后只用 Geofabrik 增量更新，不再整包下载（整包约 55 分钟）
+      - name: Restore cached pbf
+        uses: actions/cache/restore@v4
+        with:
+          path: france.osm.pbf
+          key: osm-france-${{ github.run_id }}
+          restore-keys: osm-france-
+      - name: Download or update pbf
         run: |
-          curl -fL --retry 5 -o france.osm.pbf https://download.geofabrik.de/europe/france-latest.osm.pbf
-          osmium tags-filter france.osm.pbf nwr/amenity=parking -o parking.osm.pbf
+          if [ -s france.osm.pbf ]; then
+            echo "缓存命中，增量更新"
+            pip install --quiet osmium
+            ok=0
+            for i in 1 2 3 4 5 6; do   # 每轮最多拉 2000 MB 增量；退出码 3 表示还有增量
+              rc=0; pyosmium-up-to-date --server https://download.geofabrik.de/europe/france-updates -s 2000 france.osm.pbf || rc=$?
+              if [ $rc -eq 0 ]; then ok=1; break; elif [ $rc -ne 3 ]; then break; fi
+            done
+            [ $ok -eq 1 ] || { echo "增量更新失败，改为整包下载"; rm -f france.osm.pbf; }
+          fi
+          if [ ! -s france.osm.pbf ]; then
+            curl -fL --retry 5 -o france.osm.pbf https://download.geofabrik.de/europe/france-latest.osm.pbf
+          fi
+          ls -l france.osm.pbf
+      - name: Save pbf cache
+        uses: actions/cache/save@v4   # 紧接着保存，后面步骤失败也不会丢掉这次下载
+        with:
+          path: france.osm.pbf
+          key: osm-france-${{ github.run_id }}
+      - name: Filter
+        run: |
+          # 只过滤一次：停车场 + 带 parking:* 的街道路段，后面的导出都在这个小文件上做
+          osmium tags-filter france.osm.pbf nwr/amenity=parking w/parking:left w/parking:right w/parking:both w/parking:lane:left w/parking:lane:right w/parking:lane:both -o parking-all.osm.pbf
+          osmium tags-filter parking-all.osm.pbf nwr/amenity=parking -o parking.osm.pbf
           osmium export parking.osm.pbf --add-unique-id=type_id -f geojson -o parking.geojson
-          # 路边停车图层：法兰西岛范围内，带 parking:left/right/both 的街道路段（取中点）+ 路边车位
-          osmium extract -b 1.40,48.10,3.56,49.25 france.osm.pbf -o idf.osm.pbf
-          osmium tags-filter idf.osm.pbf nwr/amenity=parking w/parking:left w/parking:right w/parking:both w/parking:lane:left w/parking:lane:right w/parking:lane:both -o street.osm.pbf
+          # 路边停车图层：法兰西岛范围内（在小文件上裁剪）
+          osmium extract -b 1.40,48.10,3.56,49.25 parking-all.osm.pbf -o street.osm.pbf
           osmium export street.osm.pbf --add-unique-id=type_id -f geojson -o street.geojson
       - name: Merge into places.json
         run: |
