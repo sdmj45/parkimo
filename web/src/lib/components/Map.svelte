@@ -134,7 +134,8 @@
 			map!.on('mouseleave', 'layer-street-line', () => (map!.getCanvas().style.cursor = ''));
 			for (const l of LAYERS) {
 				map!.addSource('layer-' + l, { type: 'geojson', data: toGeoJSON([]) });
-				map!.addLayer({ id: 'layer-' + l, type: 'circle', source: 'layer-' + l, layout: { visibility: activeLayers.includes(l) ? 'visible' : 'none' }, ...(l === 'street' ? { maxzoom: STREET_LINE_ZOOM } : {}),
+				if (l === 'street') continue; // 路边车位低缩放不画点（巴黎一万多个点会铺满地图），15 级起用线/面/点
+				map!.addLayer({ id: 'layer-' + l, type: 'circle', source: 'layer-' + l, layout: { visibility: activeLayers.includes(l) ? 'visible' : 'none' },
 					paint: { 'circle-radius': l === 'ev' ? 8 : 7, 'circle-color': LAYER_COLOR[l], 'circle-stroke-width': 1.5, 'circle-stroke-color': '#fff' } }, 'places-clusters');
 				map!.on('click', 'layer-' + l, (e) => { const f = e.features?.[0]; if (f) { e.originalEvent.cancelBubble = true; onlayerselect?.(l, f.properties as unknown as LayerFeature, f.geometry); } });
 			}
@@ -192,7 +193,8 @@
 		destMarker?.remove(); destMarker = undefined;
 		if (!map || !d) return;
 		destMarker = new maplibregl.Marker({ color: '#1d4ed8' }).setLngLat([d[1], d[0]]).addTo(map);
-		map.flyTo({ center: [d[1], d[0]], zoom: Math.max(map.getZoom(), 15.5) });
+		// 目的地放到抽屉上方的可见区域（手机上抽屉占下半屏）
+		map.flyTo({ center: [d[1], d[0]], zoom: 17, offset: [0, matchMedia('(max-width: 700px)').matches ? -Math.round(innerHeight * 0.18) : 0] });
 	});
 	// 我的位置：蓝点；跟随模式下地图随位置移动，用户手动拖动地图则退出跟随
 	let meMarker: maplibregl.Marker | undefined;
