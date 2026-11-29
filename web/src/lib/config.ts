@@ -19,3 +19,5 @@ export const TURNSTILE_SITEKEY: string = import.meta.env.VITE_TURNSTILE_SITEKEY 
 export const SITE_URL: string = (import.meta.env.VITE_SITE_URL || 'https://parking.pages.dev').replace(/\/$/, '');
 // Cloudflare Web Analytics token（公开值）；未设置则不加载任何统计脚本
 export const CF_ANALYTICS_TOKEN: string = import.meta.env.VITE_CF_ANALYTICS_TOKEN || '';
+// Mapillary 街景照片（详情页嵌入）：免费 client token（公开值）；未设置则不显示照片，只保留 Google 街景链接
+export const MAPILLARY_TOKEN: string = import.meta.env.VITE_MAPILLARY_TOKEN || '';

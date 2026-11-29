@@ -62,6 +62,10 @@ Cloudflare → Web Analytics 新建站点，把 token 设为构建变量 `VITE_C
 ### 错误监控
 不引入第三方 SDK。服务端（Pages Functions）错误在 Cloudflare 控制台 → Pages 项目 → Functions → Real-time logs 查看；前端暂无错误上报（需要时再加，默认关闭）。
 
+## 导航与街景
+- 详情卡片和详情页有"导航"按钮：iPhone/iPad/Mac 默认 Apple 地图，其余默认 Google 地图，另外两个应用并列显示；还有"街景"按钮（跳转 Google 街景页面）。都只是跳转链接，不需要密钥。
+- 详情页嵌入 Mapillary 街景照片（可选，默认关闭）：到 https://www.mapillary.com/developer 注册应用，拿到免费的 Client Token（公开值），设为 GitHub Actions 仓库变量 `MAPILLARY_TOKEN`（构建变量 `VITE_MAPILLARY_TOKEN`）。附近 35 米内没有照片时不显示；照片为 CC BY-SA，页面已标注来源。
+
 ## Google Search Console
 部署后用"网址前缀"验证站点，提交 `https://<站点>/sitemap.xml`。若选 HTML 标签验证，把 meta 标签加到 `Seo.svelte`；若用 DNS 验证则无需改代码。
 
