@@ -34,3 +34,6 @@
 ## 表
 `communes`（进度、人工清单原因）、`documents`（R2 里的原始文件）、`segments`（分段规则 + 三语说明 + OSM 几何）、`usage`（每日额度）。结构见 `pipeline/schema.sql`。
 人工清单原因代码：`no_pages` 没找到官方页面；`blocked` 站点拒绝自动访问；`unreadable` 页面打不开或无关；`no_text_or_rules` 无文本层（扫描件）或没有规则；`no_agreement` 两个模型没有一致结果；`error` 连续出错 3 次。
+
+## R2 用量上限
+Cloudflare 没有"超额自动封锁"开关，所以流水线自己限：每次写 R2 前统计 `r2_usage` 总量，超过 `R2_MAX_BYTES`（默认 8 GB，免费额度 10 GB）就抛 `R2Full` 并停止本次运行。建议再在 Cloudflare Billing → Notifications 加一条 R2 用量提醒。

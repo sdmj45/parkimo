@@ -29,6 +29,13 @@ def _call(method, path, body=None, raw=None, ctype="application/json", tries=4):
             raise RuntimeError("Cloudflare API 网络错误") from None
 
 
+R2_MAX_BYTES = int(os.environ.get("R2_MAX_BYTES") or 8 * 1024 ** 3)  # R2 免费额度 10 GB；留余量，超过就拒绝写入（Cloudflare 本身没有自动封锁开关）
+
+
+class R2Full(Exception):
+    """已写入 R2 的总量会超过上限：停止写入，避免超出免费额度产生费用。"""
+
+
 class Store:
     def __init__(self):
         self.local = os.environ.get("PIPELINE_LOCAL")
@@ -71,6 +78,12 @@ class Store:
 
     # ---- R2 ----
     def put(self, key, data: bytes, ctype="application/octet-stream"):
+        used = self.query("SELECT COALESCE(SUM(bytes),0) n FROM r2_usage WHERE key != ?", (key,))[0]["n"]
+        if used + len(data) > R2_MAX_BYTES: raise R2Full(f"R2 用量将超过上限 {R2_MAX_BYTES // 1024 ** 2} MB")
+        self._put(key, data, ctype)
+        self.query("INSERT INTO r2_usage (key, bytes) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET bytes = excluded.bytes", (key, len(data)))
+
+    def _put(self, key, data, ctype):
         if self.local:
             p = os.path.join(self.local, "r2", key); os.makedirs(os.path.dirname(p), exist_ok=True); open(p, "wb").write(data); return
         _call("PUT", f"/accounts/{self.acct}/r2/buckets/{BUCKET}/objects/{urllib.parse.quote(key, safe='/')}", raw=data, ctype=ctype)

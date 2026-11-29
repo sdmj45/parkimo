@@ -90,6 +90,12 @@ class T(unittest.TestCase):
         self.assertNotIn("pt", fs[0]); self.assertEqual(fs[1]["pt"], 1)
         self.assertEqual((fs[0]["f"], fs[0]["sn"], fs[0]["q"]), ("paid", "www.ville.fr", "q")); self.assertIn("橙区", fs[0]["tz"])
 
+    def test_r2_cap(self):
+        cf.R2_MAX_BYTES = 10
+        self.st.put("a", b"12345"); self.st.put("a", b"123456")  # 同 key 覆盖按新大小算
+        with self.assertRaises(cf.R2Full): self.st.put("b", b"123456")
+        cf.R2_MAX_BYTES = 8 * 1024 ** 3
+
     def test_quota(self):
         import llm; llm.LIMITS["gemini"] = 1
         l = LLM(self.st); l._count("gemini")
