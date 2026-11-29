@@ -96,7 +96,7 @@ def main():
     st.query("UPDATE communes SET status='pending', attempts=0 WHERE status='published' AND next_review_at IS NOT NULL AND next_review_at < ?", (now(),))  # 定期复查
     need_keys = {"GEMINI_API_KEY", "MISTRAL_API_KEY"} - set(os.environ)
     if need_keys: print("缺少 API key：" + ", ".join(sorted(need_keys)) + "；只做市镇名单入库，其余跳过。"); report(st, a.dept); return 0
-    llm = LLM(st); t0 = time.time(); done = 0; started = now()
+    llm = LLM(st); t0 = time.time(); done = 0; started = now(); fails = 0; last_tag = None
     q = "SELECT * FROM communes WHERE status IN ('pending','discovered','fetched') AND attempts < ?" + (" AND dept=?" if a.dept else "") + (" AND insee=?" if a.only else "") + " ORDER BY (status='fetched') DESC, (status='discovered') DESC, insee"
     params = (MAX_TRIES,) + ((a.dept,) if a.dept else ()) + ((a.only,) if a.only else ())
     for c in st.query(q, params):
@@ -111,7 +111,10 @@ def main():
             n = c["attempts"] + 1; msg = type(e).__name__ + ":" + str(e)[:80]
             setc(st, c["insee"], attempts=n, last_error=msg)
             if n >= MAX_TRIES: manual(st, c["insee"], "error")
-            print(f"  {c['insee']} 出错（第 {n} 次）：{type(e).__name__}")
+            tag = str(e)[:100] if isinstance(e, RuntimeError) else ""  # RuntimeError 的消息只含"提供商 + HTTP 状态码/网络错误"，不含内容
+            print(f"  {c['insee']} 出错（第 {n} 次）：{type(e).__name__} {tag}".rstrip())
+            fails = fails + 1 if tag == last_tag else 1; last_tag = tag
+            if fails >= 3: print("连续 3 个市镇同一错误，停止本次运行（多半是 API key / 模型名 / 额度问题）。"); break
     print(f"本次处理 {done} 个市镇。"); report(st, a.dept)
     if os.environ.get("GITHUB_OUTPUT"):  # 供工作流判断是否要重新部署
         n = st.query("SELECT COUNT(*) n FROM communes WHERE status='published' AND published_at >= ?", (started,))[0]["n"]
