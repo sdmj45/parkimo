@@ -79,5 +79,10 @@ jobs:
           git checkout -b "$BR"
           git add web/src/lib/data/places.json web/static/layers
           git commit -m "数据：每周 OSM 停车场更新"
-          git push origin "$BR"
-          gh pr create --title "数据：每周 OSM 停车场更新 ($(date -u +%F))" --body "自动生成。数据 © OpenStreetMap contributors (ODbL)。合并前请抽查。" --base main --head "$BR"
+          # 同名 bot 分支可能是同一天更早的运行留下的：它只由本工作流写入，用 --force-with-lease 覆盖（先取远端当前值）
+          git fetch origin "$BR" 2>/dev/null || true
+          git push --force-with-lease origin "$BR"
+          # 已有同一分支的开放 PR 就复用，不再新建
+          if [ -n "$(gh pr list --head "$BR" --state open --json number --jq '.[0].number')" ]; then echo "PR 已存在，已更新分支"; else
+            gh pr create --title "数据：每周 OSM 停车场更新 ($(date -u +%F))" --body "自动生成。数据 © OpenStreetMap contributors (ODbL)。合并前请抽查。" --base main --head "$BR"
+          fi
