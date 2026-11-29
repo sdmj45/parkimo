@@ -1,7 +1,7 @@
 import unittest, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-from build_osm_street import feature
+from build_osm_street import feature, simplify
 
 def way(i, tags, coords=((2.344, 48.816), (2.346, 48.817))):
     return {"id": i, "properties": tags, "geometry": {"type": "LineString", "coordinates": [list(c) for c in coords]}}
@@ -21,4 +21,13 @@ class T(unittest.TestCase):
         self.assertIsNone(feature({"id": "n5", "properties": {"amenity": "parking"}, "geometry": {"type": "Point", "coordinates": [2.3, 48.8]}}))
     def test_outside_idf_skipped(self):
         self.assertIsNone(feature(way("w6", {"parking:both": "lane"}, ((4.8, 45.7), (4.81, 45.71)))))
+    def test_segment_keeps_shape_and_length(self):
+        f = feature(way("w7", {"parking:both": "lane"}, ((2.3440, 48.8160), (2.3445, 48.8160), (2.3450, 48.8160), (2.3450, 48.8165))))
+        self.assertEqual(f["g"], [[2.344, 48.816], [2.345, 48.816], [2.345, 48.8165]])  # 共线中间点被简化
+        self.assertGreater(f["l"], 50)
+    def test_point_parking_has_no_line(self):
+        f = feature({"id": "n8", "properties": {"amenity": "parking", "parking": "lane"}, "geometry": {"type": "Point", "coordinates": [2.3445, 48.8162]}})
+        self.assertNotIn("g", f)
+    def test_simplify_short(self):
+        self.assertEqual(simplify([[0, 0], [1, 1]]), [[0, 0], [1, 1]])
 if __name__ == "__main__": unittest.main()
