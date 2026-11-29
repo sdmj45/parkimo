@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "check": "svelte-kit sync && NODE_OPTIONS=--max-old-space-size=6144 svelte-check --tsconfig ./tsconfig.json",
     "predev": "node scripts/build-place-tiles.mjs",
     "prebuild": "node scripts/build-place-tiles.mjs",
     "precheck": "node scripts/build-place-tiles.mjs",
