@@ -14,7 +14,7 @@
 	import { addParkingIcons, addPlaceLayers, bindClusterZoom, feeOf, kindOf, setSelected } from '$lib/mapIcons';
 	import { LAYERS, LAYER_COLOR, LAYER_MIN_ZOOM, STREET_LINE_ZOOM, STREET_COLOR, cellsFor, loadCell, toGeoJSON, toLines, toPolygons, type LayerName, type LayerFeature } from '$lib/layers';
 
-	let { items, selectedId = null, onselect, activeLayers = [], satellite = false, onlayerselect, onzoom, onbounds, dest = null, me = null, follow = false, onunfollow, onbackground, focus = null }: { focus?: Geo | null; onbackground?: () => void; me?: [number, number] | null; follow?: boolean; onunfollow?: () => void; dest?: [number, number] | null; items: Place[]; selectedId?: string | null; onselect: (id: string) => void; activeLayers?: LayerName[]; satellite?: boolean; onlayerselect?: (layer: LayerName, f: LayerFeature, geometry?: Geo) => void; onzoom?: (z: number) => void; onbounds?: (b: [number, number, number, number], zoom: number) => void } = $props();
+	let { items, selectedId = null, onselect, activeLayers = [], satellite = false, onlayerselect, onzoom, onbounds, dest = null, me = null, follow = false, onunfollow, onbackground, focus = null, onstreetcount }: { onstreetcount?: (n: number, c: [number, number]) => void; focus?: Geo | null; onbackground?: () => void; me?: [number, number] | null; follow?: boolean; onunfollow?: () => void; dest?: [number, number] | null; items: Place[]; selectedId?: string | null; onselect: (id: string) => void; activeLayers?: LayerName[]; satellite?: boolean; onlayerselect?: (layer: LayerName, f: LayerFeature, geometry?: Geo) => void; onzoom?: (z: number) => void; onbounds?: (b: [number, number, number, number], zoom: number) => void } = $props();
 	type Geo = Geometry;
 	let ready = false;
 	const loaded: Record<string, Map<string, LayerFeature>> = { ev: new Map(), pmr: new Map(), delivery: new Map(), street: new Map() };
@@ -23,7 +23,7 @@
 		if (!map || !ready) return;
 		onzoom?.(map.getZoom());
 		{ const bb = map.getBounds(); onbounds?.([bb.getWest(), bb.getSouth(), bb.getEast(), bb.getNorth()], map.getZoom()); }
-		if (map.getZoom() < LAYER_MIN_ZOOM) return;
+		if (map.getZoom() < LAYER_MIN_ZOOM) { onstreetcount?.(-1, [0, 0]); return; }
 		const b = map.getBounds();
 		for (const l of activeLayers) {
 			for (const key of await cellsFor(l, [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()])) {
@@ -33,7 +33,13 @@
 			(map.getSource('layer-' + l) as maplibregl.GeoJSONSource | undefined)?.setData(toGeoJSON(all));
 			if (l === 'street') (map.getSource('layer-street-line') as maplibregl.GeoJSONSource | undefined)?.setData(toLines(all));
 			if (l === 'street') (map.getSource('layer-street-poly') as maplibregl.GeoJSONSource | undefined)?.setData(toPolygons(all));
+			if (l === 'street') {
+				const n = map.getZoom() < 16 ? -1 : all.filter((f) => f.x >= b.getWest() && f.x <= b.getEast() && f.y >= b.getSouth() && f.y <= b.getNorth()).length;
+				const c = map.getCenter();
+				onstreetcount?.(n, [c.lat, c.lng]);
+			}
 		}
+		if (!activeLayers.includes('street')) onstreetcount?.(-1, [0, 0]);
 	}
 	// 隐藏底图自带的停车 POI（蓝色方块 P）：它们不可点击，容易和我们自己的数据混淆
 	function hideBasemapParking(m: maplibregl.Map) {
