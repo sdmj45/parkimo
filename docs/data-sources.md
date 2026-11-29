@@ -149,12 +149,12 @@ Saemes 给出了完整的收费区面 → 市镇边界（geo.api.gouv.fr 轮廓�
 
 ### 7.1 Antony（2026-11-29 实验）：市长令逐街列表 + OSM 路网
 - 来源：Antony 市长令 **AR24/09/0586**（2024-10-04，"Arrêté général réglementant la circulation et le stationnement à durée limitée"，ville-antony.fr 公开 PDF，已取回）。它**逐街列出**紫区（1 h）、橙区（2 h）、绿区（8 h）、白区（免费、半天、需停车盘）和红区（禁停，仅限划线位）的街道及起止路段，并废止此前所有同类市长令。城市官网对程序请求返回 403（未绕过）；PDF 经网页读取工具取得后用 `pdftotext` 提取。
-- 转录：`data/street_orders/antony_AR24090586.json`（手工转录第 2–6 条的街道，不含停车场、桥、PMR/送货位）。**新增一个市镇的方法**：照这个格式加一个 JSON，脚本会自动处理（`scripts/build_zone_streets.py` 的 `build_order`）。
+- 转录数据已迁入私有的 Cloudflare D1（`parking-rules`）和 R2（`parking-pipeline`），不再放在公开仓库；构建时由 `pipeline/export_layers.py` 并入图层。新增市镇改走自动流水线（见 `docs/pipeline.md`），或临时手工转写后用 `pipeline/migrate_orders.py <目录>` 导入。
 - 匹配：按街道名（去重音/连字符/冠词，"Onze"="11"）匹配市镇边界内的 OSM 道路。
   - 整条街只属于一个区 → 按区上色（付费橙 / 白区免费蓝）。
   - 有路段限定（"de X à Y"）、单双号侧、多个区、红区 → **灰色"待核实"**，卡片列出全部条款，不猜哪一段。
   - 名字核心相同但类型词不同（如 Rue / Avenue d'Alembert）→ 不画也不推断。
 - 推断：市镇内、名字不在市长令里、OSM 为 residential / living_street / unclassified 且非私有（`access`、名字以 Résidence 等开头）的道路 → 浅绿虚线"可能免费（待核实）"，卡片写"该街不在 AR24/09/0586 中"。该判断依赖"令里没列 = 不受此令管"（令中第 1 条废止旧令），但私人道路、禁停、居民专用、临时令等仍可能适用，所以只标"待核实"。
 - 结果（OSM 2026-11-29，本地用 OSM API 分块路网）：画出 238 段（付费 56、免费 19、待核实 163）、推断 564 段（约 80 km）；"Rue de la Station" 被推断为"可能免费"。令里有 6 条街在 OSM 找不到（Contre allée du Général de Gaulle、Place Auguste Mounié、Place Firmin Gémier、Place René Cassin、Rue Henri Lasson（OSM 为步行街，被跳过）、Rue d'Alembert（OSM 为 Avenue））。
-- 每周更新：`update-osm.yml` 的 roads 导出新增 `access` 标签；`build_zone_streets.py` 自动读取 `data/street_orders/*.json`。
+- 每周更新：`update-osm.yml` 的 roads 导出新增 `access` 标签；市长令逐街数据不再由该脚本读取，改由 D1 在构建时并入。
 - 局限：令发布于 2024-10；之后若修订需重新转录。时段文字为法语原文；未核对现场标志。

@@ -188,15 +188,9 @@ def infer(src, ville, insee, rings, roads_path):
     return out
 
 
-# ---- 市政府"arrêté"逐街列表（没有几何，只有街道名单）：按街道名匹配 OSM 道路 ----
-ORDERS_DIR = os.path.join(ROOT, "data/street_orders")
+# 市长令（arrêté）逐街数据已迁到私有的 D1/R2，由 pipeline/export_layers.py 在构建时并入（见 docs/pipeline.md）
 TYPES = {"rue", "avenue", "boulevard", "place", "allee", "villa", "square", "chemin", "impasse", "ruelle", "contre", "cite", "passage", "voie", "route"}
 STOP = {"de", "du", "des", "la", "le", "les", "l", "d", "et", "sur", "aux", "au", "en"}
-ROAD_SKIP = {"footway", "path", "steps", "cycleway", "track", "bridleway", "corridor", "platform", "proposed", "construction", "service", "pedestrian"}
-ZONE_RULE = {  # 每个区的卡片规则文字（法语，来源语言；时段来自 arrêté 原文）
-    "violette": "Zone violette : payant, limité à 1 h", "orange": "Zone orange : payant, limité à 2 h", "verte": "Zone verte résidentielle : payant, limité à 8 h consécutives",
-    "blanche": "Zone blanche : gratuit, limité à une demi-journée, disque européen obligatoire", "rouge": "Zone rouge : arrêt et stationnement interdits sauf aux emplacements prévus"}
-
 PRIVATE_NAME = ("residence", "domaine", "cite", "parc", "hameau", "lotissement")
 
 def private(t):
@@ -216,77 +210,6 @@ def toks(name):
 def key(name): return tuple(toks(name))
 def core(name): return frozenset(w for w in toks(name) if w not in TYPES)
 
-def order_text(entries, hours):
-    """同一街道的多条记录 → (f, 区, 卡片文字)。有路段限定/多个区/特殊时段 → f=None（灰色，待核实），文字列出全部条款。"""
-    lines = []
-    for e in entries:
-        bits = [ZONE_RULE.get(e["zone"], e["zone"])]
-        if e.get("days") and not e.get("special"): bits.append(f"{e['days']}, {hours}" if e["zone"] != "blanche" else f"{e['days']} (9h00–12h30 / 14h00–19h00)")
-        elif e.get("days"): bits.append(e["days"])
-        bits.append("(" + e["limits"] + ")" if e.get("limits") else "(toute la rue)")
-        lines.append(" ".join(bits))
-    zones = {e["zone"] for e in entries}
-    simple = len(entries) == 1 and not entries[0].get("limits") and not entries[0].get("special") and entries[0]["zone"] != "rouge"
-    f = None
-    if simple: f = "free" if entries[0]["zone"] == "blanche" else "paid"
-    z = "zone " + "/".join(sorted(zones))
-    if not simple: lines.append("Tronçon / côté / zones multiples : voir la signalisation")
-    return f, z, " ; ".join(lines)
-
-def build_order(path, roads_path):
-    od = json.load(open(path, encoding="utf-8"))
-    contour = fetch(f"https://geo.api.gouv.fr/communes/{od['insee']}?fields=nom,code,contour&format=geojson&geometry=contour", f"contour_{od['insee']}.json")
-    boundary = parts(contour["geometry"])
-    bx = [p[0] for r in boundary for p in r]; by = [p[1] for r in boundary for p in r]
-    by_key, by_core = {}, set()
-    for e in od["entries"]:
-        by_key.setdefault(key(e["street"]), []).append(e); by_core.add(core(e["street"]))
-    ev = f"{od['ref']} ({od['date']}) — {od['title']}"
-    painted, inferred, hit, fuzzy = [], [], set(), 0
-    n = 0
-    with open(roads_path, encoding="utf-8") as fh:
-        for line in fh:
-            line = line.strip("\x1e \n\r\t")
-            if not line: continue
-            try: r = json.loads(line)
-            except ValueError: continue
-            t, g = r.get("properties") or {}, r.get("geometry") or {}
-            hw, name = t.get("highway"), t.get("name")
-            if g.get("type") != "LineString" or not name or hw in ROAD_SKIP: continue
-            c = g["coordinates"]
-            if not (min(bx) <= max(p[0] for p in c) and max(bx) >= min(p[0] for p in c) and min(by) <= max(p[1] for p in c) and max(by) >= min(p[1] for p in c)): continue
-            pts = []
-            for a, b in zip(c, c[1:]):
-                L = math.hypot((b[0] - a[0]) * 73000, (b[1] - a[1]) * 111000)
-                k = max(1, int(L // 10))
-                for i in range(k): pts.append((a[0] + (b[0] - a[0]) * i / k, a[1] + (b[1] - a[1]) * i / k))
-            pts.append(tuple(c[-1]))
-            ok = [any(inside(x, y, br) for br in boundary) for x, y in pts]
-            if not any(ok): continue
-            # 只取在市镇内的连续段
-            runs, i = [], 0
-            while i < len(pts):
-                if not ok[i]: i += 1; continue
-                j = i
-                while j + 1 < len(pts) and ok[j + 1]: j += 1
-                runs.append([[round(x, 5), round(y, 5)] for x, y in pts[i:j + 1]]); i = j + 1
-            k_ = key(name); matched = by_key.get(k_)
-            for run in runs:
-                run = simplify(run)
-                if len(run) < 2 or length_m(run) < 8: continue
-                mid = run[len(run) // 2]; n += 1
-                base = {"g": run, "l": round(length_m(run)), "a": name, "y": mid[1], "x": mid[0], "d": DATE, "o": "antony"}
-                if matched:
-                    hit.add(k_); f, z, tx = order_text(matched, od["hours"])
-                    d = {"id": f"or-antony-{n}", "z": z, "t": tx, "e": ev, **base}
-                    if f: d["f"] = f
-                    painted.append(d)
-                elif core(name) in by_core: fuzzy += 1  # 名字核心相同但类型词不同（如 Rue/Avenue）：不画也不推断
-                elif hw in INFER_HW and not private(t):
-                    inferred.append({"id": f"in-antony-{n}", "i": 1, "t": f"Rue absente de l'arrêté général {od['ref']} du {od['date']} (stationnement payant ou à durée limitée)", "e": ev + " + OpenStreetMap", **base})
-    missing = sorted({e["street"] for e in od["entries"] if key(e["street"]) not in hit})
-    return painted, inferred, missing, fuzzy
-
 def main(roads_path=None):
     allf, rings_all = [], {}
     for src, fn in (("saemes", build_saemes), ("versailles", build_versailles)):
@@ -301,12 +224,6 @@ def main(roads_path=None):
                 if not rs: print(f"  {ville}: 数据里没有收费区面，跳过推断"); continue
                 fs = infer(src, ville, insee, rs, roads_path); allf += fs; inferred += len(fs)
                 print(f"推断层 {ville}: {len(fs)} 段（{round(sum(f['l'] for f in fs) / 1000, 1)} km）")
-        for fn in sorted(os.listdir(ORDERS_DIR)) if os.path.isdir(ORDERS_DIR) else []:
-            if not fn.endswith(".json"): continue
-            pa, inf, missing, fuzzy = build_order(os.path.join(ORDERS_DIR, fn), roads_path)
-            allf += pa + inf; inferred += len(inf)
-            print(f"arrêté {fn}: 画出 {len(pa)} 段、推断 {len(inf)} 段（{round(sum(f['l'] for f in inf) / 1000, 1)} km）；名字相近未处理 {fuzzy} 段")
-            if missing: print("  OSM 里没匹配到的街道（检查拼写/是否为停车场）:", "; ".join(missing))
     else: print("没有提供 roads.geojsonseq：跳过推断层")
     # 并入 street 图层：先清掉本脚本上次写入的记录，再按 0.05° 网格写入
     d = os.path.join(OUT, "street"); os.makedirs(d, exist_ok=True)
