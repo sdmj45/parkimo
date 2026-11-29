@@ -25,6 +25,15 @@ def rank_flash(names):
     return [n for _, n in sorted(stable, reverse=True)] + sorted(other, reverse=True)
 
 
+def rank_gemma(names):
+    """带搜索用：Gemma 指令版（it），版本、体量从大到小。免费层里 flash 的"搜索"额度为 0，但 gemma 可用（2026-11-29 diag 实测）"""
+    out = []
+    for n in names:
+        m = re.fullmatch(r"models/(gemma-(\d+)-(\d+)b[\w-]*-it)", n)
+        if m: out.append((int(m.group(2)), int(m.group(3)), m.group(1)))
+    return [x[2] for x in sorted(out, reverse=True)]
+
+
 def pick_flash(names):
     r = rank_flash(names)
     return r[0] if r else None
@@ -34,7 +43,7 @@ class LLM:
     def __init__(self, store):
         self.store = store
         self.dead = set()
-        self.models = [GEMINI_MODEL] if GEMINI_MODEL else []
+        self.models = {}  # mode(search/plain) → 候选模型列表
 
     def _count(self, provider):
         if provider in self.dead: raise QuotaExhausted(provider)
@@ -61,7 +70,9 @@ class LLM:
                         except Exception: detail = ""
                         raise QuotaExhausted(f"{provider} 429 {detail}".strip()) from None
                     time.sleep(20 * (i + 1)); continue
-                if e.code >= 500 and i < 2: time.sleep(5 * (i + 1)); continue
+                if e.code in (401, 402, 403) and provider != "gemini":  # key 无效 / 未开通计划：当天不再试，不消耗市镇的重试次数
+                    self.dead.add(provider); raise QuotaExhausted(f"{provider} HTTP {e.code}（key 无效或未启用免费计划）") from None
+                if e.code >= 500 and i < 2: time.sleep(10 * (i + 1)); continue
                 raise RuntimeError(f"{provider} HTTP {e.code}") from None
             except (urllib.error.URLError, TimeoutError):
                 if i < 2: time.sleep(5); continue
@@ -72,26 +83,29 @@ class LLM:
         try:
             with urllib.request.urlopen(req, timeout=60) as r: ms = json.loads(r.read()).get("models", [])
         except urllib.error.HTTPError as e: raise RuntimeError(f"gemini ListModels HTTP {e.code}") from None
-        ranked = rank_flash([m["name"] for m in ms if "generateContent" in m.get("supportedGenerationMethods", [])])[:4]
-        if not ranked: raise RuntimeError("gemini 没有可用的 flash 模型")
-        print("Gemini 候选模型：" + ", ".join(ranked))
-        return ranked
+        names = [m["name"] for m in ms if "generateContent" in m.get("supportedGenerationMethods", [])]
+        flash, gemma = rank_flash(names)[:3], rank_gemma(names)[:2]
+        if GEMINI_MODEL: flash = [GEMINI_MODEL]
+        if not flash and not gemma: raise RuntimeError("gemini 没有可用模型")
+        self.models = {"plain": flash + gemma, "search": gemma + flash}
+        print("Gemini 候选（提取）：" + ", ".join(self.models["plain"]) + "；候选（搜索）：" + ", ".join(self.models["search"]))
 
     def gemini(self, prompt, search=False, schema=None):
         """返回 (文本, grounding 里的网页标题列表)。search=True 时启用 Google 搜索（此时不能同时强制 JSON）。"""
         body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0}}
         if search: body["tools"] = [{"google_search": {}}]
         else: body["generationConfig"]["responseMimeType"] = "application/json"
-        if not self.models: self.models = self._resolve_models()
+        if not self.models: self._resolve_models()
+        mode = "search" if search else "plain"
         r = None
-        for i, model in enumerate(list(self.models)):
+        for i, model in enumerate(list(self.models[mode])):
             try:
                 r = self._post("gemini", f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", {"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, body, dead_on_429=False)
-                self.models = [model] + [m for m in self.models if m != model]  # 成功的排第一，之后优先用它
+                self.models[mode] = [model] + [m for m in self.models[mode] if m != model]  # 成功的排第一，之后优先用它
                 break
             except (QuotaExhausted, RuntimeError) as e:
                 print(f"  Gemini {model} 不可用：{str(e)[:200]}")
-                if i == len(self.models) - 1:
+                if i == len(self.models[mode]) - 1:
                     self.dead.add("gemini"); raise QuotaExhausted("gemini 所有候选模型都不可用") from None
         c = (r.get("candidates") or [{}])[0]
         text = "".join(p.get("text", "") for p in (c.get("content") or {}).get("parts", []))
