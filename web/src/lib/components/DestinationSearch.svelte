@@ -2,16 +2,19 @@
 	import { t, type Lang } from '$lib/i18n';
 	import { FEE_COLOR, nowStatus, type Place } from '$lib/places';
 	import { placesIn } from '$lib/placeTiles';
-	import { RADIUS_M, distM, fetchDrive, nearby, suggest, withDrive, type Addr, type Ranked } from '$lib/destination';
+	import { RADIUS_M, distM, fetchDrive, nearby, withDrive, type Ranked } from '$lib/destination';
+	import { suggestAll, addRecent, loadRecent, removeRecent, clearRecent, type Hit } from '$lib/search';
 	import { navUrl, defaultApp, type NavApp } from '$lib/nav';
 	import { placeTitle } from '$lib/placeName';
 	import { onMount } from 'svelte';
 	let app = $state<NavApp>('google');
 	onMount(() => (app = defaultApp()));
 
-	let { lang, me = null, showList = true, freeNow = false, openNow = false, onopen, onDest, onPlaces, onPick, children }: { children?: import('svelte').Snippet; freeNow?: boolean; openNow?: boolean; lang: Lang; me?: [number, number] | null; showList?: boolean; onopen?: () => void; onDest: (d: [number, number] | null) => void; onPlaces: (p: Place[]) => void; onPick: (id: string) => void } = $props();
+	let { lang, me = null, showList = true, freeNow = false, openNow = false, known = [], onopen, onDest, onPlaces, onPick, children }: { known?: Place[]; children?: import('svelte').Snippet; freeNow?: boolean; openNow?: boolean; lang: Lang; me?: [number, number] | null; showList?: boolean; onopen?: () => void; onDest: (d: [number, number] | null) => void; onPlaces: (p: Place[]) => void; onPick: (id: string) => void } = $props();
 	let q = $state('');
-	let sugg = $state<Addr[]>([]);
+	let sugg = $state<Hit[]>([]);
+	let recent = $state<Hit[]>([]);
+	let focused = $state(false);
 	let results = $state<Ranked[] | null>(null);
 	let busy = $state(false);
 	let seq = 0;
@@ -24,7 +27,7 @@
 	function input() {
 		clearTimeout(timer);
 		const my = ++seq;
-		timer = setTimeout(async () => { const r = await suggest(q); if (my === seq) sugg = r; }, 250);
+		timer = setTimeout(async () => { const r = q.trim().length < 3 ? [] : await suggestAll(q, me ?? [48.8566, 2.3522], known, (p) => placeTitle(p, lang)); if (my === seq) sugg = r; }, 250);
 	}
 	// 用户位置：没有权限、超时、不支持都当作"没有"，静默
 	const position = () => new Promise<[number, number] | null>((res) => {
@@ -32,7 +35,8 @@
 		navigator.geolocation.getCurrentPosition((p) => res([p.coords.latitude, p.coords.longitude]), () => res(null), { timeout: 3000, maximumAge: 60000 });
 	});
 
-	async function choose(a: Addr) {
+	async function choose(a: Hit) {
+		recent = addRecent(a);
 		q = a.label; sugg = []; seq++; busy = true; nearMe = false; onopen?.();
 		dest = [a.lat, a.lon]; onDest(dest);
 		const d = RADIUS_M / 111000;
@@ -73,11 +77,14 @@
 
 <div class="dest">
 	<div class="row">
-		<input type="search" bind:value={q} oninput={input} placeholder={t(lang, 'destPlaceholder')} aria-label={t(lang, 'destPlaceholder')} autocomplete="off" />
+		<input type="search" bind:value={q} oninput={input} onfocus={() => { recent = loadRecent(); focused = true; }} onblur={() => setTimeout(() => (focused = false), 150)} placeholder={t(lang, 'destPlaceholder')} aria-label={t(lang, 'destPlaceholder')} autocomplete="off" />
 		{#if q}<button class="x" onclick={clear} aria-label="×">×</button>{/if}
 	</div>
 	{#if sugg.length}
-		<ul class="sugg">{#each sugg as a}<li><button onclick={() => choose(a)}>{a.label}</button></li>{/each}</ul>
+		<ul class="sugg">{#each sugg as a}<li><button onclick={() => choose(a)}><span class="ic" aria-hidden="true">{a.icon}</span>{a.label}</button></li>{/each}</ul>
+	{:else if focused && !q && recent.length}
+		<div class="sub rh"><strong>{t(lang, 'recent')}</strong><button class="lnk" onmousedown={(e) => e.preventDefault()} onclick={() => (recent = clearRecent())}>{t(lang, 'clearAll')}</button></div>
+		<ul class="sugg">{#each recent as a (a.label)}<li class="rec"><button onmousedown={(e) => e.preventDefault()} onclick={() => choose(a)}><span class="ic" aria-hidden="true">🕘</span>{a.label}</button><button class="del" onmousedown={(e) => e.preventDefault()} onclick={() => (recent = removeRecent(a.label))} aria-label={t(lang, 'removeItem')}>×</button></li>{/each}</ul>
 	{/if}
 	{#if showList}{@render children?.()}{/if}
 	{#if results && showList}
@@ -100,6 +107,11 @@
 </div>
 
 <style>
+	.ic { display: inline-block; width: 1.5rem; }
+	.rh { display: flex; justify-content: space-between; align-items: center; margin-top: 0.3rem; }
+	.lnk { border: 0; background: none; color: #1d4ed8; cursor: pointer; font: inherit; font-size: 0.85rem; }
+	.rec { display: flex; }
+	.rec .del { width: 2.2rem; border: 0; background: none; font-size: 1.2rem; cursor: pointer; color: #6b7280; }
 	.dest { padding: 0.5rem 0.6rem; }
 	.row { display: flex; gap: 0.3rem; }
 	input[type='search'] { flex: 1; font: inherit; padding: 0.35rem 0.6rem; border: 1px solid #d1d5db; border-radius: 0.4rem; min-width: 0; }
