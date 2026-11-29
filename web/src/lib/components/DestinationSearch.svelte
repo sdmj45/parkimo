@@ -24,6 +24,18 @@
 	let drive: (number | null)[] | null = null; // 与"距离排序后的候选"同序
 	let base: Ranked[] = [];
 
+	let inputEl: HTMLInputElement | undefined;
+	// 回车/键盘搜索键：等建议出来后自动选第一条，并收起键盘
+	async function submit(e: Event) {
+		e.preventDefault();
+		if (q.trim().length < 3) return;
+		clearTimeout(timer);
+		const my = ++seq;
+		const r = await suggestAll(q, me ?? [48.8566, 2.3522], known, (p) => placeTitle(p, lang));
+		if (my !== seq) return;
+		inputEl?.blur();
+		if (r.length) choose(r[0]); else sugg = [];
+	}
 	function input() {
 		clearTimeout(timer);
 		const my = ++seq;
@@ -36,6 +48,7 @@
 	});
 
 	async function choose(a: Hit) {
+		inputEl?.blur();
 		recent = addRecent(a);
 		q = a.label; sugg = []; seq++; busy = true; nearMe = false; onopen?.();
 		dest = [a.lat, a.lon]; onDest(dest);
@@ -76,10 +89,10 @@
 </script>
 
 <div class="dest">
-	<div class="row">
-		<input type="search" bind:value={q} oninput={input} onfocus={() => { recent = loadRecent(); focused = true; }} onblur={() => setTimeout(() => (focused = false), 150)} placeholder={t(lang, 'destPlaceholder')} aria-label={t(lang, 'destPlaceholder')} autocomplete="off" />
-		{#if q}<button class="x" onclick={clear} aria-label="×">×</button>{/if}
-	</div>
+	<form class="row" onsubmit={submit}>
+		<input bind:this={inputEl} type="search" enterkeyhint="search" bind:value={q} oninput={input} onfocus={() => { recent = loadRecent(); focused = true; onopen?.(); }} onblur={() => setTimeout(() => (focused = false), 150)} placeholder={t(lang, 'destPlaceholder')} aria-label={t(lang, 'destPlaceholder')} autocomplete="off" />
+		{#if q}<button type="button" class="x" onclick={clear} aria-label="×">×</button>{/if}
+	</form>
 	{#if sugg.length}
 		<ul class="sugg">{#each sugg as a}<li><button onclick={() => choose(a)}><span class="ic" aria-hidden="true">{a.icon}</span>{a.label}</button></li>{/each}</ul>
 	{:else if focused && !q && recent.length}

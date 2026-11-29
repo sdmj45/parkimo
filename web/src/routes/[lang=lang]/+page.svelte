@@ -111,7 +111,7 @@
 	<button class="sat" class:on={satellite} aria-pressed={satellite} onclick={() => (satellite = !satellite)}>{satellite ? t(lang, 'mapPlan') : t(lang, 'satellite')}</button>
 </div>
 {#if locErr}<div class="err" role="status">{t(lang, 'locateDenied')}</div>{/if}
-{#if zoom < PLACES_MIN_ZOOM || (active.length && zoom < LAYER_MIN_ZOOM)}<div class="hint" role="status">{zoom < PLACES_MIN_ZOOM ? t(lang, 'zoomPlaces') : t(lang, 'zoomHint')}</div>{/if}
+{#if zoom < PLACES_MIN_ZOOM || (active.length && zoom < LAYER_MIN_ZOOM) || (active.includes('street') && zoom < 15)}<div class="hint" role="status">{zoom < PLACES_MIN_ZOOM ? t(lang, 'zoomPlaces') : zoom < LAYER_MIN_ZOOM ? t(lang, 'zoomHint') : t(lang, 'zoomStreet')}</div>{/if}
 
 {#if showNoData}
 	<div class="nodata" role="status">
