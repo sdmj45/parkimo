@@ -40,8 +40,15 @@
 - 官网拒绝自动访问（Cloudflare 403，不绕过）：**Champigny-sur-Marne**（https://www.champigny94.fr/la-ville-et-ses-projets/deplacements-transports）。搜索摘要称"全市地面停车免费，部分中心区为蓝区"，仅供线索，未录入。
 - **Vitry-sur-Seine**：未找到收费规则页，入口 https://www.vitry94.fr/carrefours/deplacements/。
 - **Choisy-le-Roi、Orly**：搜索未找到官方收费规则页（仅第三方站点，不采用）；官网入口 https://www.choisyleroi.fr/ 、 https://www.ville-orly.fr/ 。
-- **L'Haÿ-les-Roses**（https://www.lhaylesroses.fr/cadre-de-vie/stationnement ）：站点要求浏览器验证，不绕过。
-- **Sucy-en-Brie**（https://www.ville-sucy.fr/mon-quotidien/le-stationnement-parking ）：防机器人拦截（418），不绕过。
+- **L'Haÿ-les-Roses**（https://www.lhaylesroses.fr/cadre-de-vie/stationnement ）：2026-11-29 用浏览器打开仍是"Verification"验证页，不绕过。
 - **Fresnes**（https://www.fresnes94.fr/ ）：robots.txt 限制较多，未读取。
 - **Chevilly-Larue、Bry-sur-Marne、Boissy-Saint-Léger**：猜测的域名连不上，需用户提供官网地址；Bonneuil（www.ville-bonneuil.fr）robots 禁止 PDF，页面未检索到停车规则。
 - 商超里仍为"低/中"置信度、官方页没有停车信息的：Val de Fontenay（fontenay.aushopping.com 页面无停车内容）、Westfield Les Ulis 2（官方 services/parking 页为空）、Quais d'Ivry、Carrefour Market Vitry、Lidl/Leclerc Gentilly。
+
+## 2026-11-29 浏览器补读（用户电脑内置浏览器）
+- **Sucy-en-Brie**（中）：已录入，页面可读。路边免费、半月轮换；蓝区 2h/白区 5h/橙区 30min，周一至周六 8–19；Effia 地下停车场首小时免费；P+R 信息为 2019 年旧文，标注可能过时。来源 https://www.ville-sucy.fr/mon-quotidien/le-stationnement-parking
+- **Fontenay-sous-Bois**：官网已迁到 www.fontenay.fr，首页有"STATIONNEMENT VILLE"入口，但浏览器自动点击未跳转，未取到规则页，待人工给出具体链接。
+- **Champigny-sur-Marne**：仍是 Cloudflare 403，跳过。
+- **Gentilly、Italie 2、Argenteuil、saint-denis.fr（93）**：用户电脑上也打不开（拒绝/超时），跳过。ville-saint-denis.fr 仍跳到留尼汪的同名站，不采用。
+- **Bay 2**（Collégien，77，Carrefour 的 centre-commercial.fr/bay2）：可访问，但"Infos pratiques"页只有营业时间、5 个充电桩，无车位数/停车价格，未录入。
+- 未尝试：Le Kremlin-Bicêtre、Indigo 动态价格、波尔多/雷恩/格勒诺布尔。
