@@ -120,3 +120,29 @@
 
 ### 路边停车面的轮廓（2026-11-29）
 - `build_osm_street.py` 对 `amenity=parking` + `parking=lane/street_side/on_kerb/half_on_kerb` 的面保留简化后的外环 `pg`（5 位小数、约 1.5 m 容差，跨度 >2 km 的疑似错误面丢弃）；前端缩放 ≥15 画彩色多边形（绿免费/橙收费/灰待核实），点击弹窗与线段一致。数据在下次 OSM 更新后生成。
+
+## 7. 市镇路边停车分区数据（2026-11-29 调研）
+背景：OSM 在大巴黎郊区几乎没有路边停车标注（例如 Antony 不到 1% 的道路有标注），用户看到很多免费路边车位而地图上没有。目标：找官方/开放的路边分区数据；只有"收费区范围面"完整的市镇才做推断。
+
+### 已采集（`scripts/build_zone_streets.py`，写入 `web/static/layers/street/`，每周由 `update-osm.yml` 重新生成）
+| 数据源 | 取法 | 授权 | 覆盖 | 内容与可信度 |
+|---|---|---|---|---|
+| Saemes「Zones de stationnement voirie」 | `https://opendata.saemes.fr/api/explore/v2.1/catalog/datasets/zones-de-stationnement-voirie-saemes/exports/geojson`（data.gouv.fr 数据集 57c8f98f…） | Licence Ouverte | **仅 Gentilly**（19 个面：红/橙/绿区）| 面、时段、限时、价格、价格生效日 2018-01-01；运营商官方，高 |
+| Versailles Grand Parc「Stationnement」 | ArcGIS `services2.arcgis.com/YECJCCLQCtaylXWh/…/Stationnement/FeatureServer/3`（data.gouv.fr 数据集 59ae1071…） | data.gouv.fr 未标明授权（公共机构公开数据，按 CRPA 可再利用，需署名；已在卡片注明来源） | Versailles 全市 750 个街道面：PAYANT / GRATUIT（**明确标注免费**）+ 时长限制 | **2017 年发布，可能已过时**，卡片只显示来源，置信度中 |
+| Argenteuil「Le stationnement payant à Argenteuil」 | ArcGIS `services.arcgis.com/r0pok8eBaO080DqT/…/FeatureServer/0`（data.gouv.fr 数据集 6799709e…） | 未标明（同上） | 73 段收费街道（线），zone verte / rouge | 只列收费街道，没有范围面，**不做推断**；无价格/时段 |
+
+### 推断层（仅 Gentilly）
+Saemes 给出了完整的收费区面 → 市镇边界（geo.api.gouv.fr 轮廓）内、收费区面外 12 m 的居住类道路（residential / living_street / unclassified，OSM）≥ 16 级画浅绿虚线，标"可能免费（待核实）"，卡片写明依据（数据源、日期）。当前 19 段、约 1.9 km（Gentilly 绝大部分街道本就收费）。白名单在脚本的 `INFER`：只有数据源给出完整范围面的市镇才能加入。没有范围面的市镇不推断（不确定就不猜）。
+
+### 已调研但未采集
+| 数据源 | 原因 |
+|---|---|
+| Antony（Rue de la Station 一带） | 市镇有 4 个区（紫/橙/绿/白），但**没有任何开放几何数据**；ville-antony.fr 对程序返回 403；第三方（Yespark、Parkopedia）价格互相矛盾，不采用。已有的 Antony 路边规则（第三方、低置信度）保留。需要市政厅提供 SIG 文件或人工描点 |
+| GPSO「Linéaires de stationnement」/ zones-de-stationnement | 已在第 6 节采集 8 个市镇的规则文字 |
+| Saint-Germain-en-Laye「Localisation des horodateurs」（lov2，2025） | 只有收费机位置点，没有区范围；可作为"此处附近有收费"线索，暂未导入 |
+| DiaLog（全国交通管制法规库，lov2） | 数据以管理者主动填报，法兰西岛覆盖很少，且不含"免费"信息 |
+| Cerema「Le stationnement public en 2015 / 2019 年改革调查」 | 市镇统计数字，无几何 |
+| transport.data.gouv.fr 目录（818 个数据集） | 只有 BNLS（已用）、Indigo、Saemes 停车场；没有法兰西岛路边分区 |
+| 省级门户 92/93/94/78/91/95/77 | 本环境多数域名不通，或没有路边停车数据集（第 6 节） |
+| Levallois、Issy 等在 data.gouv.fr 的数据集 | 只有送货区/PMR/两轮车位，无收费范围 |
+| Overpass / Geofabrik | 本环境仍无法连接（`ws_closed_mid_exchange`）；OSM 靠 GitHub Actions；本地验证用 `scripts/datasources/osm_xml_roads.py` 转 OSM API 分块 |

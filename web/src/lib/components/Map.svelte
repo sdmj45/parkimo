@@ -34,7 +34,7 @@
 			if (l === 'street') (map.getSource('layer-street-line') as maplibregl.GeoJSONSource | undefined)?.setData(toLines(all));
 			if (l === 'street') (map.getSource('layer-street-poly') as maplibregl.GeoJSONSource | undefined)?.setData(toPolygons(all));
 			if (l === 'street') {
-				const n = map.getZoom() < 16 ? -1 : all.filter((f) => f.x >= b.getWest() && f.x <= b.getEast() && f.y >= b.getSouth() && f.y <= b.getNorth()).length;
+				const n = map.getZoom() < 16 ? -1 : all.filter((f) => !f.i && f.x >= b.getWest() && f.x <= b.getEast() && f.y >= b.getSouth() && f.y <= b.getNorth()).length;
 				const c = map.getCenter();
 				onstreetcount?.(n, [c.lat, c.lng]);
 			}
@@ -108,10 +108,16 @@
 			bindClusterZoom(map!, 'places');
 			// 路边停车路段（放大后画线）：绿=免费，橙=收费，灰=待核实
 			map!.addSource('layer-street-line', { type: 'geojson', data: toLines([]) });
-			map!.addLayer({ id: 'layer-street-line', type: 'line', source: 'layer-street-line', minzoom: STREET_LINE_ZOOM,
+			map!.addLayer({ id: 'layer-street-line', type: 'line', source: 'layer-street-line', minzoom: STREET_LINE_ZOOM, filter: ['!', ['has', 'i']],
 				layout: { visibility: activeLayers.includes('street') ? 'visible' : 'none', 'line-cap': 'round' },
 				paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4, 18, 8], 'line-opacity': 0.85,
 					'line-color': ['match', ['get', 'f'], 'free', STREET_COLOR.free, 'paid', STREET_COLOR.paid, STREET_COLOR.unknown] } }, 'places-clusters');
+			// 推断层：市镇有收费区范围数据时，收费区外的居住类道路（≥16 级）画浅色虚线，"可能免费，待核实"
+			map!.addLayer({ id: 'layer-street-infer', type: 'line', source: 'layer-street-line', minzoom: 16, filter: ['has', 'i'],
+				layout: { visibility: activeLayers.includes('street') ? 'visible' : 'none', 'line-cap': 'butt' },
+				paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 16, 3, 19, 6], 'line-opacity': 0.9, 'line-color': STREET_COLOR.infer, 'line-dasharray': [2, 2] } }, 'places-clusters');
+			map!.addLayer({ id: 'layer-street-infer-hit', type: 'line', source: 'layer-street-line', minzoom: 16, filter: ['has', 'i'], layout: { visibility: activeLayers.includes('street') ? 'visible' : 'none' }, paint: { 'line-width': 24, 'line-opacity': 0.01, 'line-color': '#000' } }, 'places-clusters');
+			for (const id of ['layer-street-infer', 'layer-street-infer-hit']) map!.on('click', id, (e) => { const f = e.features?.[0]; if (f) { e.originalEvent.cancelBubble = true; onlayerselect?.('street', f.properties as unknown as LayerFeature, f.geometry); } });
 			// 路边停车面（parking=lane/street_side 的面）：放大后画彩色多边形，样式与线段一致
 			map!.addSource('layer-street-poly', { type: 'geojson', data: toPolygons([]) });
 			const sc = ['match', ['get', 'f'], 'free', STREET_COLOR.free, 'paid', STREET_COLOR.paid, STREET_COLOR.unknown] as maplibregl.ExpressionSpecification;
@@ -122,7 +128,7 @@
 			map!.on('mouseenter', 'layer-street-poly', () => (map!.getCanvas().style.cursor = 'pointer'));
 			map!.on('mouseleave', 'layer-street-poly', () => (map!.getCanvas().style.cursor = ''));
 			// 透明的粗线专门接收点击（手指点不准细线）
-			map!.addLayer({ id: 'layer-street-line-hit', type: 'line', source: 'layer-street-line', minzoom: STREET_LINE_ZOOM, layout: { visibility: vis, 'line-cap': 'round' }, paint: { 'line-width': 28, 'line-opacity': 0.01, 'line-color': '#000' } }, 'places-clusters');
+			map!.addLayer({ id: 'layer-street-line-hit', type: 'line', source: 'layer-street-line', minzoom: STREET_LINE_ZOOM, filter: ['!', ['has', 'i']], layout: { visibility: vis, 'line-cap': 'round' }, paint: { 'line-width': 28, 'line-opacity': 0.01, 'line-color': '#000' } }, 'places-clusters');
 			map!.addLayer({ id: 'layer-street-poly-hit', type: 'line', source: 'layer-street-poly', minzoom: STREET_LINE_ZOOM, layout: { visibility: vis }, paint: { 'line-width': 20, 'line-opacity': 0.01, 'line-color': '#000' } }, 'places-clusters');
 			for (const id of ['layer-street-line-hit', 'layer-street-poly-hit']) {
 				map!.on('click', id, (e) => { const f = e.features?.[0]; if (f) { e.originalEvent.cancelBubble = true; onlayerselect?.('street', f.properties as unknown as LayerFeature, f.geometry); } });
@@ -161,7 +167,7 @@
 			// 点在空白处：通知页面收起面板/卡片
 			map!.on('click', (e) => {
 				const box: [maplibregl.PointLike, maplibregl.PointLike] = [[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]];
-				const ids = ['places', 'places-clusters', 'layer-street-line-hit', 'layer-street-poly', 'layer-street-poly-hit', 'layer-street-pt', ...LAYERS.map((l) => 'layer-' + l)].filter((i) => map!.getLayer(i));
+				const ids = ['places', 'places-clusters', 'layer-street-infer', 'layer-street-infer-hit', 'layer-street-line-hit', 'layer-street-poly', 'layer-street-poly-hit', 'layer-street-pt', ...LAYERS.map((l) => 'layer-' + l)].filter((i) => map!.getLayer(i));
 				if (!map!.queryRenderedFeatures(box, { layers: ids }).length) onbackground?.();
 			});
 			map!.on('click', 'places', (e) => { const id = e.features?.[0]?.properties?.id; if (id) onselect(id); });
@@ -183,7 +189,7 @@
 		const act = activeLayers; // 先读取以建立依赖
 		if (!map || !ready) return;
 		for (const l of LAYERS) if (map.getLayer('layer-' + l)) map.setLayoutProperty('layer-' + l, 'visibility', act.includes(l) ? 'visible' : 'none');
-		for (const id of ['layer-street-line', 'layer-street-line-hit', 'layer-street-pt', 'layer-street-poly', 'layer-street-poly-line', 'layer-street-poly-hit']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', act.includes('street') ? 'visible' : 'none');
+		for (const id of ['layer-street-line', 'layer-street-infer', 'layer-street-infer-hit', 'layer-street-line-hit', 'layer-street-pt', 'layer-street-poly', 'layer-street-poly-line', 'layer-street-poly-hit']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', act.includes('street') ? 'visible' : 'none');
 		refreshLayers();
 	});
 	let destMarker: maplibregl.Marker | undefined;
