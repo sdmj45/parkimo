@@ -59,6 +59,20 @@ def center(g):
     walk(g["coordinates"])
     return sum(p[1] for p in pts) / len(pts), sum(p[0] for p in pts) / len(pts)
 
+def outer_ring(g):
+    """Polygon / MultiPolygon（取面积最大的一块）→ 简化后的外环 [[lon,lat],...]；少于 3 个点或过大(>2 km 跨度，疑似错误)返回 None。"""
+    if g["type"] == "Polygon": rings = [g["coordinates"][0]]
+    elif g["type"] == "MultiPolygon": rings = [pl[0] for pl in g["coordinates"]]
+    else: return None
+    def area(r): return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(r, r[1:] + r[:1]))) / 2
+    r = max(rings, key=area)
+    pts = [[round(c[0], 5), round(c[1], 5)] for c in r[:-1] if len(c) >= 2] if r and r[0] == r[-1] else [[round(c[0], 5), round(c[1], 5)] for c in r]
+    if len(pts) > 3: pts = simplify(pts + [pts[0]])[:-1]
+    if len(pts) < 3: return None
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    if (max(xs) - min(xs)) * 73000 > 2000 or (max(ys) - min(ys)) * 111000 > 2000: return None
+    return pts
+
 def side_info(t):
     """返回 (停车的侧, 类型集合, 收费状态集合, 条件集合)；全部为 no 时返回 None。"""
     sides, kinds, fees, conds = [], set(), set(), set()
@@ -84,6 +98,8 @@ def feature(f):
     if t.get("amenity") == "parking":
         if t.get("parking") not in KERB or t.get("access") in ("private", "no"): return None
         la, lo = center(g)
+        ring = outer_ring(g)
+        if ring: d["pg"] = ring  # 面的外轮廓，前端放大后画多边形（lane/street_side 面只显示成一个点太不直观）
         d.update(p=t["parking"], k=t.get("capacity"), f=FEE.get(t.get("fee")), r=COND.get(t.get("parking:condition")))
     else:
         info = side_info(t)

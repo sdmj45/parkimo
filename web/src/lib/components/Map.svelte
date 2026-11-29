@@ -11,7 +11,7 @@
 	import { BASEMAP_STYLE_URL, MAP_CENTER, PMTILES_URL } from '$lib/config';
 	import type { Place } from '$lib/places';
 	import { addParkingIcons, addPlaceLayers, bindClusterZoom, feeOf, kindOf, setSelected } from '$lib/mapIcons';
-	import { LAYERS, LAYER_COLOR, LAYER_MIN_ZOOM, STREET_LINE_ZOOM, STREET_COLOR, cellsFor, loadCell, toGeoJSON, toLines, type LayerName, type LayerFeature } from '$lib/layers';
+	import { LAYERS, LAYER_COLOR, LAYER_MIN_ZOOM, STREET_LINE_ZOOM, STREET_COLOR, cellsFor, loadCell, toGeoJSON, toLines, toPolygons, type LayerName, type LayerFeature } from '$lib/layers';
 
 	let { items, selectedId = null, onselect, activeLayers = [], satellite = false, onlayerselect, onzoom, onbounds, dest = null, me = null, follow = false, onunfollow }: { me?: [number, number] | null; follow?: boolean; onunfollow?: () => void; dest?: [number, number] | null; items: Place[]; selectedId?: string | null; onselect: (id: string) => void; activeLayers?: LayerName[]; satellite?: boolean; onlayerselect?: (layer: LayerName, f: LayerFeature) => void; onzoom?: (z: number) => void; onbounds?: (b: [number, number, number, number], zoom: number) => void } = $props();
 	let ready = false;
@@ -30,6 +30,7 @@
 			const all = [...loaded[l].values()];
 			(map.getSource('layer-' + l) as maplibregl.GeoJSONSource | undefined)?.setData(toGeoJSON(all));
 			if (l === 'street') (map.getSource('layer-street-line') as maplibregl.GeoJSONSource | undefined)?.setData(toLines(all));
+			if (l === 'street') (map.getSource('layer-street-poly') as maplibregl.GeoJSONSource | undefined)?.setData(toPolygons(all));
 		}
 	}
 	// 隐藏底图自带的停车 POI（蓝色方块 P）：它们不可点击，容易和我们自己的数据混淆
@@ -83,6 +84,15 @@
 				layout: { visibility: activeLayers.includes('street') ? 'visible' : 'none', 'line-cap': 'round' },
 				paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4, 18, 8], 'line-opacity': 0.85,
 					'line-color': ['match', ['get', 'f'], 'free', STREET_COLOR.free, 'paid', STREET_COLOR.paid, STREET_COLOR.unknown] } }, 'places-clusters');
+			// 路边停车面（parking=lane/street_side 的面）：放大后画彩色多边形，样式与线段一致
+			map!.addSource('layer-street-poly', { type: 'geojson', data: toPolygons([]) });
+			const sc = ['match', ['get', 'f'], 'free', STREET_COLOR.free, 'paid', STREET_COLOR.paid, STREET_COLOR.unknown] as maplibregl.ExpressionSpecification;
+			const vis = activeLayers.includes('street') ? 'visible' : 'none';
+			map!.addLayer({ id: 'layer-street-poly', type: 'fill', source: 'layer-street-poly', minzoom: STREET_LINE_ZOOM, layout: { visibility: vis }, paint: { 'fill-color': sc, 'fill-opacity': 0.4 } }, 'places-clusters');
+			map!.addLayer({ id: 'layer-street-poly-line', type: 'line', source: 'layer-street-poly', minzoom: STREET_LINE_ZOOM, layout: { visibility: vis }, paint: { 'line-color': sc, 'line-width': 2, 'line-opacity': 0.9 } }, 'places-clusters');
+			map!.on('click', 'layer-street-poly', (e) => { const f = e.features?.[0]; if (f) { e.originalEvent.cancelBubble = true; onlayerselect?.('street', f.properties as unknown as LayerFeature); } });
+			map!.on('mouseenter', 'layer-street-poly', () => (map!.getCanvas().style.cursor = 'pointer'));
+			map!.on('mouseleave', 'layer-street-poly', () => (map!.getCanvas().style.cursor = ''));
 			map!.on('click', 'layer-street-line', (e) => { const f = e.features?.[0]; if (f) { e.originalEvent.cancelBubble = true; onlayerselect?.('street', f.properties as unknown as LayerFeature); } });
 			map!.on('mouseenter', 'layer-street-line', () => (map!.getCanvas().style.cursor = 'pointer'));
 			map!.on('mouseleave', 'layer-street-line', () => (map!.getCanvas().style.cursor = ''));
@@ -124,7 +134,7 @@
 		const act = activeLayers; // 先读取以建立依赖
 		if (!map || !ready) return;
 		for (const l of LAYERS) if (map.getLayer('layer-' + l)) map.setLayoutProperty('layer-' + l, 'visibility', act.includes(l) ? 'visible' : 'none');
-		for (const id of ['layer-street-line', 'layer-street-pt']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', act.includes('street') ? 'visible' : 'none');
+		for (const id of ['layer-street-line', 'layer-street-pt', 'layer-street-poly', 'layer-street-poly-line']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', act.includes('street') ? 'visible' : 'none');
 		refreshLayers();
 	});
 	let destMarker: maplibregl.Marker | undefined;
