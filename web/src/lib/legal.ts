@@ -21,7 +21,7 @@ export const LEGAL: Record<Lang, LegalDoc> = {
 			] },
 			{ h: 'Licence et attribution des données', p: [
 				'Les données propres au site et les contributions des utilisateurs sont publiées sous licence ODbL 1.0 (Open Database License). En envoyant un signalement, vous acceptez qu’il soit réutilisé sous cette licence.',
-				'Données OpenStreetMap © les contributeurs d’OpenStreetMap, licence ODbL — openstreetmap.org/copyright. Fond de carte : OpenFreeMap / OpenMapTiles / OpenStreetMap ; imagerie satellite : © Esri, Maxar, Earthstar Geographics et la communauté GIS User Community ; photos de rue : Mapillary (CC BY-SA).',
+				'Données OpenStreetMap © les contributeurs d’OpenStreetMap, licence ODbL — openstreetmap.org/copyright. Fond de carte : OpenFreeMap / OpenMapTiles / OpenStreetMap ; imagerie satellite : © Esri, Maxar, Earthstar Geographics et la communauté GIS User Community ; photos de rue : Mapillary (CC BY-SA). Recherche de lieux : Photon (Komoot, données OpenStreetMap) ; recherche d’adresses : Base Adresse Nationale.',
 				'Autres sources (licence selon le jeu de données : Licence Ouverte Etalab ou ODbL) : Ville de Paris (opendata.paris.fr), Île-de-France Mobilités (data.iledefrance-mobilites.fr), data.gouv.fr / transport.data.gouv.fr (BNLS, Saemes, Indigo), et pages publiques des exploitants citées sur chaque fiche.',
 				'Chaque fiche indique ses sources et un niveau de fiabilité. Quand une information est incertaine, le site affiche « Pas de données » ou « À vérifier » plutôt qu’une estimation.'
 			] },
@@ -53,7 +53,7 @@ export const LEGAL: Record<Lang, LegalDoc> = {
 			] },
 			{ h: 'Data licence and attribution', p: [
 				'The site’s own data and user contributions are published under the ODbL 1.0 (Open Database License). By submitting a report you agree it may be reused under this licence.',
-				'Contains OpenStreetMap data © OpenStreetMap contributors, ODbL — openstreetmap.org/copyright. Base map: OpenFreeMap / OpenMapTiles / OpenStreetMap; satellite imagery: © Esri, Maxar, Earthstar Geographics and the GIS User Community; street photos: Mapillary (CC BY-SA).',
+				'Contains OpenStreetMap data © OpenStreetMap contributors, ODbL — openstreetmap.org/copyright. Base map: OpenFreeMap / OpenMapTiles / OpenStreetMap; satellite imagery: © Esri, Maxar, Earthstar Geographics and the GIS User Community; street photos: Mapillary (CC BY-SA). Place search: Photon (Komoot, OpenStreetMap data); address search: Base Adresse Nationale.',
 				'Other sources (licence depends on the dataset: Licence Ouverte Etalab or ODbL): City of Paris (opendata.paris.fr), Île-de-France Mobilités (data.iledefrance-mobilites.fr), data.gouv.fr / transport.data.gouv.fr (BNLS, Saemes, Indigo), and the operators’ public pages cited on each place.',
 				'Each place shows its sources and a confidence level. When information is uncertain the site shows “No data” or “To be verified” rather than a guess.'
 			] },
@@ -85,7 +85,7 @@ export const LEGAL: Record<Lang, LegalDoc> = {
 			] },
 			{ h: '数据许可与署名', p: [
 				'本站自有数据和用户提交的内容采用 ODbL 1.0（开放数据库许可）发布。提交反馈即表示你同意其按该许可被再使用。',
-				'包含 OpenStreetMap 数据 © OpenStreetMap 贡献者，ODbL 许可 — openstreetmap.org/copyright。底图：OpenFreeMap / OpenMapTiles / OpenStreetMap；卫星影像：© Esri、Maxar、Earthstar Geographics 及 GIS User Community；街景照片：Mapillary（CC BY-SA）。',
+				'包含 OpenStreetMap 数据 © OpenStreetMap 贡献者，ODbL 许可 — openstreetmap.org/copyright。底图：OpenFreeMap / OpenMapTiles / OpenStreetMap；卫星影像：© Esri、Maxar、Earthstar Geographics 及 GIS User Community；街景照片：Mapillary（CC BY-SA）。地点搜索：Photon（Komoot，OpenStreetMap 数据）；地址搜索：法国国家地址库（BAN）。',
 				'其他来源（许可视数据集而定：Etalab 开放许可或 ODbL）：巴黎市开放数据（opendata.paris.fr）、法兰西岛交通局（data.iledefrance-mobilites.fr）、data.gouv.fr / transport.data.gouv.fr（BNLS、Saemes、Indigo），以及各地点页面所列的运营方公开页面。',
 				'每个地点都标明来源和置信度。信息不确定时，本站显示“暂无数据”或“待核实”，不做猜测。'
 			] },

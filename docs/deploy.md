@@ -43,6 +43,7 @@
 
 ## 按目的地找停车场（BAN 地址搜索 + 可选"不绕路"排序）
 - 地址提示用法国政府 BAN（api-adresse.data.gouv.fr），免费、无需密钥，无需配置。搜到地址后列出 1 km 内的停车场，按步行距离排序，可筛"现在免费 / 现在开放"，每项带导航按钮。
+- 搜索框三路合并：已加载的停车场名称、地点/商户（Photon，photon.komoot.io，基于 OSM，免费、无需密钥，支持拼写容错，限法国，输入防抖 250 ms；浏览器自动带 Referer）、地址（BAN）。最近 8 次选择存在浏览器 localStorage（`recentSearches`），可单条删除或全部清空。
 - **"不绕路"排序（可选）**：以用户当前位置为起点，按"开车时间 + 步行时间"最短排序，由 `/api/route-rank` 调用 OpenRouteService matrix（一次请求算完所有候选）。
   1. 到 <https://openrouteservice.org/dev/#/signup> 注册，Dashboard → Request a token（类型 Free），复制密钥。
   2. GitHub 仓库 Settings → Secrets → Actions 新建 Secret `ORS_API_KEY`，重新运行部署（工作流会同步到 Pages）。
