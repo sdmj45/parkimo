@@ -27,5 +27,7 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: A
 	await env.DB.prepare('UPDATE feedback SET status = ? WHERE id = ?').bind(String(b.status), id).run();
 	// 只在 new → accepted 时触发一次，避免重复开 PR
 	const github = b.status === 'accepted' && row.status !== 'accepted' ? await dispatchCorrection(env, row, cleanPatch(b.patch)) : 'skipped';
+	// 触发失败时把状态还原，管理员才能再次批准重试（否则会卡在 accepted 且没有 PR）
+	if (github === 'failed') await env.DB.prepare('UPDATE feedback SET status = ? WHERE id = ?').bind(row.status, id).run();
 	return json({ ok: true, github });
 };

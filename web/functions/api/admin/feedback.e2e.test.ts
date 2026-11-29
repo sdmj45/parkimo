@@ -54,4 +54,17 @@ describe('纠错闭环（本地 D1）', () => {
 		expect(calls.length).toBe(before);
 		expect((await post({ DB }, { id: 9999, status: 'accepted' })).status).toBe(404);
 	});
+	it('dispatch 失败时还原状态，可重试', async () => {
+		await DB.prepare("INSERT INTO feedback (place_id, kind, message) VALUES ('p4','other','retry me')").run();
+		const id = (await DB.prepare("SELECT id FROM feedback WHERE place_id='p4'").first()).id;
+		const env = { DB, GITHUB_TOKEN: 't', GITHUB_REPO: 'o/r' };
+		const orig = globalThis.fetch;
+		vi.stubGlobal('fetch', async () => new Response(null, { status: 500 }));
+		expect(((await (await post(env, { id, status: 'accepted' })).json()) as any).github).toBe('failed');
+		expect((await DB.prepare('SELECT status FROM feedback WHERE id=?').bind(id).first()).status).toBe('new');
+		vi.stubGlobal('fetch', async () => { throw new Error('network'); });
+		expect(((await (await post(env, { id, status: 'accepted' })).json()) as any).github).toBe('failed');
+		vi.stubGlobal('fetch', orig);
+		expect(((await (await post(env, { id, status: 'accepted' })).json()) as any).github).toBe('sent');
+	});
 });

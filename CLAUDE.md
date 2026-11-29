@@ -35,7 +35,10 @@
 - 默认简体中文沟通，汇报简明。
 
 ## 文档索引
-- 暂无 `docs/`；建立后只列「文件名 — 一句话主题」，按需读取，不展开正文。
+- `docs/deploy.md` — 部署、环境变量、功能开关、法律页待填项
+- `docs/data-sources.md` / `data-quality.md` / `data-size.md` — 数据来源、质量报告、体积预案
+- `docs/quality.md` — 测试与 Lighthouse 记录；`docs/street-rules.md` — 路边规则
+- 按需读取，不展开正文。
 
 ## 压缩上下文时
 保留：已改文件列表、关键决策、测试结果、未完成事项。

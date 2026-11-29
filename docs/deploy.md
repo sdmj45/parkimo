@@ -59,6 +59,9 @@
 ## Cloudflare Web Analytics（可选）
 Cloudflare → Web Analytics 新建站点，把 token 设为构建变量 `VITE_CF_ANALYTICS_TOKEN`；不设置则不加载任何统计脚本。法律页已说明"如启用，仅用无 Cookie 的聚合统计"。
 
+### 错误监控
+不引入第三方 SDK。服务端（Pages Functions）错误在 Cloudflare 控制台 → Pages 项目 → Functions → Real-time logs 查看；前端暂无错误上报（需要时再加，默认关闭）。
+
 ## Google Search Console
 部署后用"网址前缀"验证站点，提交 `https://<站点>/sitemap.xml`。若选 HTML 标签验证，把 meta 标签加到 `Seo.svelte`；若用 DNS 验证则无需改代码。
 
@@ -109,3 +112,11 @@ Cloudflare → Web Analytics 新建站点，把 token 设为构建变量 `VITE_C
 4. 审核：上传后是"待审核"，在 `/admin` 页面底部"照片审核"里预览并通过后才公开；拒绝会同时删除 R2 里的文件（不可恢复）。
 
 限制与安全：每张 ≤3 MB；只收 JPEG/PNG/WebP，按文件头判断而不是客户端声明的类型；每人每天最多 5 张；每个地点最多展示 8 张；对外只提供已通过的图片，响应带 `nosniff` 和 `default-src 'none'`。隐私：浏览器上传前用 canvas 重新编码，去掉 EXIF（含 GPS）并把长边缩到 2048 px；服务端再检查一遍，带 EXIF/XMP/IPTC 的文件直接拒绝（422）。没有服务端缩图（Workers 里没有图像库）。
+
+## 法律页需要你填写的内容（`web/src/lib/legal.ts`，三语草稿已写好）
+上线前搜索 `[` / `【` 占位符并补全：
+- 运营方身份（法语 "Éditeur"，按法国法律，非商业个人站也需提供姓名/地址或托管方代持信息）。
+- 出版负责人姓名（"Directeur de la publication"）。
+- 适用法律后的"消费者调解员 / 管辖法院"（如需要）。
+- 联系邮箱：设置 `CONTACT_EMAIL`，法律页自动显示；删除账号/内容的请求也走这个邮箱。
+- 草稿涵盖：运营方、RGPD、数据许可、托管方（Cloudflare）、账号/评价/照片、本地存储与 Cookie、使用条款（CGU）、免责声明。草稿不是法律意见，正式上线前建议人工审阅。
