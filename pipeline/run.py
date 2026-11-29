@@ -103,6 +103,8 @@ def main():
         if done >= a.limit or time.time() - t0 > a.max_minutes * 60: break
         try:
             process(st, llm, c); done += 1
+        except cf.R2Full as e:
+            print(f"{e}，已停止（调大 R2_MAX_BYTES 或清理后再跑）。"); break
         except QuotaExhausted as e:
             print(f"免费额度用完或不足（{e}），今天到此为止。"); break
         except Exception as e:
