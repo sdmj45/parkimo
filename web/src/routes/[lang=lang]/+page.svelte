@@ -9,6 +9,7 @@
 	import { FEE_COLOR, nowStatus, type Place } from '$lib/places';
 	import { placesIn, PLACES_MIN_ZOOM } from '$lib/placeTiles';
 	import { t, type Lang } from '$lib/i18n';
+	import Legend from '$lib/components/Legend.svelte';
 	import { LAYERS, LAYER_COLOR, LAYER_MIN_ZOOM, type LayerName, type LayerFeature } from '$lib/layers';
 
 	const lang = $derived(page.params.lang as Lang);
@@ -44,6 +45,7 @@
 <Seo {lang} jsonld={{ '@context': 'https://schema.org', '@type': 'WebSite', name: siteName(lang), inLanguage: lang }} path="" title={siteName(lang)} description={t(lang, 'tagline')} />
 {#if MapView}<MapView {items} {onbounds} {selectedId} onselect={(id) => { selectedId = id; lsel = null; }} activeLayers={active} onzoom={(z) => (zoom = z)} onlayerselect={(layer, f) => { lsel = { layer, f }; selectedId = null; }} />{/if}
 
+<Legend {lang} />
 <div class="panel">
 	<div class="filters">
 		<button class:on={type === 'all'} onclick={() => (type = 'all')}>{t(lang, 'all')}</button>
