@@ -1,0 +1,57 @@
+// 目的地搜索：BAN 地址提示（法国政府，免费、无需密钥）+ 附近停车场排序。
+import { nowStatus, type Place } from './places';
+
+export type Addr = { label: string; lat: number; lon: number };
+export type Ranked = { place: Place; distM: number; walkMin: number; driveMin: number | null; total: number | null };
+
+export const RADIUS_M = 1000;
+const WALK_M_PER_MIN = 80; // 约 4.8 km/h
+const DETOUR = 1.3; // 直线距离 → 步行路程的经验系数
+
+export function distM(a: [number, number], b: [number, number]): number {
+	const r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r;
+	const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) ** 2;
+	return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+export const walkMin = (m: number) => Math.max(1, Math.round((m * DETOUR) / WALK_M_PER_MIN));
+
+/** 以目的地为中心 RADIUS_M 内的停车场，按直线距离升序 */
+export function nearby(dest: [number, number], places: Place[], opts: { freeNow?: boolean; open?: boolean } = {}, at = new Date(), limit = 8): Ranked[] {
+	return places
+		.filter((p) => {
+			if (!opts.freeNow && !opts.open) return true;
+			const s = nowStatus(p, at);
+			return opts.freeNow ? s === 'free' : s !== 'closed';
+		})
+		.map((p) => { const d = distM(dest, [p.lat, p.lon]); return { place: p, distM: d, walkMin: walkMin(d), driveMin: null, total: null } as Ranked; })
+		.filter((r) => r.distM <= RADIUS_M)
+		.sort((a, b) => a.distM - b.distM)
+		.slice(0, limit);
+}
+
+/** 用开车时间（分钟，与 list 同序）重排：开车 + 步行总时间最短在前；无效数据一律保持按距离排序 */
+export function withDrive(list: Ranked[], drive: (number | null)[] | null | undefined): Ranked[] {
+	if (!drive || drive.length !== list.length || drive.some((m) => typeof m !== 'number')) return list;
+	return list.map((r, i) => ({ ...r, driveMin: drive[i]!, total: drive[i]! + r.walkMin })).sort((a, b) => a.total! - b.total! || a.distM - b.distM);
+}
+
+export async function suggest(q: string, f: typeof fetch = fetch, signal?: AbortSignal): Promise<Addr[]> {
+	if (q.trim().length < 3) return [];
+	try {
+		const r = await f(`https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(q.trim())}&limit=5&autocomplete=1`, { signal });
+		if (!r.ok) return [];
+		const j = (await r.json()) as { features?: { geometry: { coordinates: [number, number] }; properties: { label: string } }[] };
+		return (j.features ?? []).map((x) => ({ label: x.properties.label, lon: x.geometry.coordinates[0], lat: x.geometry.coordinates[1] }));
+	} catch { return []; }
+}
+
+/** 向服务端要开车时间；任何失败都返回 null（静默） */
+export async function fetchDrive(origin: [number, number], list: Ranked[], f: typeof fetch = fetch): Promise<(number | null)[] | null> {
+	if (!list.length) return null;
+	try {
+		const r = await f('/api/route-rank', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ o: origin, c: list.map((x) => [x.place.lat, x.place.lon]) }), signal: AbortSignal.timeout(5000) });
+		if (!r.ok) return null;
+		const m = ((await r.json()) as { minutes?: unknown }).minutes;
+		return Array.isArray(m) ? (m as (number | null)[]) : null;
+	} catch { return null; }
+}
