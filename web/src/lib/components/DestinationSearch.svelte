@@ -2,7 +2,8 @@
 	import { t, type Lang } from '$lib/i18n';
 	import { FEE_COLOR, nowStatus, type Place } from '$lib/places';
 	import { placesIn } from '$lib/placeTiles';
-	import { RADIUS_M, distM, fetchDrive, nearby, withDrive, type Ranked } from '$lib/destination';
+	import { RADIUS_M, distM, fetchDrive, nearby, withDrive, nearbyStreets, nearestStreetName, streetGeometry, type Ranked, type StreetFeat, type StreetHit } from '$lib/destination';
+	import { cellsFor, loadCell } from '$lib/layers';
 	import { suggestAll, addRecent, loadRecent, removeRecent, clearRecent, type Hit } from '$lib/search';
 	import { navUrl, defaultApp, type NavApp } from '$lib/nav';
 	import { placeTitle } from '$lib/placeName';
@@ -10,7 +11,7 @@
 	let app = $state<NavApp>('google');
 	onMount(() => (app = defaultApp()));
 
-	let { lang, me = null, showList = true, freeNow = false, openNow = false, known = [], onopen, onDest, onPlaces, onPick, children }: { known?: Place[]; children?: import('svelte').Snippet; freeNow?: boolean; openNow?: boolean; lang: Lang; me?: [number, number] | null; showList?: boolean; onopen?: () => void; onDest: (d: [number, number] | null) => void; onPlaces: (p: Place[]) => void; onPick: (id: string) => void } = $props();
+	let { lang, me = null, showList = true, freeNow = false, openNow = false, known = [], streetOn = false, onStreet, onopen, onDest, onPlaces, onPick, children }: { streetOn?: boolean; onStreet?: (f: StreetFeat, geom: ReturnType<typeof streetGeometry>) => void; known?: Place[]; children?: import('svelte').Snippet; freeNow?: boolean; openNow?: boolean; lang: Lang; me?: [number, number] | null; showList?: boolean; onopen?: () => void; onDest: (d: [number, number] | null) => void; onPlaces: (p: Place[]) => void; onPick: (id: string) => void } = $props();
 	let q = $state('');
 	let sugg = $state<Hit[]>([]);
 	let recent = $state<Hit[]>([]);
@@ -23,6 +24,20 @@
 	let all: Place[] = [];
 	let drive: (number | null)[] | null = null; // 与"距离排序后的候选"同序
 	let base: Ranked[] = [];
+	let streetAll = $state<StreetFeat[]>([]);
+	let streetRes = $state<StreetHit[]>([]);
+	let streetOnly = $state(false);
+	let stSeq = 0;
+	// 加载目的地周围的路边路段分块（列表里的路边项，以及给无名停车场补街道名）
+	async function loadStreets(c: [number, number]) {
+		const my = ++stSeq, d = RADIUS_M / 111000;
+		const keys = await cellsFor('street', [c[1] - d * 1.6, c[0] - d, c[1] + d * 1.6, c[0] + d]);
+		const lists = await Promise.all(keys.map((k) => loadCell('street', k)));
+		if (my !== stSeq) return;
+		streetAll = lists.flat() as unknown as StreetFeat[];
+		recompute();
+	}
+	const titleOf = (p: Place) => placeTitle(p, lang, nearestStreetName([p.lat, p.lon], streetAll));
 
 	let inputEl: HTMLInputElement | undefined;
 	// 回车/键盘搜索键：等建议出来后自动选第一条，并收起键盘
@@ -51,7 +66,7 @@
 		inputEl?.blur();
 		recent = addRecent(a);
 		q = a.label; sugg = []; seq++; busy = true; nearMe = false; onopen?.();
-		dest = [a.lat, a.lon]; onDest(dest);
+		dest = [a.lat, a.lon]; onDest(dest); loadStreets(dest);
 		const d = RADIUS_M / 111000;
 		all = await placesIn([a.lon - d * 1.6, a.lat - d, a.lon + d * 1.6, a.lat + d]);
 		onPlaces(all);
@@ -72,20 +87,21 @@
 		if (!p) { if (nearMe) { nearMe = false; dest = null; results = null; all = []; lastMe = null; } return; }
 		if (q && !nearMe) return; // 用户正在查目的地，不打断
 		if (lastMe && distM(lastMe, p) < 150) return;
-		lastMe = p; nearMe = true; dest = p;
+		lastMe = p; nearMe = true; dest = p; loadStreets(p);
 		const my = ++meSeq, d = RADIUS_M / 111000;
 		placesIn([p[1] - d * 1.6, p[0] - d, p[1] + d * 1.6, p[0] + d]).then((l) => { if (my !== meSeq || !nearMe) return; all = l; onPlaces(l); drive = null; recompute(); });
 	});
 	function recompute() {
 		if (!dest) return;
+		streetRes = streetOn ? nearbyStreets(dest, streetAll, { freeOnly: freeNow, limit: 8 }) : [];
 		const first = nearby(dest, all, { freeNow, open: openNow });
 		base = first;
 		results = withDrive(first, drive && drive.length === first.length ? drive : null);
 	}
 	// 筛选条件变化后候选集会变，开车时间不再对应，丢弃后保持距离排序
-	$effect(() => { freeNow; openNow; refilter(); });
+	$effect(() => { freeNow; openNow; streetOn; refilter(); });
 	function refilter() { drive = null; recompute(); }
-	function clear() { nearMe = false; lastMe = null; q = ''; sugg = []; results = null; dest = null; drive = null; seq++; onDest(null); }
+	function clear() { streetAll = []; streetRes = []; nearMe = false; lastMe = null; q = ''; sugg = []; results = null; dest = null; drive = null; seq++; onDest(null); }
 </script>
 
 <div class="dest">
@@ -102,13 +118,24 @@
 	{#if showList}{@render children?.()}{/if}
 	{#if results && showList}
 		{#if nearMe}<div class="sub"><strong>{t(lang, 'nearMe')}</strong></div>{/if}
-		{#if !results.length}<div class="sub">{busy ? '…' : t(lang, 'destNone')}</div>{/if}
+		{#if streetOn}<label class="only"><input type="checkbox" bind:checked={streetOnly} /> {t(lang, 'streetOnly')}</label>{/if}
+		{#if !results.length && !streetRes.length}<div class="sub">{busy ? '…' : t(lang, 'destNone')}</div>{/if}
 		<ul class="res">
-			{#each results as r}
+			{#each streetRes as h (h.f.id)}
+				{@const fee = h.f.f === 'paid' ? 'paid' : h.f.f === 'free' ? 'free' : 'unknown'}
+				<li>
+					<button class="pick" onclick={() => onStreet?.(h.f, streetGeometry(h.f))}>
+						<strong>{t(lang, 'streetShort')} · {h.f.a ?? t(lang, 'noData')}</strong>
+						<span class="badge" style="background:{h.f.i ? '#16a34a' : FEE_COLOR[fee]}">{h.f.i ? t(lang, 'inferBadge') : h.f.pt ? t(lang, 'paidPartialShort') : t(lang, fee)}</span>
+						<span class="sub">{t(lang, 'walkMin').replace('{n}', String(h.walkMin))} · {Math.round(h.distM / 10) * 10} m</span>
+					</button>
+				</li>
+			{/each}
+			{#each streetOn && streetOnly ? [] : results as r}
 				{@const s = nowStatus(r.place)}
 				<li>
 					<button class="pick" onclick={() => onPick(r.place.id)}>
-						<strong>{placeTitle(r.place, lang)}</strong>
+						<strong>{titleOf(r.place)}</strong>
 						<span class="badge" style="background:{FEE_COLOR[r.place.fee]}">{t(lang, r.place.fee)}</span>
 						<span class="sub">{t(lang, 'walkMin').replace('{n}', String(r.walkMin))} · {Math.round(r.distM / 10) * 10} m{#if r.total != null} · {t(lang, 'totalMin').replace('{n}', String(r.total))}{/if}{#if s === 'closed'} · {t(lang, 'now_closed')}{:else if s === 'free'} · {t(lang, 'now_free')}{/if}</span>
 					</button>
@@ -120,6 +147,7 @@
 </div>
 
 <style>
+	.only { display: block; font-size: 0.85rem; padding: 0.2rem 0.1rem; }
 	.ic { display: inline-block; width: 1.5rem; }
 	.rh { display: flex; justify-content: space-between; align-items: center; margin-top: 0.3rem; }
 	.lnk { border: 0; background: none; color: #1d4ed8; cursor: pointer; font: inherit; font-size: 0.85rem; }

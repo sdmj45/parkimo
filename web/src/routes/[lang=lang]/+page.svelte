@@ -158,7 +158,7 @@
 		</PlaceCard>
 	{/if}
 	<div class="bar">
-		<div class="grow"><DestinationSearch {lang} {me} known={places} showList={open} {freeNow} {openNow} onopen={() => { if (snap === 'peek') snap = 'half'; selectedId = null; lsel = null; }} onDest={(d) => (dest = d)} onPlaces={(l) => (loadedPlaces = { ...loadedPlaces, ...Object.fromEntries(l.map((p) => [p.id, p])) })} onPick={(id) => { selectedId = id; lsel = null; snap = 'peek'; }}>
+		<div class="grow"><DestinationSearch {lang} {me} known={places} streetOn={active.includes('street')} onStreet={(f, geom) => { lsel = { layer: 'street', f: f as unknown as LayerFeature, geom: geom as Geometry }; selectedId = null; snap = 'peek'; }} showList={open} {freeNow} {openNow} onopen={() => { if (snap === 'peek') snap = 'half'; selectedId = null; lsel = null; }} onDest={(d) => (dest = d)} onPlaces={(l) => (loadedPlaces = { ...loadedPlaces, ...Object.fromEntries(l.map((p) => [p.id, p])) })} onPick={(id) => { selectedId = id; lsel = null; snap = 'peek'; }}>
 			<div class="filters">
 				<div class="chips">
 					<button class:on={type === 'all'} onclick={() => (type = 'all')}>{t(lang, 'all')}</button>
