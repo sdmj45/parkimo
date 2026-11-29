@@ -21,7 +21,9 @@ def _call(method, path, body=None, raw=None, ctype="application/json", tries=4):
         except urllib.error.HTTPError as e:
             if e.code in (429, 500, 502, 503) and i < tries - 1:
                 time.sleep(2 + 3 * i); continue
-            raise RuntimeError(f"Cloudflare API {method} {path.split('?')[0].split('/')[-1]} → HTTP {e.code}") from None
+            try: errs = "; ".join(f"{x.get('code')} {x.get('message')}" for x in json.loads(e.read()).get("errors", []))[:200]
+            except Exception: errs = ""
+            raise RuntimeError(f"Cloudflare API {method} {path.split('?')[0].split('/')[-1]} → HTTP {e.code} {errs}".strip()) from None
         except (urllib.error.URLError, TimeoutError):
             if i < tries - 1: time.sleep(2 + 3 * i); continue
             raise RuntimeError("Cloudflare API 网络错误") from None
