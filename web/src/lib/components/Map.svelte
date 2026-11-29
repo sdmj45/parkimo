@@ -96,8 +96,9 @@
 	});
 
 	$effect(() => {
+		const data = geojson(items); // 先读取 items 以建立依赖（map 未就绪时可选链会跳过参数求值）
 		const src = map?.getSource('places') as maplibregl.GeoJSONSource | undefined;
-		src?.setData(geojson(items));
+		src?.setData(data);
 	});
 	$effect(() => {
 		const act = activeLayers; // 先读取以建立依赖
@@ -106,7 +107,8 @@
 		refreshLayers();
 	});
 	$effect(() => {
-		if (map?.getLayer('places')) map.setPaintProperty('places', 'circle-radius', ['case', ['==', ['get', 'id'], selectedId ?? ''], 11, 7]);
+		const sel = selectedId ?? '';
+		if (map?.getLayer('places')) map.setPaintProperty('places', 'circle-radius', ['case', ['==', ['get', 'id'], sel], 11, 7]);
 	});
 </script>
 
