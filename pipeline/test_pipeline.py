@@ -103,6 +103,10 @@ class T(unittest.TestCase):
         self.assertEqual(pick_flash(["models/gemini-4-flash-preview-x", "models/gemini-4-flash-lite"]), "gemini-4-flash-preview-x")
         self.assertIsNone(pick_flash(["models/gemini-3-pro"]))
 
+    def test_rank_gemma(self):
+        from llm import rank_gemma
+        self.assertEqual(rank_gemma(["models/gemma-3-27b-it", "models/gemma-4-26b-a4b-it", "models/gemma-4-31b-it", "models/gemini-3-flash"]), ["gemma-4-31b-it", "gemma-4-26b-a4b-it", "gemma-3-27b-it"])
+
     def test_quota(self):
         import llm; llm.LIMITS["gemini"] = 1
         l = LLM(self.st); l._count("gemini")
