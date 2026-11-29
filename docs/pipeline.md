@@ -28,7 +28,7 @@
 不要把 key 发到聊天里，直接填进 GitHub Secrets。
 
 ## 运行
-- Actions → "Parking rules pipeline" → Run workflow：`task=run`（处理市镇，可指定 `dept`、`limit`）、`task=migrate`（把 `data/street_orders/` 迁入 D1/R2）、`task=report`（只看进度和人工清单）。
+- Actions → "Parking rules pipeline" → Run workflow：`task=run`（处理市镇，可指定 `dept`、`limit`）、`task=migrate`（把手工转写的市长令 JSON 迁入 D1/R2；Antony 已于 2026-11-29 迁完，仓库里的旧文件已删除）、`task=report`（只看进度和人工清单）。
 - 本地试跑（不联网，用假数据）：`python3 pipeline/test_pipeline.py`；`PIPELINE_LOCAL=<目录>` 会改用本地 sqlite 和文件夹代替 D1/R2。
 
 ## 表

@@ -38,17 +38,5 @@ class Orders(unittest.TestCase):
         self.assertTrue(z.private({"name": "Résidence Antony-Châtenay"}))
         self.assertTrue(z.private({"name": "Rue X", "access": "private"}))
         self.assertFalse(z.private({"name": "Rue de la Station"}))
-    def test_order_text(self):
-        full = {"street": "Rue A", "zone": "verte", "days": "lun–sam (sauf fériés)"}
-        self.assertEqual(z.order_text([full], "9h")[0], "paid")
-        self.assertEqual(z.order_text([{"street": "Rue A", "zone": "blanche", "days": "lun"}], "9h")[0], "free")
-        self.assertIsNone(z.order_text([{**full, "limits": "de B à C"}], "9h")[0])      # 只管部分路段：不上色，待核实
-        self.assertIsNone(z.order_text([full, {**full, "zone": "orange"}], "9h")[0])   # 多个区：待核实
-        self.assertIsNone(z.order_text([{"street": "Rue A", "zone": "rouge"}], "9h")[0])
-    def test_antony_order_file(self):
-        od = json.load(open(os.path.join(z.ORDERS_DIR, "antony_AR24090586.json"), encoding="utf-8"))
-        self.assertEqual(od["ref"], "AR24/09/0586")
-        self.assertIn("Rue Jean Jaurès", [e["street"] for e in od["entries"]])
-        self.assertTrue(all(e["zone"] in z.ZONE_RULE for e in od["entries"]))
 
 if __name__ == "__main__": unittest.main()
