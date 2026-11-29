@@ -71,6 +71,9 @@
 		);
 	}
 	// 第一次拿到位置时展开附近列表；之后位置更新不再改变抽屉状态（否则用户收起后又会弹出）
+	let streetN = $state(-1);
+	let viewC = $state<[number, number]>([0, 0]);
+	let reporting = $state(false);
 	let nearShown = false;
 	$effect(() => { if (!me) nearShown = false; else if (!nearShown) { nearShown = true; snap = 'half'; } });
 	let dest = $state<[number, number] | null>(null);
@@ -87,7 +90,7 @@
 </script>
 
 <Seo {lang} jsonld={{ '@context': 'https://schema.org', '@type': 'WebSite', name: siteName(lang), inLanguage: lang }} path="" title={siteName(lang)} description={t(lang, 'tagline')} />
-{#if MapView}<MapView {items} {onbounds} {selectedId} onselect={(id) => { selectedId = id; lsel = null; snap = 'peek'; }} {focus} activeLayers={active} {satellite} {dest} {me} {follow} onunfollow={() => (follow = false)} onbackground={closeAll} onzoom={(z) => (zoom = z)} onlayerselect={(layer, f, geom) => { lsel = { layer, f, geom }; selectedId = null; snap = 'peek'; }} />{/if}
+{#if MapView}<MapView {items} {onbounds} {selectedId} onselect={(id) => { selectedId = id; lsel = null; snap = 'peek'; }} {focus} activeLayers={active} {satellite} {dest} {me} {follow} onunfollow={() => (follow = false)} onbackground={closeAll} onzoom={(z) => (zoom = z)} onstreetcount={(n, c) => { streetN = n; viewC = c; if (n !== 0) reporting = false; }} onlayerselect={(layer, f, geom) => { lsel = { layer, f, geom }; selectedId = null; snap = 'peek'; }} />{/if}
 
 <Legend {lang} />
 <div class="tools">
@@ -96,6 +99,14 @@
 </div>
 {#if locErr}<div class="err" role="status">{t(lang, 'locateDenied')}</div>{/if}
 {#if zoom < PLACES_MIN_ZOOM || (active.length && zoom < LAYER_MIN_ZOOM)}<div class="hint" role="status">{zoom < PLACES_MIN_ZOOM ? t(lang, 'zoomPlaces') : t(lang, 'zoomHint')}</div>{/if}
+
+{#if streetN === 0 && !lsel && !selectedId}
+	<div class="nodata" role="status">
+		<span>{t(lang, 'noStreetData')}</span>
+		<button onclick={() => (reporting = !reporting)}>{t(lang, 'reportHere')}</button>
+		{#if reporting}<FeedbackForm placeId={`loc:${viewC[0].toFixed(5)},${viewC[1].toFixed(5)}`} {lang} />{/if}
+	</div>
+{/if}
 
 <div class="sheet {snap}">
 	<div class="grab" role="button" tabindex="0" aria-label={t(lang, 'filters')} onpointerdown={dragStart} onpointerup={dragEnd} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && setOpen(!open)}><i></i></div>
@@ -145,6 +156,8 @@
 </div>
 
 <style>
+	.nodata { position: absolute; left: 50%; transform: translateX(-50%); bottom: 4.5rem; z-index: 5; max-width: min(92vw, 26rem); max-height: 60vh; overflow: auto; background: var(--bg, #fff); color: inherit; padding: .5rem .75rem; border-radius: .75rem; box-shadow: 0 2px 10px rgba(0,0,0,.25); font-size: .85rem; display: flex; flex-direction: column; gap: .4rem; }
+	.nodata button { align-self: flex-start; }
 	.tools { position: absolute; right: 0.5rem; top: 0.6rem; z-index: 3; display: flex; flex-direction: column; gap: 0.4rem; align-items: flex-end; }
 	.tools button { box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); min-height: 2.6rem; padding: 0.25rem 0.9rem; font-size: 0.95rem; }
 	.err, .hint { position: absolute; left: 5.5rem; right: 9rem; top: 0.6rem; z-index: 3; background: #fff; border-radius: 0.5rem; padding: 0.4rem 0.6rem; font-size: 0.85rem; color: #6b7280; box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); }
