@@ -12,7 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT = os.path.join(ROOT, "web/src/lib/data/places.json")
 NEAR_M, FAR_M = 15.0, 60.0
 GENERIC = {"", "parking", "parkings", "stationnement", "parking public", "parking prive", "car park", "garage"}
-STOP = {"parking", "stationnement", "de", "du", "des", "la", "le", "les", "l", "d", "et", "public", "gare", "car", "park"}
+STOP = {"parking", "stationnement", "de", "du", "des", "la", "le", "les", "l", "d", "et", "public", "gare", "car", "park", "p", "r", "pr", "relais"}
 
 def dist_m(lat1, lon1, lat2, lon2):
     dy = (lat1 - lat2) * 111320

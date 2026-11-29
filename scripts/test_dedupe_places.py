@@ -48,5 +48,6 @@ class T(unittest.TestCase):
     def test_name_similar(self):
         self.assertTrue(name_similar("Parking Saint-Lazare", "Saint Lazare"))
         self.assertFalse(name_similar("Parking Hugo", "Parking Nation"))
+        self.assertFalse(name_similar("P+R Haute Vue", "P+R Gare (La Ferte-Sous-Jouarre)"))
 
 if __name__ == "__main__": unittest.main()

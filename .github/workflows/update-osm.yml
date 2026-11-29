@@ -29,6 +29,7 @@ jobs:
           export OSM_DATE=$(date -u +%F)
           python3 -I scripts/add_osm_places.py parking.geojson
           python3 -I scripts/build_osm_street.py street.geojson
+          python3 -I scripts/dedupe_places.py
       - name: Check data size
         run: |
           # GitHub 单文件上限 100 MB：超过 90 MB 就中止，需改为按区域切片存储（见 docs/data-size.md）
