@@ -62,7 +62,7 @@ jobs:
         if: github.event.schedule != '0 3 * * 0,2-6'
         run: |
           export OSM_DATE=$(date -u +%F)
-          python3 -I scripts/add_osm_places.py parking.geojson
+          python3 -I scripts/add_osm_places.py parking.geojson roads.geojsonseq
           python3 -I scripts/build_osm_street.py street.geojson roads.geojsonseq
           # 巴黎官方路边车位并入（下载失败则本次只有 OSM 路边数据，下次运行补上）
           curl -fsSL --retry 5 --retry-all-errors -m 300 -o paris_street.json 'https://opendata.paris.fr/api/explore/v2.1/catalog/datasets/stationnement-voie-publique-emplacements/exports/json?select=regpri,regpar,typsta,arrond,placal,locsta,typevoie,nomvoie,parite,geo_point_2d&limit=-1' && python3 -I scripts/add_paris_street.py paris_street.json || echo 'Paris street merge skipped'

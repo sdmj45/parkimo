@@ -7,7 +7,7 @@ const TYPES = ['garage', 'park_ride', 'mall', 'supermarket', 'municipal', 'other
 export function placeTitle(p: Pick<Place, 'name' | 'type' | 'address' | 'commune'>, lang: Lang): string {
 	const n = (p.name ?? '').trim();
 	if (n && !/^(parking|stationnement|parc de stationnement)$/i.test(n)) return n;
-	const label = t(lang, TYPES.includes(p.type) ? p.type : 'other');
+	const label = t(lang, p.type === 'other' || !TYPES.includes(p.type) ? 'genericParking' : p.type);
 	const where = (p.address || p.commune || '').trim();
 	return where ? `${label} · ${where}` : label;
 }
