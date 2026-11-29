@@ -1,10 +1,14 @@
 name: Update OSM parking
 # 每周一 03:00 UTC 更新法国本土 OSM 数据，合并停车场并开 PR（需要仓库设置里允许 Actions 创建 PR）。
-# France PBF 缓存在 Actions cache：有缓存只下载每日增量；缓存 7 天未使用会被清除，届时自动完整下载（约 1 小时）。
+# France PBF 缓存在 Actions cache：有缓存只下载每日增量；每天刷新缓存以免过期；缓存丢失时自动完整下载（约 1 小时）。
 on:
   schedule:
-    - cron: '0 3 * * 1'
+    - cron: '0 3 * * 1'      # 周一：完整更新（合并数据并开 PR）
+    - cron: '0 3 * * 0,2-6'  # 其余每天：只刷新 PBF 缓存（几分钟），避免缓存 7 天未使用被清除
   workflow_dispatch:
+concurrency:
+  group: update-osm
+  cancel-in-progress: false
 permissions:
   contents: write
   pull-requests: write
@@ -15,6 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install osmium
+        if: github.event.schedule != '0 3 * * 0,2-6'
         run: sudo apt-get update && sudo apt-get install -y osmium-tool
       - name: Restore cached France PBF
         id: pbf-cache
@@ -40,6 +45,7 @@ jobs:
           path: france.osm.pbf
           key: france-pbf-${{ github.run_id }}
       - name: Filter
+        if: github.event.schedule != '0 3 * * 0,2-6'
         run: |
           osmium tags-filter france.osm.pbf nwr/amenity=parking -o parking.osm.pbf
           osmium export parking.osm.pbf --add-unique-id=type_id -f geojson -o parking.geojson
@@ -48,18 +54,21 @@ jobs:
           osmium tags-filter idf.osm.pbf nwr/amenity=parking w/parking:left w/parking:right w/parking:both w/parking:lane:left w/parking:lane:right w/parking:lane:both -o street.osm.pbf
           osmium export street.osm.pbf --add-unique-id=type_id -f geojson -o street.geojson
       - name: Merge into places.json
+        if: github.event.schedule != '0 3 * * 0,2-6'
         run: |
           export OSM_DATE=$(date -u +%F)
           python3 -I scripts/add_osm_places.py parking.geojson
           python3 -I scripts/build_osm_street.py street.geojson
           python3 -I scripts/dedupe_places.py
       - name: Check data size
+        if: github.event.schedule != '0 3 * * 0,2-6'
         run: |
           # GitHub 单文件上限 100 MB：超过 90 MB 就中止，需改为按区域切片存储（见 docs/data-size.md）
           SIZE=$(stat -c %s web/src/lib/data/places.json)
           echo "places.json: $SIZE bytes"
           if [ "$SIZE" -gt 94371840 ]; then echo "::error::places.json 超过 90 MB，请先改为按区域切片存储"; exit 1; fi
       - name: Open PR
+        if: github.event.schedule != '0 3 * * 0,2-6'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
