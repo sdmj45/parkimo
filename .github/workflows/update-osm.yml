@@ -10,7 +10,7 @@ permissions:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 240  # 下载全法 pbf 约 55 分钟（Geofabrik 限速），留足余量
     steps:
       - uses: actions/checkout@v4
       - name: Install osmium
