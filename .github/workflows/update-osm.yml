@@ -1,5 +1,5 @@
 name: Update OSM parking
-# 每周一 03:00 UTC 下载法国本土 OSM 数据，合并停车场并开 PR（需要仓库设置里允许 Actions 创建 PR）
+# 每周一 03:00 UTC 下载法兰西岛 OSM 数据，合并停车场并开 PR（需要仓库设置里允许 Actions 创建 PR）
 on:
   schedule:
     - cron: '0 3 * * 1'
@@ -17,11 +17,10 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y osmium-tool
       - name: Download and filter
         run: |
-          curl -fL --retry 5 -o france.osm.pbf https://download.geofabrik.de/europe/france-latest.osm.pbf
-          osmium tags-filter france.osm.pbf nwr/amenity=parking -o parking.osm.pbf
+          curl -fL --retry 5 -o idf.osm.pbf https://download.geofabrik.de/europe/france/ile-de-france-latest.osm.pbf
+          osmium tags-filter idf.osm.pbf nwr/amenity=parking -o parking.osm.pbf
           osmium export parking.osm.pbf --add-unique-id=type_id -f geojson -o parking.geojson
           # 路边停车图层：法兰西岛范围内，带 parking:left/right/both 的街道路段（取中点）+ 路边车位
-          osmium extract -b 1.40,48.10,3.56,49.25 france.osm.pbf -o idf.osm.pbf
           osmium tags-filter idf.osm.pbf nwr/amenity=parking w/parking:left w/parking:right w/parking:both w/parking:lane:left w/parking:lane:right w/parking:lane:both -o street.osm.pbf
           osmium export street.osm.pbf --add-unique-id=type_id -f geojson -o street.geojson
       - name: Merge into places.json
