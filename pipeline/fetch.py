@@ -41,7 +41,13 @@ def get(url):
     _last[host] = time.time()
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "fr"}), timeout=60) as r:
-            return r.status, r.headers.get("Content-Type", ""), r.read(MAX_BYTES)
+            buf, t0 = b"", time.time()  # 慢速"滴灌"的站点会让 read 永远不返回：总耗时超过 90 秒就放弃
+            while len(buf) < MAX_BYTES and time.time() - t0 < 90:
+                part = r.read(65536)
+                if not part: break
+                buf += part
+            if time.time() - t0 >= 90: return 0, "", b""
+            return r.status, r.headers.get("Content-Type", ""), buf[:MAX_BYTES]
     except urllib.error.HTTPError as e: return e.code, "", b""
     except Exception: return 0, "", b""
 

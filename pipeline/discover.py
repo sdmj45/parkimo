@@ -57,11 +57,12 @@ def discover_site(c):
     home = official_site(c)
     if not home: return [], None
     host = urllib.parse.urlparse(home).netloc.replace("www.", "")
+    import time; t0 = time.time()
     seen, found, queue, n = set(), {}, [home], 0
     for depth in range(2):
         nxt = []
         for u in queue:
-            if n >= 10: break
+            if n >= 10 or time.time() - t0 > 120: break
             n += 1
             for l, t in site_links(u):
                 h = urllib.parse.urlparse(l)
