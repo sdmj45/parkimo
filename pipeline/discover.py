@@ -11,9 +11,11 @@ BAD_HOST = ("yespark", "parkopedia", "zenpark", "onepark", "facebook", "wikipedi
 
 
 def discover(llm, c):
-    text, _ = llm.gemini(PROMPT.format(name=c["name"], insee=c["insee"], dept=c["dept"]), search=True)
-    from llm import parse_json
-    j = parse_json(text) or {}
+    text, titles = llm.gemini(PROMPT.format(name=c["name"], insee=c["insee"], dept=c["dept"]), search=True)
+    j = parse_json(text)
+    raw = len((j or {}).get("pages") or []) if isinstance(j, dict) else -1
+    print(f"  搜索诊断 {c['insee']}：回复 {len(text)} 字，JSON {'解析成功' if j else '解析失败'}，模型给出网址 {raw} 个，搜索引用 {len(titles)} 条")  # 只打印数量
+    j = j or {}
     pages = []
     for p in (j.get("pages") or [])[:6]:
         u = (p.get("url") or "").strip()

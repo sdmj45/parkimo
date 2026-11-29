@@ -87,13 +87,14 @@ def report(st, dept=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dept"); ap.add_argument("--limit", type=int, default=30); ap.add_argument("--max-minutes", type=float, default=100); ap.add_argument("--only"); ap.add_argument("--report", action="store_true")
+    ap.add_argument("--dept"); ap.add_argument("--limit", type=int, default=30); ap.add_argument("--max-minutes", type=float, default=100); ap.add_argument("--only"); ap.add_argument("--report", action="store_true"); ap.add_argument("--retry-manual", action="store_true")
     a = ap.parse_args()
     if not cf.configured(): print("缺少 Cloudflare 凭据，已跳过。"); return 0
     st = cf.Store()
     if a.report: report(st, a.dept); return 0
     if a.dept: print(f"市镇名单 {a.dept}：{communes.load_dept(st, a.dept)} 个")
     st.query("UPDATE communes SET status='pending', attempts=0 WHERE status='published' AND next_review_at IS NOT NULL AND next_review_at < ?", (now(),))  # 定期复查
+    if a.retry_manual: st.query("UPDATE communes SET status='pending', attempts=0, manual_reason=NULL WHERE status='manual' AND manual_reason IN ('no_pages','error')" + (" AND dept=?" if a.dept else ""), (a.dept,) if a.dept else ())
     need_keys = {"GEMINI_API_KEY", "GROQ_API_KEY"} - set(os.environ)
     if need_keys: print("缺少 API key：" + ", ".join(sorted(need_keys)) + "；只做市镇名单入库，其余跳过。"); report(st, a.dept); return 0
     llm = LLM(st); t0 = time.time(); done = 0; started = now(); fails = 0; last_tag = None
