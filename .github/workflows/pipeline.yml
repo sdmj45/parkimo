@@ -1,0 +1,64 @@
+name: Parking rules pipeline
+# 每天定时：INSEE 市镇名单 → Gemini 搜索规则页面 → 下载存 R2 → pdftotext 解析 → Gemini + Mistral 分别提取并交叉核对 → 校验街名对应 OSM → 写入 D1。
+# 数据只进 Cloudflare D1/R2（私有），不进仓库；日志只打印计数和"市镇名 + 原因代码"，不打印规则内容、URL 或响应。
+# 需要的 Secrets 见 docs/pipeline.md。缺 GEMINI_API_KEY / MISTRAL_API_KEY 时只做市镇名单入库。
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'run=处理市镇 / migrate=把 data/street_orders 迁入 D1 / report=只看进度'
+        default: run
+        type: choice
+        options: [run, migrate, report]
+      dept:
+        description: '部门号（默认变量 PIPELINE_DEPTS，缺省 92）'
+        required: false
+      limit:
+        description: '本次最多处理几个市镇'
+        default: '40'
+concurrency:
+  group: pipeline
+  cancel-in-progress: false
+permissions:
+  contents: read
+  actions: write   # 有新发布时触发网站重新部署
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+      GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+      MISTRAL_MODEL: ${{ vars.MISTRAL_MODEL }}
+      GEMINI_DAILY_CALLS: ${{ vars.GEMINI_DAILY_CALLS }}
+      MISTRAL_DAILY_CALLS: ${{ vars.MISTRAL_DAILY_CALLS }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pdftotext
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - name: Run
+        id: run
+        env:
+          TASK: ${{ inputs.task || 'run' }}
+          DEPT_IN: ${{ inputs.dept }}
+          LIMIT: ${{ inputs.limit || '40' }}
+          DEPTS_VAR: ${{ vars.PIPELINE_DEPTS }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "::notice::缺少 Cloudflare Secrets，已跳过"; exit 0; fi
+          for v in GEMINI_MODEL MISTRAL_MODEL GEMINI_DAILY_CALLS MISTRAL_DAILY_CALLS; do [ -n "${!v}" ] || unset "$v"; done
+          DEPTS="${DEPT_IN:-${DEPTS_VAR:-92}}"
+          case "$TASK" in
+            migrate) python3 -I pipeline/migrate_orders.py ;;
+            report) for d in $DEPTS; do python3 -I pipeline/run.py --report --dept "$d"; done ;;
+            *) for d in $DEPTS; do python3 -I pipeline/run.py --dept "$d" --limit "$LIMIT" --max-minutes 90; done ;;
+          esac
+      - name: Redeploy site if new data was published
+        if: steps.run.outputs.published != '' && steps.run.outputs.published != '0' || inputs.task == 'migrate'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main

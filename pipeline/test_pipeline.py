@@ -1,0 +1,98 @@
+import json, os, sys, tempfile, unittest
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.environ.pop("CLOUDFLARE_API_TOKEN", None)
+import cf, crosscheck, extract, osm, parse, publish, render, run, export_layers, migrate_orders
+from llm import parse_json, LLM, QuotaExhausted
+
+A = [[2.0, 48.0 + i * 0.0005] for i in range(11)]
+B = [[1.999 + i * 0.0005, 48.001] for i in range(5)]
+C = [[1.999 + i * 0.0005, 48.003] for i in range(5)]
+def els():
+    return [{"tags": {"name": n, "highway": "residential"}, "geometry": [{"lon": p[0], "lat": p[1]} for p in l]} for n, l in (("Rue Aubert", A), ("Rue Berthe", B), ("Rue Camille", C), ("Rue Lointaine", [[2.1, 48.1], [2.1, 48.101]]))]
+SEG = {"street": "Rue Aubert", "side": "both", "from": None, "to": None, "limits": None, "fee": "paid", "zone": "orange", "max_minutes": 120, "hours": [{"d": [1, 2, 3, 4, 5, 6], "f": "09:00", "t": "19:00"}], "quote": "Rue Aubert : zone orange"}
+TEXT = "ARRÊTÉ n° AR24/09/0586 du 4 octobre 2024 stationnement payant zone\nArticle 2 stationnement payant zone orange\n" + "Rue Aubert : zone orange\nRue Berthe zone verte stationnement\n" * 5 + " " * 300
+
+class Fake:
+    """假 LLM：两边返回同一份（或指定的）JSON"""
+    def __init__(self, g, m): self.g, self.m, self.dead = g, m, set()
+    def left(self, p): return 99
+    def gemini(self, prompt, search=False, schema=None): return json.dumps(self.g), []
+    def mistral(self, prompt): return json.dumps(self.m)
+
+class T(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.TemporaryDirectory(); os.environ["PIPELINE_LOCAL"] = self.d.name; self.st = cf.Store()
+    def tearDown(self): self.d.cleanup()
+
+    def test_render_three_languages(self):
+        s = {"zone": "orange", "fee": "paid", "max_minutes": 120, "hours": SEG["hours"], "side": "pair", "from_street": "Rue Berthe", "to_street": "Rue Camille"}
+        r = render.render_all(s)
+        self.assertIn("Zone orange : payant", r["fr"]); self.assertIn("Orange zone: paid", r["en"]); self.assertIn("橙区：收费", r["zh"])
+        self.assertIn("周一至周六 9:00–19:00", r["zh"]); self.assertIn("Mon–Sat 9:00–19:00", r["en"]); self.assertIn("lun–sam 9h00–19h00", r["fr"])
+        self.assertIn("双号侧", r["zh"]); self.assertIn("从 Rue Berthe 到 Rue Camille", r["zh"])
+        p = render.render_all({"fee": "paid", "partial": 1, "limits_fr": "côté pair, du n°8 à l'avenue X"})
+        self.assertIn("详见法语原文", p["zh"]); self.assertIn("du n°8", p["fr"])
+
+    def test_crosscheck_needs_agreement(self):
+        ver, rev = crosscheck.cross([SEG], [dict(SEG, quote=None)]); self.assertEqual((len(ver), len(rev)), (1, 0))
+        ver, rev = crosscheck.cross([SEG], [dict(SEG, max_minutes=60)]); self.assertEqual(len(ver), 0); self.assertTrue(rev)
+        ver, rev = crosscheck.cross([SEG], []); self.assertEqual(len(ver), 0); self.assertEqual(len(rev), 1)
+        ver, rev = crosscheck.cross([SEG], [dict(SEG, fee="free")]); self.assertEqual(len(ver), 0)
+
+    def test_clean_rejects_invented_street(self):
+        tn = "article 2 rue aubert zone orange"
+        self.assertIsNone(extract.clean(dict(SEG, street="Rue Fantôme"), tn))
+        self.assertIsNone(extract.clean(dict(SEG, fee="maybe"), tn))
+        c = extract.clean(dict(SEG, quote="texte inventé"), tn); self.assertIsNone(c["quote"])
+
+    def test_osm_locate(self):
+        ways = osm.to_lines(els())
+        g, s, p = osm.locate(ways, {"street": "Rue Aubert", "from_street": "Rue Berthe", "to_street": "Rue Camille"})
+        self.assertEqual((s, p, g[0][0], g[0][-1]), ("part", 0, [2.0, 48.001], [2.0, 48.003]))
+        self.assertEqual(osm.locate(ways, {"street": "Rue Aubert", "limits_fr": "côté pair"})[1:], ("full", 1))
+        self.assertEqual(osm.locate(ways, {"street": "Rue Inconnue"})[1:], ("none", 0))
+
+    def test_parse(self):
+        ref, date = parse.ref_and_date(TEXT); self.assertEqual(date, "2024-10-04"); self.assertIn("24", ref)
+        self.assertTrue(parse.chunks(TEXT)); self.assertEqual(parse.chunks("bonjour"), [])
+        self.assertEqual(parse_json('```json\n{"a":1}\n```'), {"a": 1})
+
+    def test_publish_review_when_osm_misses(self):
+        ways = osm.to_lines(els())
+        seg = {"street": "Rue Introuvable", "fee": "paid", "hours": []}
+        self.assertEqual(publish.add_segment(self.st, "99001", seg, ways, {})["status"], "review")
+        self.assertEqual(publish.add_segment(self.st, "99001", dict(seg, street="Rue Aubert"), ways, {})["status"], "verified")
+
+    def test_end_to_end_both_models_agree(self):
+        osm.fetch_ways = lambda insee: els()
+        self.st.query("INSERT INTO communes (insee,name,dept,status) VALUES ('99001','Testville','99','fetched')")
+        self.st.put("communes/99001/x.html", ("<html><body><p>Testville stationnement</p><pre>" + TEXT + "</pre></body></html>").encode())
+        self.st.query("INSERT INTO documents (insee,url,kind,r2_key,sha256,status) VALUES ('99001','https://x/a','html','communes/99001/x.html','s','ok')")
+        good = {"exhaustive": None, "segments": [SEG, dict(SEG, street="Rue Berthe", zone="verte", quote="Rue Berthe zone verte")]}
+        c = self.st.query("SELECT * FROM communes")[0]
+        run.step_extract(self.st, Fake(good, good), c)
+        rows = self.st.query("SELECT status, street FROM segments ORDER BY street")
+        self.assertEqual([r["status"] for r in rows], ["verified", "verified"])
+        self.assertEqual(self.st.query("SELECT status FROM communes")[0]["status"], "published")
+        # 两个模型意见不一 → 不发布
+        bad = {"exhaustive": None, "segments": [dict(SEG, max_minutes=30)]}
+        self.st.query("UPDATE communes SET status='fetched'")
+        run.step_extract(self.st, Fake(good, bad), self.st.query("SELECT * FROM communes")[0])
+        self.assertEqual(self.st.query("SELECT COUNT(*) n FROM segments WHERE status='verified'")[0]["n"], 0)
+        self.assertEqual(self.st.query("SELECT status, manual_reason FROM communes")[0]["manual_reason"], "no_agreement")
+
+    def test_export_features(self):
+        ways = osm.to_lines(els())
+        publish.add_segment(self.st, "99001", {"street": "Rue Aubert", "from_street": "Rue Berthe", "to_street": "Rue Camille", "fee": "paid", "zone": "orange", "hours": [], "quote_fr": "q"}, ways, {"url": "https://www.ville.fr/a.pdf", "ref": "R1", "date": "2024-01-01"})
+        publish.add_segment(self.st, "99001", {"street": "Rue Aubert", "limits_fr": "côté pair", "fee": "paid", "hours": []}, ways, {})
+        fs = export_layers.features(self.st.query("SELECT * FROM segments WHERE status='verified'"))
+        self.assertEqual(len(fs), 2)
+        self.assertNotIn("pt", fs[0]); self.assertEqual(fs[1]["pt"], 1)
+        self.assertEqual((fs[0]["f"], fs[0]["sn"], fs[0]["q"]), ("paid", "www.ville.fr", "q")); self.assertIn("橙区", fs[0]["tz"])
+
+    def test_quota(self):
+        import llm; llm.LIMITS["gemini"] = 1
+        l = LLM(self.st); l._count("gemini")
+        with self.assertRaises(QuotaExhausted): l._count("gemini")
+
+if __name__ == "__main__": unittest.main()

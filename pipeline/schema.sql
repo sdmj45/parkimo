@@ -1,0 +1,33 @@
+-- 停车规则流水线的 D1 表结构（私有库 parking-rules）。D1 即 SQLite，本地测试用 sqlite3 也能跑。
+CREATE TABLE IF NOT EXISTS communes (
+  insee TEXT PRIMARY KEY, name TEXT NOT NULL, dept TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',   -- pending / discovered / fetched / extracted / published / manual
+  attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, manual_reason TEXT,
+  exhaustive INTEGER NOT NULL DEFAULT 0,    -- 1=官方名单明确"名单外的街不收费"（才允许做"可能免费"推断）
+  pages TEXT,                               -- Gemini 找到的候选页面 JSON: [{url,kind,title}]
+  updated_at TEXT, published_at TEXT, next_review_at TEXT
+);
+CREATE TABLE IF NOT EXISTS documents (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, insee TEXT NOT NULL, url TEXT NOT NULL, kind TEXT,   -- pdf / html
+  r2_key TEXT, sha256 TEXT, bytes INTEGER, http_status INTEGER, fetched_at TEXT, text_key TEXT,
+  status TEXT NOT NULL DEFAULT 'ok',         -- ok / blocked / error
+  UNIQUE (insee, url, sha256)
+);
+CREATE TABLE IF NOT EXISTS segments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, insee TEXT NOT NULL,
+  street TEXT NOT NULL, side TEXT NOT NULL DEFAULT 'both',  -- both / pair / impair
+  from_street TEXT, to_street TEXT, limits_fr TEXT,         -- 起止（路口名）或原文限定
+  fee TEXT NOT NULL,                                        -- paid / free（免费但限时/需停车盘的算 free，限制写在说明里）
+  zone TEXT, max_minutes INTEGER, hours TEXT, price_note TEXT,  -- hours = JSON [{d:[1..7],f:'09:00',t:'12:30'}]（1=周一）
+  text_fr TEXT, text_en TEXT, text_zh TEXT,                 -- 三语说明：全部由结构化字段模板生成（不让 AI 自由翻译）
+  quote_fr TEXT,                                            -- 官方法语原文摘录（已核对确实出现在原文里），前端折叠显示
+  source_url TEXT, source_ref TEXT, source_date TEXT,
+  geom TEXT, geom_status TEXT NOT NULL DEFAULT 'none',      -- JSON [[lon,lat],…]；full=整条街 / part=已按起止截取 / none=对不上 OSM
+  partial INTEGER NOT NULL DEFAULT 0,                       -- 1=只规定了街的一部分，但没能按段画出
+  kind TEXT NOT NULL DEFAULT 'rule',                        -- rule / infer（名单外居住路，仅 exhaustive 市镇）
+  agreement TEXT NOT NULL DEFAULT 'both',                   -- both=Gemini 和 Mistral 一致 / manual=人工/迁移的既有数据
+  status TEXT NOT NULL DEFAULT 'verified',                  -- verified / review（不一致，不公开）
+  checked_at TEXT, lat REAL, lon REAL, length_m INTEGER
+);
+CREATE INDEX IF NOT EXISTS seg_insee ON segments (insee, status);
+CREATE TABLE IF NOT EXISTS usage (day TEXT NOT NULL, provider TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, provider));

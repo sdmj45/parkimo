@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""构建网站时运行：从 D1 读取已核对的分段，合并进 web/static/layers/street/（只存在于构建产物，不提交进仓库）。
+用法：python3 -I pipeline/export_layers.py      无 Cloudflare 凭据或 D1 为空时什么也不做（保持仓库里已有的图层）。
+日志只打印数量。"""
+import json, math, os, sys, urllib.parse
+from collections import defaultdict
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import cf
+OUT = os.path.join(ROOT, "web/static/layers")
+CELL = 0.05
+SELF = ("pipeline", "antony")  # 本脚本写入的来源；antony 旧记录由迁移后的 D1 数据取代
+
+
+def features(rows):
+    out = []
+    for r in rows:
+        lines = json.loads(r["geom"]) if r["geom"] else []
+        host = urllib.parse.urlparse(r["source_url"] or "").netloc
+        for k, g in enumerate(lines):
+            if len(g) < 2: continue
+            mid = g[len(g) // 2]
+            f = {"id": f"pl-{r['id']}-{k}", "o": "pipeline", "g": [[round(p[0], 5), round(p[1], 5)] for p in g], "l": r["length_m"], "a": r["street"], "y": round(mid[1], 5), "x": round(mid[0], 5),
+                 "d": (r["checked_at"] or "")[:10], "sn": host or None}
+            if r["kind"] == "infer": f["i"] = 1
+            else:
+                f.update({"f": r["fee"], "z": r["zone"] and ("zone " + r["zone"]), "t": r["text_fr"], "te": r["text_en"], "tz": r["text_zh"], "q": r["quote_fr"],
+                          "e": " · ".join(x for x in (r["source_ref"], r["source_date"]) if x) or host})
+                if r["partial"]: f["pt"] = 1
+            out.append({k: v for k, v in f.items() if v not in (None, "")})
+    return out
+
+
+def main():
+    if not cf.configured(): print("无 Cloudflare 凭据：跳过 D1 图层导出。"); return 0
+    st = cf.Store()
+    rows, off = [], 0
+    while True:
+        b = st.query("SELECT * FROM segments WHERE status='verified' AND geom IS NOT NULL ORDER BY id LIMIT 300 OFFSET ?", (off,))
+        rows += b; off += 300
+        if len(b) < 300: break
+    if not rows: print("D1 里还没有已核对的分段：保持现有图层。"); return 0
+    fs = features(rows)
+    d = os.path.join(OUT, "street"); os.makedirs(d, exist_ok=True)
+    cells = defaultdict(list)
+    for fn in os.listdir(d):
+        if fn.endswith(".json"): cells[fn[:-5]] = [f for f in json.load(open(os.path.join(d, fn), encoding="utf-8")) if f.get("o") not in SELF]
+    for f in fs: cells[f"{math.floor(f['x'] / CELL)}_{math.floor(f['y'] / CELL)}"].append(f)
+    total = 0
+    for c, l in cells.items():
+        p = os.path.join(d, c + ".json")
+        if not l:
+            if os.path.exists(p): os.remove(p)
+            continue
+        json.dump(l, open(p, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":")); total += len(l)
+    ip = os.path.join(OUT, "index.json"); idx = json.load(open(ip))
+    idx["layers"]["street"] = {"count": total, "cells": sorted(c for c, l in cells.items() if l), "cell": CELL}
+    json.dump(idx, open(ip, "w"), separators=(",", ":"))
+    print(f"D1 → street 图层：合并 {len(fs)} 条（{len(rows)} 条分段）；street 图层共 {total} 条")
+    return 0
+
+
+if __name__ == "__main__": sys.exit(main())

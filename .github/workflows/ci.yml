@@ -34,6 +34,7 @@ jobs:
       - run: python3 scripts/test_build_osm_street.py
       - run: python3 scripts/test_build_zone_streets.py
       - run: python3 scripts/test_dedupe_places.py
+      - run: python3 pipeline/test_pipeline.py
   e2e:
     runs-on: ubuntu-latest
     defaults:
