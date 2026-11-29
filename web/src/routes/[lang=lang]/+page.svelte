@@ -126,12 +126,17 @@
 	{#if lsel}
 		{@const f = lsel.f}
 		{@const fee = f.f === 'paid' ? 'paid' : f.f === 'free' ? 'free' : 'unknown'}
+		{@const SRC = { paris: 'Ville de Paris · opendata.paris.fr', saemes: 'Saemes · opendata.saemes.fr', versailles: 'CA Versailles Grand Parc · data.gouv.fr', argenteuil: 'Ville d\'Argenteuil · data.gouv.fr' } as Record<string, string>}
+		{@const src = SRC[String(f.o)] ?? 'OpenStreetMap (ODbL)'}
 		<PlaceCard {lang}
 			title={lsel.layer === 'ev' ? String(f.n || t(lang, 'layer_ev')) : lsel.layer === 'street' ? (f.a ? `${t(lang, 'streetParking')} · ${f.a}` : t(lang, 'streetParking')) : t(lang, 'layer_' + lsel.layer)}
-			badge={lsel.layer === 'street' ? { text: t(lang, fee), color: FEE_COLOR[fee] } : undefined}
+			badge={lsel.layer === 'street' ? { text: f.i ? t(lang, 'inferBadge') : t(lang, fee), color: f.i ? '#16a34a' : FEE_COLOR[fee] } : undefined}
 			lat={f.y} lon={f.x} onclose={() => (lsel = null)}
 			lines={lsel.layer === 'ev'
 				? [`${f.o ?? ''} · ${f.k} ${t(lang, 'points')}${f.w ? ' · max ' + f.w + ' kW' : ''}${f.t ? ' · ' + f.t : ''}`, `${t(lang, 'hours')}: ${f.h ?? t(lang, 'noData')} · ${t(lang, 'access')}: ${f.c ?? t(lang, 'noData')}`, `${t(lang, 'checked')}: ${f.d ?? t(lang, 'noData')} · IRVE / data.gouv.fr`]
+				: lsel.layer === 'street' && f.o && f.o !== 'paris'
+				? (f.i ? [t(lang, 'inferNote'), f.l ? `${f.l} m` : '', `${t(lang, 'basis')}: ${f.e}`, `${t(lang, 'checked')}: ${f.d ?? t(lang, 'noData')} · ${src}`]
+					: [[f.z, f.l ? `${f.l} m` : ''].filter(Boolean).join(' · '), f.t ? `${t(lang, 'zoneRule')}: ${f.t}` : '', `${t(lang, 'basis')}: ${f.e}`, `${t(lang, 'checked')}: ${f.d ?? t(lang, 'noData')} · ${src}`])
 				: lsel.layer === 'street'
 				? [[f.p && streetLabel(f.p, lang), f.s && streetLabel(f.s, lang), f.l ? `${f.l} m` : ''].filter(Boolean).join(' · '), `${t(lang, 'spaces')}: ${f.k ?? t(lang, 'noData')}${f.r && f.r !== f.f ? ' · ' + streetLabel(f.r, lang) : ''}`, f.e ? `${t(lang, 'basis')}: ${f.o === 'paris' ? 'Ville de Paris' : 'OSM'} ${f.e}` : f.f ? '' : t(lang, 'noFeeInfo'), `${t(lang, 'checked')}: ${f.d ?? t(lang, 'noData')} · ${f.o === 'paris' ? 'opendata.paris.fr' : 'OpenStreetMap (ODbL)'}`]
 				: [`${t(lang, 'spaces')}: ${f.k ?? t(lang, 'noData')}${f.r ? ' · ' + f.r : ''}`, `${t(lang, 'checked')}: ${f.d ?? t(lang, 'noData')} · opendata.paris.fr`]}>

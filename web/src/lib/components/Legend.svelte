@@ -22,6 +22,7 @@
 		<li><span class="cl">12</span>{t(lang, 'legendCluster')}</li>
 		<li><span class="seg"><i style="background:#16a34a"></i><i style="background:#ea580c"></i><i style="background:#6b7280"></i></span>{t(lang, 'legendSeg')}</li>
 		<li><span class="area"></span>{t(lang, 'legendArea')}</li>
+		<li><span class="seg"><i style="background:#86efac"></i></span>{t(lang, 'legendInfer')}</li>
 		<li><span class="dot"></span>{t(lang, 'legendDot')}</li>
 		<li><span class="me"></span>{t(lang, 'legendMe')}</li>
 	</ul>
