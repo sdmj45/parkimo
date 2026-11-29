@@ -20,20 +20,25 @@ jobs:
           curl -fL --retry 5 -o france.osm.pbf https://download.geofabrik.de/europe/france-latest.osm.pbf
           osmium tags-filter france.osm.pbf nwr/amenity=parking -o parking.osm.pbf
           osmium export parking.osm.pbf --add-unique-id=type_id -f geojson -o parking.geojson
+          # 路边停车图层：法兰西岛范围内，带 parking:left/right/both 的街道路段（取中点）+ 路边车位
+          osmium extract -b 1.40,48.10,3.56,49.25 france.osm.pbf -o idf.osm.pbf
+          osmium tags-filter idf.osm.pbf nwr/amenity=parking w/parking:left w/parking:right w/parking:both w/parking:lane:left w/parking:lane:right w/parking:lane:both -o street.osm.pbf
+          osmium export street.osm.pbf --add-unique-id=type_id -f geojson -o street.geojson
       - name: Merge into places.json
         run: |
           export OSM_DATE=$(date -u +%F)
           python3 -I scripts/add_osm_places.py parking.geojson
+          python3 -I scripts/build_osm_street.py street.geojson
       - name: Open PR
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if git diff --quiet -- web/src/lib/data/places.json; then echo "no changes"; exit 0; fi
+          if git diff --quiet -- web/src/lib/data/places.json web/static/layers && [ -z "$(git status --porcelain web/static/layers)" ]; then echo "no changes"; exit 0; fi
           BR=bot/osm-update-$(date -u +%F)
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$BR"
-          git add web/src/lib/data/places.json
+          git add web/src/lib/data/places.json web/static/layers
           git commit -m "数据：每周 OSM 停车场更新"
           git push origin "$BR"
           gh pr create --title "数据：每周 OSM 停车场更新 ($(date -u +%F))" --body "自动生成。数据 © OpenStreetMap contributors (ODbL)。合并前请抽查。" --base main --head "$BR"

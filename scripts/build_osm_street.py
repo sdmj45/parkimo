@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""生成"路边停车"图层（OSM）到 web/static/layers/street/，并更新 index.json 的 street 项。
+用法: python3 -I scripts/build_osm_street.py street.geojson
+  street.geojson = osmium export 的结果，包含：
+    1) amenity=parking 且 parking=street_side/lane/on_kerb/half_on_kerb（点/面）
+    2) 带 parking:left / parking:right / parking:both（或 parking:lane:*）的街道路段（线），取路段中点
+范围仅限法兰西岛大区 BBOX（避免全国数据过大）；0.05° 网格分块，字段与其他图层一致（y/x/a/k…）。
+收费/限时以 OSM 标签为准；没有标签的不猜测，留空（前端显示"待核实/暂无数据"）。
+OSM 数据 © OpenStreetMap contributors, ODbL。"""
+import json, math, os, shutil, sys
+from collections import defaultdict
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "web/static/layers")
+BBOX = (48.10, 49.25, 1.40, 3.56)  # 南,北,西,东；与 docs/data-sources.md 的大区范围一致
+CELL = 0.05
+KERB = {"street_side", "lane", "on_kerb", "half_on_kerb"}
+NO = {"no", "separate", "no_parking", "no_stopping", "no_standing"}  # 这些值表示"此侧没有路边停车位"
+SIDES = ("left", "right", "both")
+COND = {"ticket": "paid", "free": "free", "disc": "disc", "residents": "residents", "customers": "customers", "private": "private"}
+FEE = {"yes": "paid", "no": "free"}
+
+def line_mid(coords):
+    """沿线长度的中点 (lat, lon)；退化时取首点。"""
+    segs = [(a, b, math.hypot((b[1] - a[1]) * 111000, (b[0] - a[0]) * 73000)) for a, b in zip(coords, coords[1:])]
+    total = sum(s[2] for s in segs)
+    if not total: return coords[0][1], coords[0][0]
+    half = total / 2
+    for a, b, d in segs:
+        if half <= d:
+            r = half / d if d else 0
+            return a[1] + (b[1] - a[1]) * r, a[0] + (b[0] - a[0]) * r
+        half -= d
+    return coords[-1][1], coords[-1][0]
+
+def center(g):
+    pts = []
+    def walk(c):
+        if c and isinstance(c[0], (int, float)): pts.append(c)
+        else:
+            for x in c: walk(x)
+    walk(g["coordinates"])
+    return sum(p[1] for p in pts) / len(pts), sum(p[0] for p in pts) / len(pts)
+
+def side_info(t):
+    """返回 (停车的侧, 类型集合, 收费状态集合, 条件集合)；全部为 no 时返回 None。"""
+    sides, kinds, fees, conds = [], set(), set(), set()
+    for s in SIDES:
+        v = t.get(f"parking:{s}") or t.get(f"parking:lane:{s}")
+        if not v or v in NO: continue
+        sides.append(s)
+        kinds.add(v)
+        f = t.get(f"parking:{s}:fee") or t.get(f"parking:fee:{s}")
+        if f in FEE: fees.add(FEE[f])
+        c = t.get(f"parking:condition:{s}")
+        if c in COND: conds.add(COND[c])
+        elif c in NO: sides.pop(); kinds.discard(v)
+    return (sides, kinds, fees, conds) if sides else None
+
+def feature(f):
+    t, g = f.get("properties") or {}, f.get("geometry")
+    if not g: return None
+    oid = str(f.get("id") or "")
+    if oid[:1] in "nwr" and oid[1:].isdigit(): oid = {"n": "node", "w": "way", "r": "relation"}[oid[0]] + "/" + oid[1:]
+    if "/" not in oid: return None
+    d = {"id": "st-" + oid.replace("/", "-"), "a": t.get("name") or t.get("addr:street")}
+    if t.get("amenity") == "parking":
+        if t.get("parking") not in KERB or t.get("access") in ("private", "no"): return None
+        la, lo = center(g)
+        d.update(p=t["parking"], k=t.get("capacity"), f=FEE.get(t.get("fee")), r=COND.get(t.get("parking:condition")))
+    else:
+        info = side_info(t)
+        if not info or g["type"] != "LineString": return None
+        la, lo = line_mid(g["coordinates"])
+        sides, kinds, fees, conds = info
+        d.update(p="/".join(sorted(kinds)), s="+".join(sides), k=t.get("capacity") or t.get("parking:capacity:both"),
+                 f=fees.pop() if len(fees) == 1 else None, r=conds.pop() if len(conds) == 1 else None)
+    if not (BBOX[0] <= la <= BBOX[1] and BBOX[2] <= lo <= BBOX[3]): return None
+    d.update(y=round(la, 5), x=round(lo, 5), d=os.environ.get("OSM_DATE", ""))
+    if d.get("f") is None and d.get("r") in ("paid", "free"): d["f"] = d["r"]
+    if str(d.get("k")).isdigit(): d["k"] = int(d["k"])
+    else: d.pop("k", None)
+    return {k: v for k, v in d.items() if v not in ("", None)}
+
+def main(path):
+    feats = [x for x in (feature(f) for f in json.load(open(path, encoding="utf-8"))["features"]) if x]
+    d = os.path.join(OUT, "street")
+    shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    cells = defaultdict(list)
+    for f in feats: cells[f"{math.floor(f['x'] / CELL)}_{math.floor(f['y'] / CELL)}"].append(f)
+    for c, fs in cells.items():
+        json.dump(fs, open(os.path.join(d, c + ".json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    ip = os.path.join(OUT, "index.json")
+    idx = json.load(open(ip))
+    idx["layers"]["street"] = {"count": len(feats), "cells": sorted(cells), "cell": CELL}
+    json.dump(idx, open(ip, "w"), separators=(",", ":"))
+    print("street:", len(feats), "features,", len(cells), "cells")
+
+if __name__ == "__main__":
+    main(sys.argv[1])

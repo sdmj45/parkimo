@@ -73,12 +73,15 @@ if __name__ == "__main__":
     irve, sp = sys.argv[1], sys.argv[2]
     if sp == "-":
         old = json.load(open(os.path.join(OUT, "index.json")))["layers"]
-        idx = {"cell": CELL, "layers": {"ev": write("ev", ev(irve), CELL_EV), "pmr": old["pmr"], "delivery": old["delivery"]}}
+        idx = {"cell": CELL, "layers": {**old, "ev": write("ev", ev(irve), CELL_EV)}}  # 保留 pmr/delivery/street
     else:
         idx = {"cell": CELL, "layers": {
             "ev": write("ev", ev(irve), CELL_EV),
             "pmr": write("pmr", paris(sp, "GIG/GIC", "pmr")),
             "delivery": write("delivery", paris(sp, "LIVRAISON", "liv")),
         }}
+    if "street" not in idx["layers"]:  # 路边停车图层由 build_osm_street.py 生成，这里保留
+        try: idx["layers"]["street"] = json.load(open(os.path.join(OUT, "index.json")))["layers"]["street"]
+        except (OSError, KeyError): pass
     json.dump(idx, open(os.path.join(OUT, "index.json"), "w"), separators=(",", ":"))
     print({k: v["count"] for k, v in idx["layers"].items()})
