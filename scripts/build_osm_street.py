@@ -120,8 +120,53 @@ def feature(f):
     else: d.pop("k", None)
     return {k: v for k, v in d.items() if v not in ("", None)}
 
-def main(path):
+SKIP_HW = {"footway", "path", "steps", "cycleway", "track", "bridleway", "corridor", "platform", "proposed", "construction", "pedestrian_area"}
+NAME_DIST = 20  # 米：街道名取 20 m 内最近的有名字的道路
+
+def seg_dist(px, py, ax, ay, bx, by):
+    """点到线段的距离（米，本地平面近似）"""
+    dx, dy = (bx - ax) * 73000, (by - ay) * 111000
+    qx, qy = (px - ax) * 73000, (py - ay) * 111000
+    n = dx * dx + dy * dy
+    t = max(0, min(1, (qx * dx + qy * dy) / n)) if n else 0
+    return math.hypot(qx - t * dx, qy - t * dy)
+
+def add_street_names(feats, roads_path):
+    """给没有街道名(a)的记录（多为 street_side 面/点）补名：流式读取道路 geojsonseq，只处理记录附近的格子。
+    只在数据生成时做；找不到 20 m 内的有名道路就保持无名。"""
+    G = 2000  # 格子约 55 m × 37 m
+    grid = defaultdict(list)
+    need = [f for f in feats if not f.get("a")]
+    for f in need:
+        pts = [(f["x"], f["y"])] + [tuple(p) for p in (f.get("pg") or [])] + [tuple(p) for p in (f.get("g") or [])]
+        for x, y in pts: grid[(math.floor(x * G), math.floor(y * G))].append((id(f), x, y))
+    best = {}  # id(f) -> (dist, name)
+    by_id = {id(f): f for f in need}
+    with open(roads_path, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip("\x1e \n\r\t")
+            if not line: continue
+            try: r = json.loads(line)
+            except ValueError: continue
+            t, g = r.get("properties") or {}, r.get("geometry") or {}
+            name = t.get("name")
+            if not name or g.get("type") != "LineString" or t.get("highway") in SKIP_HW: continue
+            c = g["coordinates"]
+            for a, b in zip(c, c[1:]):
+                x0, x1 = sorted((a[0], b[0])); y0, y1 = sorted((a[1], b[1]))
+                for cx in range(math.floor((x0 - 0.0004) * G), math.floor((x1 + 0.0004) * G) + 1):
+                    for cy in range(math.floor((y0 - 0.0003) * G), math.floor((y1 + 0.0003) * G) + 1):
+                        for fid, px, py in grid.get((cx, cy), ()):
+                            d = seg_dist(px, py, a[0], a[1], b[0], b[1])
+                            if d <= NAME_DIST and d < best.get(fid, (1e9,))[0]: best[fid] = (d, name)
+    for fid, (_, name) in best.items(): by_id[fid]["a"] = name
+    return len(best), len(need)
+
+def main(path, roads=None):
     feats = [x for x in (feature(f) for f in json.load(open(path, encoding="utf-8"))["features"]) if x]
+    if roads:
+        n, total = add_street_names(feats, roads)
+        print(f"street names: {n}/{total} 条无名记录补上了街道名")
     d = os.path.join(OUT, "street")
     shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
     cells = defaultdict(list)
@@ -135,4 +180,4 @@ def main(path):
     print("street:", len(feats), "features,", len(cells), "cells")
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)

@@ -53,12 +53,17 @@ jobs:
           osmium extract -b 1.40,48.10,3.56,49.25 france.osm.pbf -o idf.osm.pbf
           osmium tags-filter idf.osm.pbf nwr/amenity=parking w/parking:left w/parking:right w/parking:both w/parking:lane:left w/parking:lane:right w/parking:lane:both -o street.osm.pbf
           osmium export street.osm.pbf --add-unique-id=type_id -f geojson -o street.geojson
+          # 有名字的道路（只留 name/highway 标签，线），给没有街道名的路边面/点补街道名
+          osmium tags-filter idf.osm.pbf w/highway -o hw.osm.pbf
+          osmium tags-filter hw.osm.pbf w/name -o roads.osm.pbf
+          echo '{"attributes":{"type":false,"id":false,"version":false,"changeset":false,"timestamp":false,"uid":false,"user":false,"way_nodes":false},"include_tags":["name","highway"],"linear_tags":true}' > roads.json
+          osmium export roads.osm.pbf -c roads.json --geometry-types=linestring -f geojsonseq -o roads.geojsonseq
       - name: Merge into places.json
         if: github.event.schedule != '0 3 * * 0,2-6'
         run: |
           export OSM_DATE=$(date -u +%F)
           python3 -I scripts/add_osm_places.py parking.geojson
-          python3 -I scripts/build_osm_street.py street.geojson
+          python3 -I scripts/build_osm_street.py street.geojson roads.geojsonseq
           # 巴黎官方路边车位并入（下载失败则本次只有 OSM 路边数据，下次运行补上）
           curl -fsSL --retry 5 --retry-all-errors -m 300 -o paris_street.json 'https://opendata.paris.fr/api/explore/v2.1/catalog/datasets/stationnement-voie-publique-emplacements/exports/json?select=regpri,regpar,typsta,arrond,placal,locsta,typevoie,nomvoie,parite,geo_point_2d&limit=-1' && python3 -I scripts/add_paris_street.py paris_street.json || echo 'Paris street merge skipped'
           python3 -I scripts/dedupe_places.py

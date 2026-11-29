@@ -1,12 +1,21 @@
 import unittest, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-from build_osm_street import feature, simplify
+from build_osm_street import feature, simplify, add_street_names
+import json, tempfile, os
 
 def way(i, tags, coords=((2.344, 48.816), (2.346, 48.817))):
     return {"id": i, "properties": tags, "geometry": {"type": "LineString", "coordinates": [list(c) for c in coords]}}
 
 class T(unittest.TestCase):
+    def test_street_name_from_nearest_road(self):
+        feats = [{"id": "a", "x": 2.3405, "y": 48.8140, "p": "street_side"}, {"id": "b", "x": 2.3405, "y": 48.8150, "p": "street_side"}, {"id": "c", "x": 2.3405, "y": 48.8140, "a": "Keep", "p": "x"}]
+        road = lambda name, hw, y: {"type": "Feature", "properties": {"name": name, "highway": hw}, "geometry": {"type": "LineString", "coordinates": [[2.3400, y], [2.3410, y]]}}
+        with tempfile.NamedTemporaryFile("w", suffix=".seq", delete=False, encoding="utf-8") as fh:
+            for r in (road("Rue Près", "residential", 48.81405), road("Chemin Piéton", "footway", 48.81401), road("Rue Loin", "residential", 48.8143)): fh.write("\x1e" + json.dumps(r) + "\n")
+        n, _ = add_street_names(feats, fh.name); os.unlink(fh.name)
+        self.assertEqual((n, feats[0]["a"], "a" in feats[1], feats[2]["a"]), (1, "Rue Près", False, "Keep"))
+
     def test_closed_linestring_lane_gets_outline(self):
         ring = [[2.3480, 48.8164], [2.3484, 48.8164], [2.3484, 48.8165], [2.3480, 48.8165], [2.3480, 48.8164]]
         f = feature({"id": "w10", "properties": {"amenity": "parking", "parking": "lane"}, "geometry": {"type": "LineString", "coordinates": ring}})
