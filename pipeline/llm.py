@@ -68,7 +68,7 @@ class LLM:
                     raw = r.read(); ctype = r.headers.get("Content-Type", "")
                 try: return json.loads(raw)
                 except ValueError:  # 200 但正文不是 JSON：只记提供商/类型/长度，重试；仍不行就报错（不含内容）
-                    print(f"  {provider} 响应不是 JSON（HTTP {r.status}，类型 {ctype[:40]}，{len(raw)} 字节）")
+                    print(f"  {provider} 响应不是 JSON（HTTP {r.status}，类型 {ctype[:40]}，{len(raw)} 字节）" + (f" 内容 {raw[:20]!r}" if len(raw) <= 20 else ""))  # 极短正文是服务端的状态词，不含数据
                     if i < 2: time.sleep(5 * (i + 1)); continue
                     raise RuntimeError(f"{provider} 响应不是 JSON") from None
             except urllib.error.HTTPError as e:
