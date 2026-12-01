@@ -141,3 +141,10 @@ def test_pick_models():
 
 
 if __name__ == "__main__": unittest.main()
+
+
+def test_raa_links():
+    import fetch
+    html = "<a href='/raa/2025-03.pdf'>RAA mars 2025</a><a href='/raa/arrete-stationnement-rue-x.pdf'>Arrêté portant réglementation du stationnement rue X</a><a href='/raa?page=2'>Page suivante</a><a href='https://autre.fr/stationnement.pdf'>x</a>".encode()
+    docs, subs = fetch.raa_links(html, "https://www.ville.fr/raa")
+    assert docs == ["https://www.ville.fr/raa/arrete-stationnement-rue-x.pdf"] and subs == ["https://www.ville.fr/raa?page=2"]

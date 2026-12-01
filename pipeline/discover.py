@@ -12,6 +12,7 @@ BAD_HOST = ("yespark", "parkopedia", "zenpark", "onepark", "facebook", "wikipedi
 
 
 KEY = re.compile(r"stationnement|parking|parcm|zone[- ]?(?:verte|bleue|orange|rouge)|horodateur|arr[eê]t[eé]", re.I)
+RAA = re.compile(r"recueil\s+des\s+actes|actes\s+administratifs|\braa\b|arr[eê]t[eé]s?\s+(?:municipaux|du\s+maire)|publication\s+des\s+actes", re.I)
 UA = "parkimo-pipeline/1.0 (+https://github.com/sdmj45/parkimo; open parking data research)"
 
 
@@ -68,12 +69,15 @@ def discover_site(c):
                 h = urllib.parse.urlparse(l)
                 if l in seen or host.split(".")[-2:] != h.netloc.replace("www.", "").split(".")[-2:] or any(b in h.netloc for b in BAD_HOST): continue
                 seen.add(l)
-                if KEY.search(urllib.parse.unquote(l) + " " + t):
+                if RAA.search(urllib.parse.unquote(l) + " " + t) and not l.lower().split("?")[0].endswith(".pdf"):
+                    found.setdefault(l, {"url": l, "kind": "raa", "title": t[:120]}); nxt.append(l)  # 行政公告集入口：fetch 阶段从里面挑停车相关的单独市长令
+                elif KEY.search(urllib.parse.unquote(l) + " " + t):
                     found[l] = {"url": l, "kind": "arrete" if l.lower().split("?")[0].endswith(".pdf") else "page", "title": t[:120]}
                     if not l.lower().split("?")[0].endswith(".pdf"): nxt.append(l)
         queue = nxt[:4]
-    pages = sorted(found.values(), key=lambda p: (p["kind"] != "page", len(p["url"])))
-    return pages[:6], home
+    allp = sorted(found.values(), key=lambda p: (p["kind"] != "page", len(p["url"])))
+    raa = [p for p in allp if p["kind"] == "raa"][:2]  # 公告集入口单独留名额，不挤掉停车页面
+    return ([p for p in allp if p["kind"] != "raa"][:5] + raa)[:7], home
 
 
 def discover(llm, c):
