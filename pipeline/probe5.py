@@ -29,17 +29,20 @@ def dist_m(p, line):
 
 
 def main():
-    dept = meters("92"); print(f"92 省 OSM 计费器点位：{len(dept) if dept is not None else '取失败'}")
-    ms = meters("92002"); print(f"Antony 计费器点位：{len(ms) if ms is not None else '取失败'}")
+    ms = meters("92"); print(f"92 省 OSM 计费器点位：{len(ms) if ms is not None else '取失败'}")
     if not ms: return 0
     st = cf.Store()
-    rows = st.query("SELECT street, fee, geom FROM segments WHERE insee='92002' AND kind='rule' AND status='verified' AND geom IS NOT NULL")
-    seen, segs = set(), []
+    rows = st.query("SELECT insee, street, fee, geom FROM segments WHERE kind='rule' AND status='verified' AND geom IS NOT NULL")
+    seen, segs, per = set(), [], {}
     for r in rows:
-        if r["street"] in seen or r["fee"] not in ("paid", "free"): continue
+        if (r["insee"], r["street"]) in seen or r["fee"] not in ("paid", "free"): continue
         try: lines = json.loads(r["geom"])
         except Exception: continue
-        seen.add(r["street"]); segs.append((r["fee"], min(min(dist_m(m, ln) for m in ms) for ln in lines if len(ln) > 1)))
+        lines = [ln for ln in lines if len(ln) > 1]
+        if not lines: continue
+        seen.add((r["insee"], r["street"]))
+        d = min(min(dist_m(m, ln) for m in ms) for ln in lines); segs.append((r["fee"], d)); per[r["insee"]] = per.get(r["insee"], 0) + 1
+    print(f"有真值的街段：收费 {sum(f == 'paid' for f, _ in segs)}，免费 {sum(f == 'free' for f, _ in segs)}（来自 {len(per)} 个市镇）")
     for th in (20, 40, 60, 100):
         p = [d <= th for f, d in segs if f == "paid"]; fr = [d <= th for f, d in segs if f == "free"]
         print(f"阈值 {th} 米：收费街段附近有计费器 {sum(p)}/{len(p)}；免费街段附近有计费器（误报）{sum(fr)}/{len(fr)}")
