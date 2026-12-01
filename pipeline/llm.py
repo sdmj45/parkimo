@@ -7,6 +7,7 @@ GROQ_MODEL = os.environ.get("GROQ_MODEL") or ""  # 为空则向 Groq 查询可�
 LIMITS = {"gemini": int(os.environ.get("GEMINI_DAILY_CALLS", "200")), "groq": int(os.environ.get("GROQ_DAILY_CALLS", "400")), "github": int(os.environ.get("GITHUB_DAILY_CALLS", "120"))}
 GITHUB_MODEL = os.environ.get("GITHUB_MODEL", "")
 GH_URL = "https://models.github.ai/inference/chat/completions"
+GH_URL_OLD = "https://models.inference.ai.azure.com/chat/completions"
 GH_PREF = ["openai/gpt-4.1-mini", "openai/gpt-4o-mini", "openai/gpt-4.1", "openai/gpt-4o", "meta/llama-3.3-70b-instruct"]
 
 
@@ -131,17 +132,21 @@ class LLM:
         print("Groq 候选：" + ", ".join(ranked)); return ranked
 
     def github(self, prompt):
-        """GitHub Models（用工作流的 GITHUB_TOKEN，需 permissions: models: read）；候选模型依次回退"""
+        """GitHub Models（用工作流的 GITHUB_TOKEN，需 permissions: models: read）。
+        先走 models.github.ai；若它回 200 但正文不是 JSON（试跑里回的是 "OK"），改走旧入口 models.inference.ai.azure.com（模型名不带 openai/ 前缀）；候选模型依次回退"""
         if not hasattr(self, "gh_models"): self.gh_models = [GITHUB_MODEL] if GITHUB_MODEL else list(GH_PREF)
+        hdr = {"Authorization": "Bearer " + os.environ["GITHUB_MODELS_TOKEN"], "Accept": "application/vnd.github+json", "User-Agent": "parkimo-pipeline/1.0"}
+        msg = [{"role": "user", "content": prompt + "\n\nRéponds uniquement avec l'objet JSON demandé."}]
         for i, model in enumerate(list(self.gh_models)):
-            try:
-                r = self._post("github", GH_URL, {"Authorization": "Bearer " + os.environ["GITHUB_MODELS_TOKEN"], "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "parkimo-pipeline/1.0"},
-                               {"model": model, "messages": [{"role": "user", "content": prompt + "\n\nRéponds uniquement avec l'objet JSON demandé."}]}, dead_on_429=False)  # GitHub Models：不带 response_format/temperature（带了会返回 4 字节的非 JSON 正文）
-                self.gh_models = [model] + [m for m in self.gh_models if m != model]
-                return r["choices"][0]["message"]["content"]
-            except (QuotaExhausted, RuntimeError) as e:
-                print(f"  GitHub Models {model} 不可用：{str(e)[:200]}")
-                if i == len(self.gh_models) - 1: self.dead.add("github"); raise QuotaExhausted("github 所有候选模型都不可用") from None
+            for url, name in ((GH_URL, model), (GH_URL_OLD, model.split("/")[-1])):
+                if url is GH_URL_OLD and not model.startswith("openai/"): continue
+                try:
+                    r = self._post("github", url, hdr, {"model": name, "messages": msg}, dead_on_429=False)
+                    self.gh_models = [model] + [m for m in self.gh_models if m != model]
+                    return r["choices"][0]["message"]["content"]
+                except (QuotaExhausted, RuntimeError) as e:
+                    print(f"  GitHub Models {name} 不可用（{url.split('/')[2]}）：{str(e)[:200]}")
+            if i == len(self.gh_models) - 1: self.dead.add("github"); raise QuotaExhausted("github 所有候选模型都不可用") from None
 
     def groq(self, prompt):
         """JSON 模式；候选模型依次回退（404/400=模型不可用；429=该模型额度用完）"""
