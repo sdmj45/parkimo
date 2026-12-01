@@ -64,7 +64,13 @@ class LLM:
         for i in range(3):
             req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json", **headers})
             try:
-                with urllib.request.urlopen(req, timeout=180) as r: return json.loads(r.read())
+                with urllib.request.urlopen(req, timeout=180) as r:
+                    raw = r.read(); ctype = r.headers.get("Content-Type", "")
+                try: return json.loads(raw)
+                except ValueError:  # 200 但正文不是 JSON：只记提供商/类型/长度，重试；仍不行就报错（不含内容）
+                    print(f"  {provider} 响应不是 JSON（类型 {ctype[:40]}，{len(raw)} 字节）")
+                    if i < 2: time.sleep(5 * (i + 1)); continue
+                    raise RuntimeError(f"{provider} 响应不是 JSON") from None
             except urllib.error.HTTPError as e:
                 if e.code == 429:
                     if i == 2:
