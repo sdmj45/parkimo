@@ -4,7 +4,7 @@
   python3 -I pipeline/run.py --report          # 只打印进度（计数 + 人工清单，不含数据内容）
 状态机（communes.status）：pending → discovered → fetched → published；失败/被拦/无规则 → manual（人工清单）。
 免费额度按日计数（usage 表）：用完当天就停，明天接着做；每个市镇一次只前进到做不完就保持原状态，下次继续。"""
-import argparse, json, os, sys, time
+import traceback, argparse, json, os, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cf, communes, discover, fetch, parse, extract, crosscheck, osm, publish
@@ -120,7 +120,8 @@ def main():
             setc(st, c["insee"], attempts=n, last_error=msg)
             if n >= MAX_TRIES: manual(st, c["insee"], "error")
             tag = str(e)[:100] if isinstance(e, RuntimeError) else ""  # RuntimeError 的消息只含"提供商 + HTTP 状态码/网络错误"，不含内容
-            print(f"  {c['insee']} 出错（第 {n} 次）：{type(e).__name__} {tag}".rstrip())
+            fr = traceback.extract_tb(e.__traceback__)[-1]  # 只打印出错的文件:行号，不含内容
+            print(f"  {c['insee']} 出错（第 {n} 次）：{type(e).__name__} {tag} @{os.path.basename(fr.filename)}:{fr.lineno}".rstrip())
             fails = fails + 1 if tag == last_tag else 1; last_tag = tag
             if fails >= 3: print("连续 3 个市镇同一错误，停止本次运行（多半是 API key / 模型名 / 额度问题）。"); break
     print(f"本次处理 {done} 个市镇。"); report(st, a.dept)
