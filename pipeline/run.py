@@ -120,7 +120,7 @@ def main():
             setc(st, c["insee"], attempts=n, last_error=msg)
             if n >= MAX_TRIES: manual(st, c["insee"], "error")
             tag = str(e)[:100] if isinstance(e, RuntimeError) else ""  # RuntimeError 的消息只含"提供商 + HTTP 状态码/网络错误"，不含内容
-            fr = traceback.extract_tb(e.__traceback__)[-1]  # 只打印出错的文件:行号，不含内容
+            fr = [f for f in traceback.extract_tb(e.__traceback__) if "/pipeline/" in f.filename.replace("\\", "/")][-1]  # 只打印流水线代码里出错的文件:行号，不含内容
             print(f"  {c['insee']} 出错（第 {n} 次）：{type(e).__name__} {tag} @{os.path.basename(fr.filename)}:{fr.lineno}".rstrip())
             fails = fails + 1 if tag == last_tag else 1; last_tag = tag
             if fails >= 3: print("连续 3 个市镇同一错误，停止本次运行（多半是 API key / 模型名 / 额度问题）。"); break
