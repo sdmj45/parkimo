@@ -11,7 +11,7 @@ on:
         description: 'run=处理市镇 / migrate=把 data/street_orders 迁入 D1 / report=只看进度'
         default: run
         type: choice
-        options: [run, retry, migrate, report, diag, probe]
+        options: [run, retry, migrate, report, diag, probe, probe2]
       dept:
         description: '部门号（默认变量 PIPELINE_DEPTS，缺省 92）'
         required: false
@@ -65,6 +65,7 @@ jobs:
             migrate) python3 -I pipeline/migrate_orders.py ;;
             diag) python3 -I pipeline/diag.py ;;
             probe) python3 -I pipeline/probe.py ;;
+            probe2) python3 -I pipeline/probe2.py ;;
             retry) for d in $DEPTS; do python3 -I pipeline/run.py --dept "$d" --limit "$LIMIT" --max-minutes 90 --retry-manual; done ;;
             report) for d in $DEPTS; do python3 -I pipeline/run.py --report --dept "$d"; done ;;
             *) for d in $DEPTS; do python3 -I pipeline/run.py --dept "$d" --limit "$LIMIT" --max-minutes 90; done ;;
