@@ -49,7 +49,7 @@ def step_extract(st, llm, c):
     for d in docs:
         data = st.get(d["r2_key"]); text = parse.to_text(data, d["kind"] == "pdf")
         print(f"  文档诊断 {insee}：{'pdf' if d['kind'] == 'pdf' else '网页'}，正文 {len(text.strip())} 字")  # 只打印数量
-        if len(text.strip()) < 200:  # 扫描件：无文本层，pdftotext 取不到；交人工（不做 OCR，免费额度太贵）
+        if len(text.strip()) < 200:  # 扫描件：pdftotext 取不到时 parse.to_text 已用 tesseract 本地 OCR；仍不足 200 字才交人工
             continue
         ref, date = parse.ref_and_date(text)
         cs = parse.chunks(text)[:MAX_CHUNKS]
