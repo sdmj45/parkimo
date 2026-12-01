@@ -68,7 +68,7 @@ class LLM:
                     raw = r.read(); ctype = r.headers.get("Content-Type", "")
                 try: return json.loads(raw)
                 except ValueError:  # 200 但正文不是 JSON：只记提供商/类型/长度，重试；仍不行就报错（不含内容）
-                    print(f"  {provider} 响应不是 JSON（类型 {ctype[:40]}，{len(raw)} 字节）")
+                    print(f"  {provider} 响应不是 JSON（HTTP {r.status}，类型 {ctype[:40]}，{len(raw)} 字节）")
                     if i < 2: time.sleep(5 * (i + 1)); continue
                     raise RuntimeError(f"{provider} 响应不是 JSON") from None
             except urllib.error.HTTPError as e:
@@ -136,7 +136,7 @@ class LLM:
         for i, model in enumerate(list(self.gh_models)):
             try:
                 r = self._post("github", GH_URL, {"Authorization": "Bearer " + os.environ["GITHUB_MODELS_TOKEN"], "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "parkimo-pipeline/1.0"},
-                               {"model": model, "temperature": 0, "response_format": {"type": "json_object"}, "messages": [{"role": "user", "content": prompt}]}, dead_on_429=False)
+                               {"model": model, "messages": [{"role": "user", "content": prompt + "\n\nRéponds uniquement avec l'objet JSON demandé."}]}, dead_on_429=False)  # GitHub Models：不带 response_format/temperature（带了会返回 4 字节的非 JSON 正文）
                 self.gh_models = [model] + [m for m in self.gh_models if m != model]
                 return r["choices"][0]["message"]["content"]
             except (QuotaExhausted, RuntimeError) as e:
