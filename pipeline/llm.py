@@ -6,6 +6,9 @@ GEMINI_MODEL = os.environ.get("GEMINI_MODEL") or ""  # 为空则向 API 查询�
 GROQ_MODEL = os.environ.get("GROQ_MODEL") or ""  # 为空则向 Groq 查询可用模型，自动选 llama 70b / gpt-oss
 LIMITS = {"gemini": int(os.environ.get("GEMINI_DAILY_CALLS", "200")), "groq": int(os.environ.get("GROQ_DAILY_CALLS", "400")), "github": int(os.environ.get("GITHUB_DAILY_CALLS", "120")), "cerebras": int(os.environ.get("CEREBRAS_DAILY_CALLS", "400")), "cfai": int(os.environ.get("CFAI_DAILY_CALLS", "40"))}
 CFAI_MODEL = os.environ.get("CFAI_MODEL", "")
+CFAI_NEURONS = int(os.environ.get("CFAI_DAILY_NEURONS", "7000"))  # 免费额度是每天 10,000 Neurons；留余量，自己按用量计数，到了就停
+# 每百万 token 的 Neurons（Cloudflare 公布价）：(输入, 输出)；未列出的模型按最贵的估
+CFAI_RATE = {"gpt-oss-120b": (31818, 68182), "llama-3.3-70b": (26668, 204805), "llama-4-scout": (24545, 77273)}
 CFAI_PREF = ["@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-4-scout-17b-16e-instruct"]
 CEREBRAS_MODEL = os.environ.get("CEREBRAS_MODEL", "")
 CEREBRAS_PREF = ["gpt-oss-120b", "llama-3.3-70b", "qwen-3-235b-a22b-instruct-2507", "llama3.1-8b"]
@@ -62,7 +65,11 @@ class LLM:
     def left(self, provider):
         if provider in self.dead: return 0
         rows = self.store.query("SELECT calls FROM usage WHERE day=? AND provider=?", (today(), provider))
-        return LIMITS[provider] - (rows[0]["calls"] if rows else 0)
+        n = LIMITS[provider] - (rows[0]["calls"] if rows else 0)
+        if provider == "cfai":  # 再按 Neurons 预算折算成还能调几次（按每次约 250 Neurons 估）
+            used = self.store.query("SELECT calls FROM usage WHERE day=? AND provider='cfai_neurons'", (today(),))
+            n = min(n, (CFAI_NEURONS - (used[0]["calls"] if used else 0)) // 250)
+        return n
 
     def _post(self, provider, url, headers, body, dead_on_429=True):
         self._count(provider)
@@ -158,9 +165,13 @@ class LLM:
         url = f"https://api.cloudflare.com/client/v4/accounts/{os.environ['CLOUDFLARE_ACCOUNT_ID']}/ai/v1/chat/completions"
         msg = [{"role": "user", "content": prompt + "\n\nRéponds uniquement avec l'objet JSON demandé."}]
         for i, model in enumerate(list(self.cf_models)):
+            if self.left("cfai") <= 0: self.dead.add("cfai"); raise QuotaExhausted("cfai 今日 Neurons 预算用完")
             try:
                 r = self._post("cfai", url, {"Authorization": "Bearer " + os.environ["CLOUDFLARE_API_TOKEN"], "User-Agent": "parkimo-pipeline/1.0"}, {"model": model, "temperature": 0, "messages": msg}, dead_on_429=False)
                 self.cf_models = [model] + [m for m in self.cf_models if m != model]
+                u = r.get("usage") or {}; rate = next((v for k, v in CFAI_RATE.items() if k in model), (31818, 204805))
+                cost = int((u.get("prompt_tokens", 4000) * rate[0] + u.get("completion_tokens", 2000) * rate[1]) / 1e6) + 1
+                self.store.query("INSERT INTO usage (day, provider, calls) VALUES (?,?,?) ON CONFLICT(day, provider) DO UPDATE SET calls = calls + ?", (today(), "cfai_neurons", cost, cost))
                 return r["choices"][0]["message"]["content"]
             except (QuotaExhausted, RuntimeError) as e:
                 print(f"  Workers AI {model} 不可用：{str(e)[:200]}")
