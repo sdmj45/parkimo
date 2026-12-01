@@ -35,8 +35,8 @@ def step_fetch(st, c):
 
 
 def pick_models(llm, n):
-    """双模型核对用哪两个：按 groq、github（GitHub Models）、gemini 的顺序，取额度够处理这个市镇的前两个"""
-    ok = [m for m in ("groq", "github", "gemini") if m in llm.have and llm.left(m) >= n]
+    """双模型核对用哪两个：按 groq、cerebras、github（GitHub Models）、gemini 的顺序，取额度够处理这个市镇的前两个"""
+    ok = [m for m in ("groq", "cerebras", "github", "gemini") if m in llm.have and llm.left(m) >= n]
     if len(ok) < 2: raise QuotaExhausted("今日额度不够处理该市镇（可用模型不足两个）")
     return ok[0], ok[1]
 
@@ -52,12 +52,17 @@ def step_extract(st, llm, c):
             continue
         ref, date = parse.ref_and_date(text)
         cs = parse.chunks(text)[:MAX_CHUNKS]
-        m1, m2 = pick_models(llm, len(cs))
-        for ch in cs:
-            a, ea = extract.run_model(llm, m1, c, ch); b, eb = extract.run_model(llm, m2, c, ch)
-            v, r = crosscheck.cross(a, b)
-            for x in v + r: x["_src"] = {"url": d["url"], "ref": ref, "date": date}
-            ver += v; rev += r; ex += [ea is True and eb is True]
+        while True:  # 某个模型中途额度用完/不可用（llm.dead 记下）就重选一对再来；不足两个时 pick_models 抛 QuotaExhausted
+            m1, m2 = pick_models(llm, len(cs)); dv, dr, dex = [], [], []
+            try:
+                for ch in cs:
+                    a, ea = extract.run_model(llm, m1, c, ch); b, eb = extract.run_model(llm, m2, c, ch)
+                    v, r = crosscheck.cross(a, b)
+                    for x in v + r: x["_src"] = {"url": d["url"], "ref": ref, "date": date}
+                    dv += v; dr += r; dex += [ea is True and eb is True]
+                break
+            except QuotaExhausted as e: print(f"  {m1}/{m2} 中途不可用（{str(e)[:60]}），换一对模型重做这份文件")
+        ver += dv; rev += dr; ex += dex
     if not ver and not rev: return manual(st, insee, "no_text_or_rules")
     ways = osm.to_lines(osm.fetch_ways(insee))
     st.query("DELETE FROM segments WHERE insee=? AND agreement='both'", (insee,))
@@ -102,7 +107,7 @@ def main():
     if a.dept: print(f"市镇名单 {a.dept}：{communes.load_dept(st, a.dept)} 个")
     st.query("UPDATE communes SET status='pending', attempts=0 WHERE status='published' AND next_review_at IS NOT NULL AND next_review_at < ?", (now(),))  # 定期复查
     if a.retry_manual: st.query("UPDATE communes SET status='pending', attempts=0, manual_reason=NULL WHERE status='manual' AND manual_reason IN ('no_pages','error')" + (" AND dept=?" if a.dept else ""), (a.dept,) if a.dept else ())
-    have = {m for m, k in (("groq", "GROQ_API_KEY"), ("github", "GITHUB_MODELS_TOKEN"), ("gemini", "GEMINI_API_KEY")) if os.environ.get(k)}
+    have = {m for m, k in (("groq", "GROQ_API_KEY"), ("cerebras", "CEREBRAS_API_KEY"), ("github", "GITHUB_MODELS_TOKEN"), ("gemini", "GEMINI_API_KEY")) if os.environ.get(k)}
     if len(have) < 2: print("可用的模型提供商不足两个（需要 GROQ_API_KEY、GITHUB_MODELS_TOKEN、GEMINI_API_KEY 中至少两个）；只做市镇名单入库，其余跳过。"); report(st, a.dept); return 0
     llm = LLM(st); llm.have = have; t0 = time.time(); done = 0; started = now(); fails = 0; last_tag = None
     q = "SELECT * FROM communes WHERE status IN ('pending','discovered','fetched') AND attempts < ?" + (" AND dept=?" if a.dept else "") + (" AND insee=?" if a.only else "") + " ORDER BY (status='fetched') DESC, (status='discovered') DESC, insee"

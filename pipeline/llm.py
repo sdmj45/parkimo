@@ -4,7 +4,9 @@ import json, os, re, time, urllib.error, urllib.request
 
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL") or ""  # 为空则向 API 查询可用模型，自动选最新的 flash
 GROQ_MODEL = os.environ.get("GROQ_MODEL") or ""  # 为空则向 Groq 查询可用模型，自动选 llama 70b / gpt-oss
-LIMITS = {"gemini": int(os.environ.get("GEMINI_DAILY_CALLS", "200")), "groq": int(os.environ.get("GROQ_DAILY_CALLS", "400")), "github": int(os.environ.get("GITHUB_DAILY_CALLS", "120"))}
+LIMITS = {"gemini": int(os.environ.get("GEMINI_DAILY_CALLS", "200")), "groq": int(os.environ.get("GROQ_DAILY_CALLS", "400")), "github": int(os.environ.get("GITHUB_DAILY_CALLS", "120")), "cerebras": int(os.environ.get("CEREBRAS_DAILY_CALLS", "400"))}
+CEREBRAS_MODEL = os.environ.get("CEREBRAS_MODEL", "")
+CEREBRAS_PREF = ["gpt-oss-120b", "llama-3.3-70b", "qwen-3-235b-a22b-instruct-2507", "llama3.1-8b"]
 GITHUB_MODEL = os.environ.get("GITHUB_MODEL", "")
 GH_URL = "https://models.github.ai/inference/chat/completions"
 GH_URL_OLD = "https://models.inference.ai.azure.com/chat/completions"
@@ -147,6 +149,19 @@ class LLM:
                 except (QuotaExhausted, RuntimeError) as e:
                     print(f"  GitHub Models {name} 不可用（{url.split('/')[2]}）：{str(e)[:200]}")
             if i == len(self.gh_models) - 1: self.dead.add("github"); raise QuotaExhausted("github 所有候选模型都不可用") from None
+
+    def cerebras(self, prompt):
+        """Cerebras 免费层（OpenAI 兼容接口，key 在 cloud.cerebras.ai 免费申请）；候选模型依次回退"""
+        if not hasattr(self, "cb_models"): self.cb_models = [CEREBRAS_MODEL] if CEREBRAS_MODEL else list(CEREBRAS_PREF)
+        for i, model in enumerate(list(self.cb_models)):
+            try:
+                r = self._post("cerebras", "https://api.cerebras.ai/v1/chat/completions", {"Authorization": "Bearer " + os.environ["CEREBRAS_API_KEY"], "User-Agent": "parkimo-pipeline/1.0"},
+                               {"model": model, "temperature": 0, "response_format": {"type": "json_object"}, "messages": [{"role": "user", "content": prompt}]}, dead_on_429=False)
+                self.cb_models = [model] + [m for m in self.cb_models if m != model]
+                return r["choices"][0]["message"]["content"]
+            except (QuotaExhausted, RuntimeError) as e:
+                print(f"  Cerebras {model} 不可用：{str(e)[:200]}")
+                if i == len(self.cb_models) - 1: self.dead.add("cerebras"); raise QuotaExhausted("cerebras 所有候选模型都不可用") from None
 
     def groq(self, prompt):
         """JSON 模式；候选模型依次回退（404/400=模型不可用；429=该模型额度用完）"""
