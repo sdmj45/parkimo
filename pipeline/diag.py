@@ -42,6 +42,11 @@ def main():
                 call(f"Groq {m}", "https://api.groq.com/openai/v1/chat/completions", {"Authorization": "Bearer " + mk, "User-Agent": "parkimo-pipeline/1.0"}, {"model": m, "messages": [{"role": "user", "content": "OK?"}], "max_tokens": 5})
         except urllib.error.HTTPError as e: print(f"Groq ListModels: HTTP {e.code}")
     else: print("没有 GROQ_API_KEY")
+    gt = os.environ.get("GITHUB_MODELS_TOKEN")
+    if gt:
+        from llm import GH_PREF, GH_URL
+        for m in GH_PREF[:3]: call(f"GitHub Models {m}", GH_URL, {"Authorization": "Bearer " + gt, "Accept": "application/vnd.github+json", "User-Agent": "parkimo-pipeline/1.0"}, {"model": m, "messages": [{"role": "user", "content": "OK?"}], "max_tokens": 5})
+    else: print("没有 GITHUB_MODELS_TOKEN")
 
 
 if __name__ == "__main__": main()

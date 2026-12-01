@@ -39,7 +39,7 @@ def clean(seg, text_norm):
 
 def run_model(llm, model, c, chunk):
     prompt = PROMPT.format(name=c["name"], text=chunk)
-    raw = llm.gemini(prompt)[0] if model == "gemini" else llm.groq(prompt)
+    raw = llm.gemini(prompt)[0] if model == "gemini" else llm.github(prompt) if model == "github" else llm.groq(prompt)
     j = parse_json(raw)
     if not isinstance(j, dict): raise RuntimeError(f"{model} 返回不是 JSON")
     tn = norm_text(chunk)

@@ -24,6 +24,7 @@ concurrency:
 permissions:
   contents: read
   actions: write   # 有新发布时触发网站重新部署
+  models: read     # GitHub Models（免费模型）
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -33,10 +34,13 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GITHUB_MODELS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
       GROQ_MODEL: ${{ vars.GROQ_MODEL }}
+      GITHUB_MODEL: ${{ vars.GITHUB_MODEL }}
       GEMINI_DAILY_CALLS: ${{ vars.GEMINI_DAILY_CALLS }}
       GROQ_DAILY_CALLS: ${{ vars.GROQ_DAILY_CALLS }}
+      GITHUB_DAILY_CALLS: ${{ vars.GITHUB_DAILY_CALLS }}
     steps:
       - uses: actions/checkout@v4
       - name: Install pdftotext
@@ -50,7 +54,7 @@ jobs:
           DEPTS_VAR: ${{ vars.PIPELINE_DEPTS }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "::notice::缺少 Cloudflare Secrets，已跳过"; exit 0; fi
-          for v in GEMINI_MODEL GROQ_MODEL GEMINI_DAILY_CALLS GROQ_DAILY_CALLS; do [ -n "${!v}" ] || unset "$v"; done
+          for v in GEMINI_MODEL GROQ_MODEL GITHUB_MODEL GEMINI_DAILY_CALLS GROQ_DAILY_CALLS GITHUB_DAILY_CALLS; do [ -n "${!v}" ] || unset "$v"; done
           DEPTS="${DEPT_IN:-${DEPTS_VAR:-92}}"
           case "$TASK" in
             migrate) python3 -I pipeline/migrate_orders.py ;;

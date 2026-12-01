@@ -8,12 +8,14 @@
 2. **找页面**：Gemini + Google 搜索，找官方"停车"页和市长令 PDF（不收第三方站）。
 3. **下载**：遵守 robots.txt、同主机限速 3 秒；403/验证页不绕过，记为 blocked → 人工清单。原文存 R2。
 4. **解析**：`pdftotext -layout`（HTML 去标签），按 Article 切块；扫描件无文本层 → 人工清单。
-5. **提取**：每块同时交给 Gemini 和 Groq（同提示词、同 JSON：街名、侧、起止、收费/免费、分区、最长时长、时段、原文引文）。街名必须真的出现在原文里，否则丢弃。
+5. **提取**：每块同时交给两个模型（默认 Groq + GitHub Models，Gemini 额度小、作第三备用：前两个任一额度不够时由它补位；同提示词、同 JSON：街名、侧、起止、收费/免费、分区、最长时长、时段、原文引文）。街名必须真的出现在原文里，否则丢弃。
 6. **交叉核对**：街名/侧/起止/收费/分区/时长/时段全部一致才 `verified`；不一致 → `review`（不公开）。
 7. **OSM 校验**：用 Overpass 按 INSEE 取市镇道路；街名对不上 OSM → `review`。有起止路口的分段，找到唯一交点就按段截取（`part`）；找不到 → 整条街画出并标 `partial`，前端显示"收费（分段，以现场标志为准）"。
 8. **三语说明**：英/中/法说明由结构化字段模板生成（不让 AI 自由翻译）；官方法语原文摘录单独存 `quote_fr`，前端折叠显示。
 9. **写入 D1**。状态记在 `communes.status`（pending→discovered→fetched→published，失败 3 次或被拦 → manual）。已发布的市镇 90 天后自动重新处理（复查）。
 10. 有新发布时自动触发 `deploy.yml`；部署时 `pipeline/export_layers.py` 从 D1 读出 verified 分段合并进 `web/static/layers/street/`（只在构建产物里，不提交）。
+
+GitHub Models 不用新 key：工作流用自带的 `GITHUB_TOKEN`（`permissions: models: read`），默认 gpt-4.1-mini，回退 gpt-4o-mini 等（变量 `GITHUB_MODEL` 可指定；`GITHUB_DAILY_CALLS` 默认 120/天）。
 
 免费额度：按天计数（`usage` 表），默认 Gemini 200 次/天、Groq 400 次/天（变量 `GEMINI_DAILY_CALLS` / `GROQ_DAILY_CALLS` 可调；`GEMINI_MODEL` / `GROQ_MODEL` 可换模型）。用完当天停，次日接着做。
 

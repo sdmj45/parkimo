@@ -4,7 +4,10 @@ import json, os, re, time, urllib.error, urllib.request
 
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL") or ""  # 为空则向 API 查询可用模型，自动选最新的 flash
 GROQ_MODEL = os.environ.get("GROQ_MODEL") or ""  # 为空则向 Groq 查询可用模型，自动选 llama 70b / gpt-oss
-LIMITS = {"gemini": int(os.environ.get("GEMINI_DAILY_CALLS", "200")), "groq": int(os.environ.get("GROQ_DAILY_CALLS", "400"))}
+LIMITS = {"gemini": int(os.environ.get("GEMINI_DAILY_CALLS", "200")), "groq": int(os.environ.get("GROQ_DAILY_CALLS", "400")), "github": int(os.environ.get("GITHUB_DAILY_CALLS", "120"))}
+GITHUB_MODEL = os.environ.get("GITHUB_MODEL", "")
+GH_URL = "https://models.github.ai/inference/chat/completions"
+GH_PREF = ["openai/gpt-4.1-mini", "openai/gpt-4o-mini", "openai/gpt-4.1", "openai/gpt-4o", "meta/llama-3.3-70b-instruct"]
 
 
 class QuotaExhausted(Exception):
@@ -120,6 +123,19 @@ class LLM:
         ranked = rank_groq(ids)
         if not ranked: raise RuntimeError("groq 没有可用的聊天模型")
         print("Groq 候选：" + ", ".join(ranked)); return ranked
+
+    def github(self, prompt):
+        """GitHub Models（用工作流的 GITHUB_TOKEN，需 permissions: models: read）；候选模型依次回退"""
+        if not hasattr(self, "gh_models"): self.gh_models = [GITHUB_MODEL] if GITHUB_MODEL else list(GH_PREF)
+        for i, model in enumerate(list(self.gh_models)):
+            try:
+                r = self._post("github", GH_URL, {"Authorization": "Bearer " + os.environ["GITHUB_MODELS_TOKEN"], "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "parkimo-pipeline/1.0"},
+                               {"model": model, "temperature": 0, "response_format": {"type": "json_object"}, "messages": [{"role": "user", "content": prompt}]}, dead_on_429=False)
+                self.gh_models = [model] + [m for m in self.gh_models if m != model]
+                return r["choices"][0]["message"]["content"]
+            except (QuotaExhausted, RuntimeError) as e:
+                print(f"  GitHub Models {model} 不可用：{str(e)[:200]}")
+                if i == len(self.gh_models) - 1: self.dead.add("github"); raise QuotaExhausted("github 所有候选模型都不可用") from None
 
     def groq(self, prompt):
         """JSON 模式；候选模型依次回退（404/400=模型不可用；429=该模型额度用完）"""
