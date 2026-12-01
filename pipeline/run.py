@@ -48,6 +48,7 @@ def step_extract(st, llm, c):
     src = {}
     for d in docs:
         data = st.get(d["r2_key"]); text = parse.to_text(data, d["kind"] == "pdf")
+        print(f"  文档诊断 {insee}：{'pdf' if d['kind'] == 'pdf' else '网页'}，正文 {len(text.strip())} 字")  # 只打印数量
         if len(text.strip()) < 200:  # 扫描件：无文本层，pdftotext 取不到；交人工（不做 OCR，免费额度太贵）
             continue
         ref, date = parse.ref_and_date(text)
@@ -58,6 +59,7 @@ def step_extract(st, llm, c):
                 for ch in cs:
                     a, ea = extract.run_model(llm, m1, c, ch); b, eb = extract.run_model(llm, m2, c, ch)
                     v, r = crosscheck.cross(a, b)
+                    print(f"    块 {len(ch)} 字：{m1} {len(a)} 条，{m2} {len(b)} 条 → 一致 {len(v)}，待核实 {len(r)}")
                     for x in v + r: x["_src"] = {"url": d["url"], "ref": ref, "date": date}
                     dv += v; dr += r; dex += [ea is True and eb is True]
                 break
@@ -106,7 +108,7 @@ def main():
     if a.report: report(st, a.dept); return 0
     if a.dept: print(f"市镇名单 {a.dept}：{communes.load_dept(st, a.dept)} 个")
     st.query("UPDATE communes SET status='pending', attempts=0 WHERE status='published' AND next_review_at IS NOT NULL AND next_review_at < ?", (now(),))  # 定期复查
-    if a.retry_manual: st.query("UPDATE communes SET status='pending', attempts=0, manual_reason=NULL WHERE status='manual' AND manual_reason IN ('no_pages','error')" + (" AND dept=?" if a.dept else ""), (a.dept,) if a.dept else ())
+    if a.retry_manual: st.query("UPDATE communes SET status='pending', attempts=0, manual_reason=NULL WHERE status='manual' AND manual_reason IN ('no_pages','error','no_text_or_rules','no_agreement')" + (" AND dept=?" if a.dept else ""), (a.dept,) if a.dept else ())
     have = {m for m, k in (("groq", "GROQ_API_KEY"), ("cfai", "CLOUDFLARE_API_TOKEN"), ("cerebras", "CEREBRAS_API_KEY"), ("github", "GITHUB_MODELS_TOKEN"), ("gemini", "GEMINI_API_KEY")) if os.environ.get(k)}
     if len(have) < 2: print("可用的模型提供商不足两个（需要 GROQ_API_KEY、GITHUB_MODELS_TOKEN、GEMINI_API_KEY 中至少两个）；只做市镇名单入库，其余跳过。"); report(st, a.dept); return 0
     llm = LLM(st); llm.have = have; t0 = time.time(); done = 0; started = now(); fails = 0; last_tag = None
