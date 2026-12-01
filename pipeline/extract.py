@@ -1,5 +1,5 @@
 """交给 Gemini 和 Groq 分别提取分段规则（相同提示词、相同 JSON 结构），再由 crosscheck 比对。"""
-from llm import parse_json
+from llm import parse_json, QuotaExhausted
 from names import norm_text, key
 
 PROMPT = """Extrais les règles de stationnement SUR VOIRIE de ce texte officiel (arrêté du maire ou page de la commune de {name}).
@@ -41,7 +41,8 @@ def run_model(llm, model, c, chunk):
     prompt = PROMPT.format(name=c["name"], text=chunk)
     raw = llm.gemini(prompt)[0] if model == "gemini" else llm.github(prompt) if model == "github" else llm.cerebras(prompt) if model == "cerebras" else llm.cfai(prompt) if model == "cfai" else llm.groq(prompt)
     j = parse_json(raw)
-    if not isinstance(j, dict): raise RuntimeError(f"{model} 返回不是 JSON")
+    if not isinstance(j, dict):  # 该模型这次没给出 JSON（空回复/限流文本）：当天不再用它，交给 run.py 换一对模型
+        llm.dead.add(model); raise QuotaExhausted(f"{model} 返回不是 JSON")
     tn = norm_text(chunk)
     raw_n = len(j.get("segments") or []); kept = [s for s in (clean(x, tn) for x in (j.get("segments") or [])) if s]
     print(f"      {model}：模型给出 {raw_n} 条，校验后留 {len(kept)} 条")  # 只打印数量
