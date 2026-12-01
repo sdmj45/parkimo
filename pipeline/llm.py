@@ -167,7 +167,7 @@ class LLM:
         for i, model in enumerate(list(self.cf_models)):
             if self.left("cfai") <= 0: self.dead.add("cfai"); raise QuotaExhausted("cfai 今日 Neurons 预算用完")
             try:
-                r = self._post("cfai", url, {"Authorization": "Bearer " + os.environ["CLOUDFLARE_API_TOKEN"], "User-Agent": "parkimo-pipeline/1.0"}, {"model": model, "temperature": 0, "messages": msg}, dead_on_429=False)
+                r = self._post("cfai", url, {"Authorization": "Bearer " + os.environ["CLOUDFLARE_API_TOKEN"], "User-Agent": "parkimo-pipeline/1.0"}, {"model": model, "temperature": 0, "max_tokens": 4096, "response_format": {"type": "json_object"}, "messages": msg}, dead_on_429=False)  # 推理型模型不限 max_tokens 时常把额度花在思考上，正文为空
                 self.cf_models = [model] + [m for m in self.cf_models if m != model]
                 u = r.get("usage") or {}; rate = next((v for k, v in CFAI_RATE.items() if k in model), (31818, 204805))
                 cost = int((u.get("prompt_tokens", 4000) * rate[0] + u.get("completion_tokens", 2000) * rate[1]) / 1e6) + 1
