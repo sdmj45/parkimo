@@ -15,6 +15,7 @@ TEXT = "ARRÊTÉ n° AR24/09/0586 du 4 octobre 2024 stationnement payant zone\nA
 class Fake:
     """假 LLM：两边返回同一份（或指定的）JSON"""
     def __init__(self, g, m): self.g, self.m, self.dead = g, m, set()
+    have = {"gemini", "groq"}
     def left(self, p): return 99
     def gemini(self, prompt, search=False, schema=None): return json.dumps(self.g), []
     def groq(self, prompt): return json.dumps(self.m)
@@ -125,6 +126,18 @@ def test_discover_site():
     try: pages, home = discover.discover_site({"insee": "1"})
     finally: fetch.get, discover.official_site = old
     assert [p["url"] for p in pages] == ["https://www.ville.fr/vie/stationnement-payant", "https://www.ville.fr/a.pdf"]
+
+
+def test_pick_models():
+    import run
+    class L:
+        have = {"groq", "github", "gemini"}
+        def __init__(s, left): s.l = left
+        def left(s, m): return s.l.get(m, 0)
+    assert run.pick_models(L({"groq": 9, "github": 9, "gemini": 9}), 3) == ("groq", "github")
+    assert run.pick_models(L({"groq": 9, "github": 1, "gemini": 9}), 3) == ("groq", "gemini")
+    try: run.pick_models(L({"groq": 9}), 3); assert False
+    except run.QuotaExhausted: pass
 
 
 if __name__ == "__main__": unittest.main()
