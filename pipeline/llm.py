@@ -4,7 +4,7 @@ import json, os, re, time, urllib.error, urllib.request
 
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL") or ""  # 为空则向 API 查询可用模型，自动选最新的 flash
 GROQ_MODEL = os.environ.get("GROQ_MODEL") or ""  # 为空则向 Groq 查询可用模型，自动选 llama 70b / gpt-oss
-LIMITS = {"gemini": int(os.environ.get("GEMINI_DAILY_CALLS", "200")), "groq": int(os.environ.get("GROQ_DAILY_CALLS", "400")), "github": int(os.environ.get("GITHUB_DAILY_CALLS", "120")), "cerebras": int(os.environ.get("CEREBRAS_DAILY_CALLS", "400")), "cfai": int(os.environ.get("CFAI_DAILY_CALLS", "150"))}
+LIMITS = {"gemini": int(os.environ.get("GEMINI_DAILY_CALLS", "200")), "groq": int(os.environ.get("GROQ_DAILY_CALLS", "400")), "github": int(os.environ.get("GITHUB_DAILY_CALLS", "120")), "cerebras": int(os.environ.get("CEREBRAS_DAILY_CALLS", "400")), "cfai": int(os.environ.get("CFAI_DAILY_CALLS", "40"))}
 CFAI_MODEL = os.environ.get("CFAI_MODEL", "")
 CFAI_PREF = ["@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-4-scout-17b-16e-instruct"]
 CEREBRAS_MODEL = os.environ.get("CEREBRAS_MODEL", "")
