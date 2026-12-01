@@ -61,6 +61,22 @@ def pdf_links(html, base, name):
     return out[:4]
 
 
+PARK = re.compile(r"stationn|parking|parcm|horodateur|zone[- ]?(?:verte|bleue|orange|rouge)", re.I)
+
+
+def raa_links(html, base):
+    """行政公告集（RAA）列表页：按链接文字+地址挑出停车相关的单独文件（PDF 或页面）；另返回翻页/按年月的子列表页。"""
+    from discover import _A
+    p = _A(); p.feed(html.decode("utf-8", "ignore"))
+    docs, subs = [], []
+    for h, t in p.out:
+        full = urllib.parse.urljoin(base, h.split("#")[0]); txt = urllib.parse.unquote(full) + " " + t
+        if urllib.parse.urlparse(full).netloc.replace("www.", "") != urllib.parse.urlparse(base).netloc.replace("www.", ""): continue
+        if PARK.search(txt) and full not in docs: docs.append(full)
+        elif re.search(r"page=\d|/page/\d|suivant|next|20\d\d", txt, re.I) and not full.lower().split("?")[0].endswith(".pdf") and full not in subs: subs.append(full)
+    return docs[:12], subs[:3]
+
+
 def store(st, insee, url, status, ctype, data):
     """存一份文档；返回 (blocked?, doc_id)"""
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -82,9 +98,9 @@ def store(st, insee, url, status, ctype, data):
 def fetch_commune(st, c, pages):
     """下载候选页面 + 页面里的相关 PDF。返回 (成功文档数, 被拦数)"""
     ok = blocked = 0
-    queue = [(p["url"], p["kind"]) for p in pages]; seen = set()
-    while queue and len(seen) < 8:
-        url, _ = queue.pop(0)
+    queue = [(p["url"], p["kind"]) for p in pages]; seen = set(); raa_budget = 3
+    while queue and len(seen) < 16:
+        url, kind = queue.pop(0)
         if url in seen: continue
         seen.add(url)
         status, ctype, data = get(url)
@@ -92,6 +108,11 @@ def fetch_commune(st, c, pages):
         if not r:
             blocked += 1; continue
         key, pdf, body = r
+        if kind == "raa" and not pdf:  # 公告集列表页：不要求正文提到停车，只从中挑相关文件
+            docs, subs = raa_links(body, url)
+            queue += [(u, "arrete") for u in docs]
+            if raa_budget > 0: queue += [(u, "raa") for u in subs]; raa_budget -= 1
+            continue
         # 正文必须提到该市镇名或 stationnement，否则当作无关页面（模型可能给错链接）
         from names import norm_text
         low = body[:400000].decode("utf-8", "ignore") if not pdf else ""

@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cf, communes, discover, fetch, parse, extract, crosscheck, osm, publish
 from llm import LLM, QuotaExhausted
 
-MAX_DOCS, MAX_CHUNKS, MAX_TRIES = 3, 12, 3
+MAX_DOCS, MAX_CHUNKS, MAX_TRIES = 8, 12, 3
 
 
 def now(): return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
