@@ -4,7 +4,9 @@ import json, os, re, time, urllib.error, urllib.request
 
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL") or ""  # 为空则向 API 查询可用模型，自动选最新的 flash
 GROQ_MODEL = os.environ.get("GROQ_MODEL") or ""  # 为空则向 Groq 查询可用模型，自动选 llama 70b / gpt-oss
-LIMITS = {"gemini": int(os.environ.get("GEMINI_DAILY_CALLS", "200")), "groq": int(os.environ.get("GROQ_DAILY_CALLS", "400")), "github": int(os.environ.get("GITHUB_DAILY_CALLS", "120")), "cerebras": int(os.environ.get("CEREBRAS_DAILY_CALLS", "400"))}
+LIMITS = {"gemini": int(os.environ.get("GEMINI_DAILY_CALLS", "200")), "groq": int(os.environ.get("GROQ_DAILY_CALLS", "400")), "github": int(os.environ.get("GITHUB_DAILY_CALLS", "120")), "cerebras": int(os.environ.get("CEREBRAS_DAILY_CALLS", "400")), "cfai": int(os.environ.get("CFAI_DAILY_CALLS", "150"))}
+CFAI_MODEL = os.environ.get("CFAI_MODEL", "")
+CFAI_PREF = ["@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-4-scout-17b-16e-instruct"]
 CEREBRAS_MODEL = os.environ.get("CEREBRAS_MODEL", "")
 CEREBRAS_PREF = ["gpt-oss-120b", "llama-3.3-70b", "qwen-3-235b-a22b-instruct-2507", "llama3.1-8b"]
 GITHUB_MODEL = os.environ.get("GITHUB_MODEL", "")
@@ -149,6 +151,20 @@ class LLM:
                 except (QuotaExhausted, RuntimeError) as e:
                     print(f"  GitHub Models {name} 不可用（{url.split('/')[2]}）：{str(e)[:200]}")
             if i == len(self.gh_models) - 1: self.dead.add("github"); raise QuotaExhausted("github 所有候选模型都不可用") from None
+
+    def cfai(self, prompt):
+        """Cloudflare Workers AI（OpenAI 兼容接口；用现有的 Cloudflare token，需带 Workers AI 权限；每日免费额度）；候选模型依次回退"""
+        if not hasattr(self, "cf_models"): self.cf_models = [CFAI_MODEL] if CFAI_MODEL else list(CFAI_PREF)
+        url = f"https://api.cloudflare.com/client/v4/accounts/{os.environ['CLOUDFLARE_ACCOUNT_ID']}/ai/v1/chat/completions"
+        msg = [{"role": "user", "content": prompt + "\n\nRéponds uniquement avec l'objet JSON demandé."}]
+        for i, model in enumerate(list(self.cf_models)):
+            try:
+                r = self._post("cfai", url, {"Authorization": "Bearer " + os.environ["CLOUDFLARE_API_TOKEN"], "User-Agent": "parkimo-pipeline/1.0"}, {"model": model, "temperature": 0, "messages": msg}, dead_on_429=False)
+                self.cf_models = [model] + [m for m in self.cf_models if m != model]
+                return r["choices"][0]["message"]["content"]
+            except (QuotaExhausted, RuntimeError) as e:
+                print(f"  Workers AI {model} 不可用：{str(e)[:200]}")
+                if i == len(self.cf_models) - 1: self.dead.add("cfai"); raise QuotaExhausted("cfai 所有候选模型都不可用") from None
 
     def cerebras(self, prompt):
         """Cerebras 免费层（OpenAI 兼容接口，key 在 cloud.cerebras.ai 免费申请）；候选模型依次回退"""
