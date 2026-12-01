@@ -1,5 +1,5 @@
 """R2 里的原始文件 → 文本（pdftotext -layout / HTML 去标签）→ 按条款切块。"""
-import re, subprocess, tempfile, os
+import shutil, re, subprocess, tempfile, os
 from html.parser import HTMLParser
 
 KEEP = re.compile(r"stationnement|payant|gratuit|zone|arr[eê]t|tarif|rue |avenue|boulevard|place ", re.I)
@@ -16,12 +16,29 @@ class Strip(HTMLParser):
         if not self.skip: self.t.append(d)
 
 
+OCR_PAGES = 12
+
+
+def ocr_pdf(path, d):
+    """扫描版 PDF 没有文字层：pdftoppm 转图（前 OCR_PAGES 页）+ tesseract 法语 OCR。免费、在流水线机器本地跑，不占任何 API 额度。没装 tesseract 就返回空。"""
+    if not shutil.which("tesseract"): return ""
+    try:
+        subprocess.run(["pdftoppm", "-r", "200", "-gray", "-l", str(OCR_PAGES), "-png", path, os.path.join(d, "pg")], capture_output=True, timeout=300)
+        out = []
+        for f in sorted(x for x in os.listdir(d) if x.startswith("pg") and x.endswith(".png")):
+            r = subprocess.run(["tesseract", os.path.join(d, f), "-", "-l", "fra", "--psm", "6"], capture_output=True, timeout=120)
+            out.append(r.stdout.decode("utf-8", "ignore"))
+        return "\n".join(out)
+    except Exception: return ""
+
+
 def to_text(data: bytes, pdf: bool) -> str:
     if pdf:
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "in.pdf"); open(p, "wb").write(data)
             r = subprocess.run(["pdftotext", "-layout", p, "-"], capture_output=True, timeout=120)
-            return r.stdout.decode("utf-8", "ignore")
+            txt = r.stdout.decode("utf-8", "ignore")
+            return txt if len(txt.strip()) >= 200 else ocr_pdf(p, d) or txt
     s = Strip(); s.feed(data.decode("utf-8", "ignore"))
     return re.sub(r"\n\s*\n+", "\n", re.sub(r"[ \t]+", " ", "".join(s.t)))
 

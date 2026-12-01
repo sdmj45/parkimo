@@ -48,8 +48,8 @@ jobs:
       GITHUB_DAILY_CALLS: ${{ vars.GITHUB_DAILY_CALLS }}
     steps:
       - uses: actions/checkout@v4
-      - name: Install pdftotext
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - name: Install pdftotext + tesseract (OCR)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils tesseract-ocr tesseract-ocr-fra
       - name: Run
         id: run
         env:
