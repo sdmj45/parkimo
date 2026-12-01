@@ -15,6 +15,8 @@
 9. **写入 D1**。状态记在 `communes.status`（pending→discovered→fetched→published，失败 3 次或被拦 → manual）。已发布的市镇 90 天后自动重新处理（复查）。
 10. 有新发布时自动触发 `deploy.yml`；部署时 `pipeline/export_layers.py` 从 D1 读出 verified 分段合并进 `web/static/layers/street/`（只在构建产物里，不提交）。
 
+Cloudflare Workers AI（`cfai`）：用现有 `CLOUDFLARE_API_TOKEN`，该 token 需加 Account → Workers AI → Read 权限；默认 gpt-oss-120b / llama-3.3-70b（`CFAI_MODEL`、`CFAI_DAILY_CALLS` 可调）。Cerebras 现要绑支付方式才能激活 API，未启用（有 `CEREBRAS_API_KEY` 才参与）。
+
 GitHub Models 不用新 key：工作流用自带的 `GITHUB_TOKEN`（`permissions: models: read`），默认 gpt-4.1-mini，回退 gpt-4o-mini 等（变量 `GITHUB_MODEL` 可指定；`GITHUB_DAILY_CALLS` 默认 120/天）。
 
 免费额度：按天计数（`usage` 表），默认 Gemini 200 次/天、Groq 400 次/天（变量 `GEMINI_DAILY_CALLS` / `GROQ_DAILY_CALLS` 可调；`GEMINI_MODEL` / `GROQ_MODEL` 可换模型）。用完当天停，次日接着做。

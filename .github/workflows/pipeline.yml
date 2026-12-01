@@ -40,6 +40,8 @@ jobs:
       GROQ_MODEL: ${{ vars.GROQ_MODEL }}
       GITHUB_MODEL: ${{ vars.GITHUB_MODEL }}
       CEREBRAS_MODEL: ${{ vars.CEREBRAS_MODEL }}
+      CFAI_MODEL: ${{ vars.CFAI_MODEL }}
+      CFAI_DAILY_CALLS: ${{ vars.CFAI_DAILY_CALLS }}
       CEREBRAS_DAILY_CALLS: ${{ vars.CEREBRAS_DAILY_CALLS }}
       GEMINI_DAILY_CALLS: ${{ vars.GEMINI_DAILY_CALLS }}
       GROQ_DAILY_CALLS: ${{ vars.GROQ_DAILY_CALLS }}
@@ -57,7 +59,7 @@ jobs:
           DEPTS_VAR: ${{ vars.PIPELINE_DEPTS }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "::notice::缺少 Cloudflare Secrets，已跳过"; exit 0; fi
-          for v in GEMINI_MODEL GROQ_MODEL GITHUB_MODEL CEREBRAS_MODEL GEMINI_DAILY_CALLS GROQ_DAILY_CALLS GITHUB_DAILY_CALLS CEREBRAS_DAILY_CALLS; do [ -n "${!v}" ] || unset "$v"; done
+          for v in GEMINI_MODEL GROQ_MODEL GITHUB_MODEL CEREBRAS_MODEL GEMINI_DAILY_CALLS GROQ_DAILY_CALLS GITHUB_DAILY_CALLS CEREBRAS_DAILY_CALLS CFAI_MODEL CFAI_DAILY_CALLS; do [ -n "${!v}" ] || unset "$v"; done
           DEPTS="${DEPT_IN:-${DEPTS_VAR:-92}}"
           case "$TASK" in
             migrate) python3 -I pipeline/migrate_orders.py ;;
