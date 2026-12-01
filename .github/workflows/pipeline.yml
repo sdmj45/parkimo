@@ -34,10 +34,13 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
       GITHUB_MODELS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
       GROQ_MODEL: ${{ vars.GROQ_MODEL }}
       GITHUB_MODEL: ${{ vars.GITHUB_MODEL }}
+      CEREBRAS_MODEL: ${{ vars.CEREBRAS_MODEL }}
+      CEREBRAS_DAILY_CALLS: ${{ vars.CEREBRAS_DAILY_CALLS }}
       GEMINI_DAILY_CALLS: ${{ vars.GEMINI_DAILY_CALLS }}
       GROQ_DAILY_CALLS: ${{ vars.GROQ_DAILY_CALLS }}
       GITHUB_DAILY_CALLS: ${{ vars.GITHUB_DAILY_CALLS }}
@@ -54,7 +57,7 @@ jobs:
           DEPTS_VAR: ${{ vars.PIPELINE_DEPTS }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "::notice::缺少 Cloudflare Secrets，已跳过"; exit 0; fi
-          for v in GEMINI_MODEL GROQ_MODEL GITHUB_MODEL GEMINI_DAILY_CALLS GROQ_DAILY_CALLS GITHUB_DAILY_CALLS; do [ -n "${!v}" ] || unset "$v"; done
+          for v in GEMINI_MODEL GROQ_MODEL GITHUB_MODEL CEREBRAS_MODEL GEMINI_DAILY_CALLS GROQ_DAILY_CALLS GITHUB_DAILY_CALLS CEREBRAS_DAILY_CALLS; do [ -n "${!v}" ] || unset "$v"; done
           DEPTS="${DEPT_IN:-${DEPTS_VAR:-92}}"
           case "$TASK" in
             migrate) python3 -I pipeline/migrate_orders.py ;;
