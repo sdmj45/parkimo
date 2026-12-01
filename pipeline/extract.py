@@ -43,4 +43,6 @@ def run_model(llm, model, c, chunk):
     j = parse_json(raw)
     if not isinstance(j, dict): raise RuntimeError(f"{model} 返回不是 JSON")
     tn = norm_text(chunk)
-    return [s for s in (clean(x, tn) for x in (j.get("segments") or [])) if s], j.get("exhaustive")
+    raw_n = len(j.get("segments") or []); kept = [s for s in (clean(x, tn) for x in (j.get("segments") or [])) if s]
+    print(f"      {model}：模型给出 {raw_n} 条，校验后留 {len(kept)} 条")  # 只打印数量
+    return kept, j.get("exhaustive")
