@@ -39,7 +39,7 @@ def clean(seg, text_norm):
 
 def run_model(llm, model, c, chunk):
     prompt = PROMPT.format(name=c["name"], text=chunk)
-    raw = llm.gemini(prompt)[0] if model == "gemini" else llm.github(prompt) if model == "github" else llm.cerebras(prompt) if model == "cerebras" else llm.cfai(prompt) if model == "cfai" else llm.groq(prompt)
+    raw = llm.gemini(prompt)[0] if model == "gemini" else llm.github(prompt) if model == "github" else llm.cerebras(prompt) if model == "cerebras" else llm.cfai(prompt) if model == "cfai" else llm.groq(prompt, "groq2" if model == "groq2" else "groq")
     j = parse_json(raw)
     if not isinstance(j, dict):  # 该模型这次没给出 JSON（空回复/限流文本）：当天不再用它，交给 run.py 换一对模型
         llm.dead.add(model); raise QuotaExhausted(f"{model} 返回不是 JSON")

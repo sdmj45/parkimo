@@ -4,7 +4,7 @@ import json, os, re, time, urllib.error, urllib.request
 
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL") or ""  # 为空则向 API 查询可用模型，自动选最新的 flash
 GROQ_MODEL = os.environ.get("GROQ_MODEL") or ""  # 为空则向 Groq 查询可用模型，自动选 llama 70b / gpt-oss
-LIMITS = {"gemini": int(os.environ.get("GEMINI_DAILY_CALLS", "200")), "groq": int(os.environ.get("GROQ_DAILY_CALLS", "400")), "github": int(os.environ.get("GITHUB_DAILY_CALLS", "120")), "cerebras": int(os.environ.get("CEREBRAS_DAILY_CALLS", "400")), "cfai": int(os.environ.get("CFAI_DAILY_CALLS", "40"))}
+LIMITS = {"gemini": int(os.environ.get("GEMINI_DAILY_CALLS", "200")), "groq": int(os.environ.get("GROQ_DAILY_CALLS", "400")), "groq2": int(os.environ.get("GROQ2_DAILY_CALLS", "400")), "github": int(os.environ.get("GITHUB_DAILY_CALLS", "120")), "cerebras": int(os.environ.get("CEREBRAS_DAILY_CALLS", "400")), "cfai": int(os.environ.get("CFAI_DAILY_CALLS", "40"))}
 CFAI_MODEL = os.environ.get("CFAI_MODEL", "")
 CFAI_NEURONS = int(os.environ.get("CFAI_DAILY_NEURONS", "7000"))  # 免费额度是每天 10,000 Neurons；留余量，自己按用量计数，到了就停
 # 每百万 token 的 Neurons（Cloudflare 公布价）：(输入, 输出)；未列出的模型按最贵的估
@@ -190,18 +190,23 @@ class LLM:
                 print(f"  Cerebras {model} 不可用：{str(e)[:200]}")
                 if i == len(self.cb_models) - 1: self.dead.add("cerebras"); raise QuotaExhausted("cerebras 所有候选模型都不可用") from None
 
-    def groq(self, prompt):
-        """JSON 模式；候选模型依次回退（404/400=模型不可用；429=该模型额度用完）"""
-        if not hasattr(self, "groq_models"): self.groq_models = [GROQ_MODEL] if GROQ_MODEL else self._groq_models()
-        for i, model in enumerate(list(self.groq_models)):
+    def groq(self, prompt, tag="groq"):
+        """JSON 模式；候选模型依次回退。Groq 额度按模型独立：groq 用 llama/qwen 类，groq2 用 gpt-oss 类，各记各的用量，可互相做双模型核对"""
+        if not hasattr(self, "groq_models"): self.groq_models = {}
+        if tag not in self.groq_models:
+            allm = [GROQ_MODEL] if GROQ_MODEL else self._groq_models()
+            oss = [m for m in allm if "gpt-oss" in m]
+            self.groq_models[tag] = (oss or allm) if tag == "groq2" else ([m for m in allm if m not in oss] or allm)
+        ms = self.groq_models[tag]
+        for i, model in enumerate(list(ms)):
             try:
-                r = self._post("groq", "https://api.groq.com/openai/v1/chat/completions", {"Authorization": "Bearer " + os.environ["GROQ_API_KEY"], "User-Agent": "parkimo-pipeline/1.0"},
+                r = self._post(tag, "https://api.groq.com/openai/v1/chat/completions", {"Authorization": "Bearer " + os.environ["GROQ_API_KEY"], "User-Agent": "parkimo-pipeline/1.0"},
                                {"model": model, "temperature": 0, "response_format": {"type": "json_object"}, "messages": [{"role": "user", "content": prompt}]}, dead_on_429=False)
-                self.groq_models = [model] + [m for m in self.groq_models if m != model]
+                ms[:] = [model] + [m for m in ms if m != model]
                 return r["choices"][0]["message"]["content"]
             except (QuotaExhausted, RuntimeError) as e:
                 print(f"  Groq {model} 不可用：{str(e)[:200]}")
-                if i == len(self.groq_models) - 1: self.dead.add("groq"); raise QuotaExhausted("groq 所有候选模型都不可用") from None
+                if i == len(ms) - 1: self.dead.add(tag); raise QuotaExhausted(f"{tag} 所有候选模型都不可用") from None
 
 
 def rank_groq(ids):
