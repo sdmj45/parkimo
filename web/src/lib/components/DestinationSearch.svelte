@@ -2,11 +2,12 @@
 	import { t, type Lang } from '$lib/i18n';
 	import { FEE_COLOR, nowStatus, type Place } from '$lib/places';
 	import { placesIn } from '$lib/placeTiles';
-	import { RADIUS_M, distM, fetchDrive, nearby, withDrive, nearbyStreets, nearestStreetName, streetGeometry, type Ranked, type StreetFeat, type StreetHit } from '$lib/destination';
+	import { RADIUS_M, distM, fetchDrive, nearby, withDrive, nearbyStreets, nearestStreetName, mergeNearby, type FeeMode, type Mixed, streetGeometry, type Ranked, type StreetFeat, type StreetHit } from '$lib/destination';
 	import { cellsFor, loadCell } from '$lib/layers';
 	import { suggestAll, addRecent, loadRecent, removeRecent, clearRecent, type Hit } from '$lib/search';
 	import { navUrl, defaultApp, type NavApp } from '$lib/nav';
 	import { placeTitle } from '$lib/placeName';
+	import { placePoints } from '$lib/fee';
 	import { onMount } from 'svelte';
 	let app = $state<NavApp>('google');
 	onMount(() => (app = defaultApp()));
@@ -27,6 +28,7 @@
 	let streetAll = $state<StreetFeat[]>([]);
 	let streetRes = $state<StreetHit[]>([]);
 	let streetOnly = $state(false);
+	let mode = $state<FeeMode>('all');
 	let stSeq = 0;
 	// 加载目的地周围的路边路段分块（列表里的路边项，以及给无名停车场补街道名）
 	async function loadStreets(c: [number, number]) {
@@ -37,6 +39,10 @@
 		streetAll = lists.flat() as unknown as StreetFeat[];
 		recompute();
 	}
+	// 合并后的列表：停车场 + 路边路段，已核实按距离在前，待核实在后
+	const merged = $derived(results ? mergeNearby(streetOnly ? [] : results, streetRes, mode).slice(0, 15) : []);
+	const priceOf = (p: Place): string => p.rateNote || placePoints(p).map((x) => `${x.hours} h ${x.price} €`).slice(0, 2).join(' · ');
+	const timeOf = (m: Mixed): string => m.kind === 'place' ? (m.r!.place.hours ?? '') : String((lang === 'zh' ? m.h!.f.tz : lang === 'en' ? m.h!.f.te : m.h!.f.t) ?? m.h!.f.t ?? '');
 	const titleOf = (p: Place) => placeTitle(p, lang, nearestStreetName([p.lat, p.lon], streetAll));
 
 	let inputEl: HTMLInputElement | undefined;
@@ -93,8 +99,8 @@
 	});
 	function recompute() {
 		if (!dest) return;
-		streetRes = streetOn ? nearbyStreets(dest, streetAll, { freeOnly: freeNow, limit: 8 }) : [];
-		const first = nearby(dest, all, { freeNow, open: openNow });
+		streetRes = nearbyStreets(dest, streetAll, { freeOnly: freeNow, limit: 40 });
+		const first = nearby(dest, all, { freeNow, open: openNow }, new Date(), 40);
 		base = first;
 		results = withDrive(first, drive && drive.length === first.length ? drive : null);
 	}
@@ -118,28 +124,32 @@
 	{#if showList}{@render children?.()}{/if}
 	{#if results && showList}
 		{#if nearMe}<div class="sub"><strong>{t(lang, 'nearMe')}</strong></div>{/if}
-		{#if streetOn}<label class="only"><input type="checkbox" bind:checked={streetOnly} /> {t(lang, 'streetOnly')}</label>{/if}
-		{#if !results.length && !streetRes.length}<div class="sub">{busy ? '…' : t(lang, 'destNone')}</div>{/if}
+		<div class="seg" role="group">{#each ['all', 'free', 'paid'] as k}<button class:on={mode === k} onclick={() => (mode = k as FeeMode)}>{t(lang, k)}</button>{/each}</div>
+		<label class="only"><input type="checkbox" bind:checked={streetOnly} /> {t(lang, 'streetOnly')}</label>
+		{#if !merged.length}<div class="sub">{busy ? '…' : t(lang, 'destNone')}</div>{/if}
 		<ul class="res">
-			{#each streetRes as h (h.f.id)}
-				{@const fee = h.f.f === 'paid' ? 'paid' : h.f.f === 'free' ? 'free' : 'unknown'}
+			{#each merged as m, i (m.id)}
+				{#if !m.verified && (i === 0 || merged[i - 1].verified)}<li class="sep">{t(lang, 'unknown')}</li>{/if}
+				{@const price = m.kind === 'place' ? priceOf(m.r!.place) : ''}
+				{@const time = timeOf(m)}
 				<li>
-					<button class="pick" onclick={() => onStreet?.(h.f, streetGeometry(h.f))}>
-						<strong>{t(lang, 'streetShort')} · {h.f.a ?? t(lang, 'noData')}</strong>
-						<span class="badge" style="background:{h.f.i ? '#16a34a' : FEE_COLOR[fee]}">{h.f.i ? t(lang, 'inferBadge') : h.f.pt ? t(lang, 'paidPartialShort') : t(lang, fee)}</span>
-						<span class="sub">{t(lang, 'walkMin').replace('{n}', String(h.walkMin))} · {Math.round(h.distM / 10) * 10} m</span>
-					</button>
-				</li>
-			{/each}
-			{#each streetOn && streetOnly ? [] : results as r}
-				{@const s = nowStatus(r.place)}
-				<li>
-					<button class="pick" onclick={() => onPick(r.place.id)}>
-						<strong>{titleOf(r.place)}</strong>
-						<span class="badge" style="background:{FEE_COLOR[r.place.fee]}">{t(lang, r.place.fee)}</span>
-						<span class="sub">{t(lang, 'walkMin').replace('{n}', String(r.walkMin))} · {Math.round(r.distM / 10) * 10} m{#if r.total != null} · {t(lang, 'totalMin').replace('{n}', String(r.total))}{/if}{#if s === 'closed'} · {t(lang, 'now_closed')}{:else if s === 'free'} · {t(lang, 'now_free')}{/if}</span>
-					</button>
-					<a class="navi" href={navUrl(app, r.place.lat, r.place.lon)} target="_blank" rel="noopener noreferrer" aria-label={t(lang, 'navigate')}>➤</a>
+					{#if m.kind === 'street'}
+						{@const h = m.h!}
+						<button class="pick" onclick={() => onStreet?.(h.f, streetGeometry(h.f))}>
+							<strong>{t(lang, 'streetShort')} · {h.f.a ?? t(lang, 'noData')}</strong>
+							<span class="badge" style="background:{h.f.i ? '#16a34a' : FEE_COLOR[m.fee]}">{h.f.i ? t(lang, 'inferBadge') : h.f.pt ? t(lang, 'paidPartialShort') : t(lang, m.fee)}</span>
+							<span class="sub">{t(lang, 'walkMin').replace('{n}', String(m.walkMin))} · {Math.round(m.distM / 10) * 10} m{#if time} · {time}{/if}</span>
+						</button>
+					{:else}
+						{@const r = m.r!}
+						{@const s = nowStatus(r.place)}
+						<button class="pick" onclick={() => onPick(r.place.id)}>
+							<strong>{titleOf(r.place)}</strong>
+							<span class="badge" style="background:{FEE_COLOR[r.place.fee]}">{t(lang, r.place.fee)}</span>
+							<span class="sub">{t(lang, 'walkMin').replace('{n}', String(r.walkMin))} · {Math.round(r.distM / 10) * 10} m{#if price} · {price}{/if}{#if time} · {time}{/if}{#if r.total != null} · {t(lang, 'totalMin').replace('{n}', String(r.total))}{/if}{#if s === 'closed'} · {t(lang, 'now_closed')}{:else if s === 'free'} · {t(lang, 'now_free')}{/if}</span>
+						</button>
+						<a class="navi" href={navUrl(app, r.place.lat, r.place.lon)} target="_blank" rel="noopener noreferrer" aria-label={t(lang, 'navigate')}>➤</a>
+					{/if}
 				</li>
 			{/each}
 		</ul>
@@ -147,6 +157,10 @@
 </div>
 
 <style>
+	.seg { display: flex; gap: 0.3rem; margin-top: 0.3rem; }
+	.seg button { flex: 1; border: 1px solid #d1d5db; background: #fff; border-radius: 999px; padding: 0.25rem; cursor: pointer; font: inherit; font-size: 0.85rem; }
+	.seg button.on { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+	.res .sep { display: block; font-size: 0.8rem; color: #6b7280; padding: 0.3rem 0.2rem 0; border-top: 2px solid #e5e7eb; }
 	.only { display: block; font-size: 0.85rem; padding: 0.2rem 0.1rem; }
 	.ic { display: inline-block; width: 1.5rem; }
 	.rh { display: flex; justify-content: space-between; align-items: center; margin-top: 0.3rem; }

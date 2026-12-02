@@ -67,3 +67,18 @@ describe('路边路段', () => {
 		expect(nearestStreetName([48.80, 2.30], [near])).toBeNull();
 	});
 });
+
+import { mergeNearby } from './destination';
+describe('mergeNearby：停车场+街段合并排序', () => {
+	const pk = (id: string, lat: number, fee: Place['fee']) => nearby(dest, [P(id, lat, 2.3522, fee)])[0];
+	const st = (id: string, y: number, f?: string, i?: unknown) => ({ f: { id, x: 2.3522, y, f, i }, distM: distM(dest, [y, 2.3522]), walkMin: 1 });
+	const places = [pk('p-far', 48.8610, 'paid'), pk('p-unk', 48.8567, 'unknown')];
+	const streets = [st('s-near', 48.8575, 'free'), st('s-unk', 48.8568), st('s-inf', 48.8569, 'free', 1)];
+	it('已核实按距离在前，待核实（含推断）排后', () => {
+		expect(mergeNearby(places, streets).map((m) => m.id)).toEqual(['s-near', 'p-far', 'p-unk', 's-unk', 's-inf']);
+	});
+	it('免费 / 收费筛选', () => {
+		expect(mergeNearby(places, streets, 'free').map((m) => m.id)).toEqual(['s-near']);
+		expect(mergeNearby(places, streets, 'paid').map((m) => m.id)).toEqual(['p-far']);
+	});
+});
