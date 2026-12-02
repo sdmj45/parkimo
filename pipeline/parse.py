@@ -47,7 +47,7 @@ PARK_CORE = re.compile(r"stationnement|payant|gratuit|horodateur|zone (?:bleue|v
 STREET = re.compile(r"\b(?:rue|avenue|boulevard|all[eé]e|quai|impasse|chemin|route|square|place|passage|villa|cours)\s+(?:d[eu']|de la|des|l')?\s*[A-ZÉÈ][\w'’-]+", re.I)
 
 
-def chunks(text, size=9000, limit=12):
+def chunks(text, size=9000, limit=12, stats=None):
     """先按 "Article N" 切；仍太长再按行硬切。只保留和停车相关的块，每块带上文件开头 600 字（含 arrêté 编号/日期）。"""
     head = text[:600]
     parts = re.split(r"(?=^\s*(?:ARTICLE|Article)\s+\d+)", text, flags=re.M) if re.search(r"^\s*(?:ARTICLE|Article)\s+\d+", text, re.M) else [text]
@@ -63,6 +63,7 @@ def chunks(text, size=9000, limit=12):
     for i, c in enumerate(out):
         k, st = len(PARK_CORE.findall(c)), len(STREET.findall(c))
         if k >= 2 and st >= 3: sc.append((k * st / max(len(c), 1), i))
+    if stats is not None: stats.update(total=len(out), park=sum(1 for c in out if PARK_CORE.search(c)), street=sum(1 for c in out if len(STREET.findall(c)) >= 3), passed=len(sc))
     keep = sorted(i for _, i in sorted(sc, reverse=True)[:limit])
     return [(head if i else "") + out[i] for i in keep]
 

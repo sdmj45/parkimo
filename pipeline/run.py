@@ -52,7 +52,8 @@ def step_extract(st, llm, c):
         if len(text.strip()) < 200:  # 扫描件：pdftotext 取不到时 parse.to_text 已用 tesseract 本地 OCR；仍不足 200 字才交人工
             continue
         ref, date = parse.ref_and_date(text)
-        cs = parse.chunks(text)[:MAX_CHUNKS]
+        stt = {}; cs = parse.chunks(text, stats=stt)[:MAX_CHUNKS]
+        print(f"    预筛 {insee}：总块 {stt.get('total', 0)}，含停车词 {stt.get('park', 0)}，含≥3街名 {stt.get('street', 0)}，通过 {stt.get('passed', 0)}")  # 只打印数量
         while True:  # 某个模型中途额度用完/不可用（llm.dead 记下）就重选一对再来；不足两个时 pick_models 抛 QuotaExhausted
             m1, m2 = pick_models(llm, len(cs)); dv, dr, dex = [], [], []
             try:
