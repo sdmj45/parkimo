@@ -32,3 +32,12 @@ CREATE TABLE IF NOT EXISTS segments (
 CREATE INDEX IF NOT EXISTS seg_insee ON segments (insee, status);
 CREATE TABLE IF NOT EXISTS usage (day TEXT NOT NULL, provider TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, provider));
 CREATE TABLE IF NOT EXISTS r2_usage (key TEXT PRIMARY KEY, bytes INTEGER NOT NULL);
+
+-- 市镇级收费区域（文档只写区域/价格、不列街道时）：两个模型一致才 verified，前端在该市镇灰色街道详情里显示
+CREATE TABLE IF NOT EXISTS commune_zones (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, insee TEXT NOT NULL, zone TEXT NOT NULL, fee TEXT NOT NULL,   -- paid / free
+  price_fr TEXT, hours_fr TEXT, quote_fr TEXT,              -- 价格/时段为原文摘录（已核对出现在原文里），不翻译不改写
+  source_url TEXT, source_ref TEXT, source_date TEXT, status TEXT NOT NULL DEFAULT 'verified',
+  min_lon REAL, min_lat REAL, max_lon REAL, max_lat REAL, checked_at TEXT
+);
+CREATE INDEX IF NOT EXISTS zones_insee ON commune_zones (insee, status);

@@ -34,6 +34,19 @@ class T(unittest.TestCase):
         p = render.render_all({"fee": "paid", "partial": 1, "limits_fr": "côté pair, du n°8 à l'avenue X"})
         self.assertIn("详见法语原文", p["zh"]); self.assertIn("du n°8", p["fr"])
 
+    def test_zones_need_agreement_and_real_quote(self):
+        txt = "Stationnement payant zone orange : 1,20 € de l'heure, du lundi au samedi de 9h à 19h. " * 3
+        z = {"zone": "zone orange", "fee": "paid", "price": "1,20 € de l'heure", "hours": "du lundi au samedi de 9h à 19h", "quote": "Stationnement payant zone orange : 1,20 € de l'heure"}
+        self.assertEqual(extract.clean_zone(dict(z, quote="phrase inventée"), extract.norm_text(txt)), None)  # 引文不在原文
+        ok = extract.clean_zone(dict(z, price="9,99 €"), extract.norm_text(txt)); self.assertIsNone(ok["price"])  # 价格不在原文：不保留
+        a = extract.clean_zone(z, extract.norm_text(txt)); b = extract.clean_zone(dict(z), extract.norm_text(txt))
+        v, r = crosscheck.zcross([a], [b]); self.assertEqual((len(v), len(r)), (1, 0))
+        v, r = crosscheck.zcross([a], [dict(b, price="2,40 € de l'heure")]); self.assertEqual((len(v), len(r)), (0, 1))
+        c = {"name": "Testville"}; g = Fake({"zones": [z]}, {"zones": [z]})
+        res = run.step_zones(g, c, [(9, txt, {"url": "u", "ref": None, "date": None})]); self.assertEqual(len(res), 1)
+        run.save_zones(self.st, "99001", res, {"x": {"lines": [[[2.0, 48.0], [2.1, 48.1]]]}})
+        row = self.st.query("SELECT * FROM commune_zones WHERE insee='99001'")[0]; self.assertEqual((row["zone"], row["max_lat"]), ("zone orange", 48.1))
+
     def test_crosscheck_needs_agreement(self):
         ver, rev = crosscheck.cross([SEG], [dict(SEG, quote=None)]); self.assertEqual((len(ver), len(rev)), (1, 0))
         ver, rev = crosscheck.cross([SEG], [dict(SEG, max_minutes=60)]); self.assertEqual(len(ver), 0); self.assertTrue(rev)

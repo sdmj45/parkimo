@@ -41,3 +41,6 @@ GitHub Models 不用新 key：工作流用自带的 `GITHUB_TOKEN`（`permission
 
 ## R2 用量上限
 Cloudflare 没有"超额自动封锁"开关，所以流水线自己限：每次写 R2 前统计 `r2_usage` 总量，超过 `R2_MAX_BYTES`（默认 8 GB，免费额度 10 GB）就抛 `R2Full` 并停止本次运行。建议再在 Cloudflare Billing → Notifications 加一条 R2 用量提醒。
+
+## 市镇级收费区域（commune_zones）
+文档只写收费区域、价格和时段而不列街名时（没有任何已核对街段的市镇），流水线另外提取“区域名 + 价格 + 时段”：同样两个模型一致（区域名、收费类别、价格数字、时段数字全部相同）才 verified，价格和时段只保留原文里能找到的字句，不改写不翻译。数据存在私有 D1 的 `commune_zones` 表，构建时由 `export_layers.py` 导出到 `web/static/layers/commune_zones.json`（不提交仓库）。前端点击某条状态未知的 OSM 街道时，按市镇外包框匹配，在详情里显示“该市镇的收费区域（街道待核实）”。仅有区域数据的市镇状态为 published，`manual_reason=zones_only`。

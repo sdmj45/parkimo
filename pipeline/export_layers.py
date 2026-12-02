@@ -33,6 +33,21 @@ def features(rows):
     return out
 
 
+def export_zones(st):
+    """市镇级收费区域 → web/static/layers/commune_zones.json（只含已核对的；没有数据就不写文件，前端容错）"""
+    rows = st.query("SELECT z.*, c.name FROM commune_zones z JOIN communes c ON c.insee=z.insee WHERE z.status='verified' AND z.min_lon IS NOT NULL ORDER BY z.insee, z.id")
+    if not rows: return 0
+    by = {}
+    for r in rows:
+        o = by.setdefault(r["insee"], {"n": r["name"], "b": [round(r["min_lon"], 4), round(r["min_lat"], 4), round(r["max_lon"], 4), round(r["max_lat"], 4)], "z": []})
+        host = urllib.parse.urlparse(r["source_url"] or "").netloc
+        o["z"].append({k: v for k, v in {"z": r["zone"], "f": r["fee"], "p": r["price_fr"], "h": r["hours_fr"], "q": r["quote_fr"], "e": " · ".join(x for x in (r["source_ref"], r["source_date"]) if x) or host, "d": (r["checked_at"] or "")[:10]}.items() if v})
+    os.makedirs(OUT, exist_ok=True)
+    json.dump(list(by.values()), open(os.path.join(OUT, "commune_zones.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    print(f"D1 → 市镇级区域：{len(by)} 个市镇，{len(rows)} 个区域")
+    return len(rows)
+
+
 def main():
     if not cf.configured(): print("无 Cloudflare 凭据：跳过 D1 图层导出。"); return 0
     st = cf.Store()
@@ -41,6 +56,7 @@ def main():
         b = st.query("SELECT * FROM segments WHERE status='verified' AND geom IS NOT NULL ORDER BY id LIMIT 300 OFFSET ?", (off,))
         rows += b; off += 300
         if len(b) < 300: break
+    export_zones(st)
     if not rows: print("D1 里还没有已核对的分段：保持现有图层。"); return 0
     fs = features(rows)
     d = os.path.join(OUT, "street"); os.makedirs(d, exist_ok=True)
