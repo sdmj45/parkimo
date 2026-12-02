@@ -9,7 +9,7 @@ CFAI_MODEL = os.environ.get("CFAI_MODEL", "")
 CFAI_NEURONS = int(os.environ.get("CFAI_DAILY_NEURONS", "7000"))  # 免费额度是每天 10,000 Neurons；留余量，自己按用量计数，到了就停
 # 每百万 token 的 Neurons（Cloudflare 公布价）：(输入, 输出)；未列出的模型按最贵的估
 CFAI_RATE = {"gpt-oss-120b": (31818, 68182), "llama-3.3-70b": (26668, 204805), "llama-4-scout": (24545, 77273)}
-CFAI_PREF = ["@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-4-scout-17b-16e-instruct"]
+CFAI_PREF = ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/openai/gpt-oss-120b"]
 CEREBRAS_MODEL = os.environ.get("CEREBRAS_MODEL", "")
 CEREBRAS_PREF = ["gpt-oss-120b", "llama-3.3-70b", "qwen-3-235b-a22b-instruct-2507", "llama3.1-8b"]
 GITHUB_MODEL = os.environ.get("GITHUB_MODEL", "")
