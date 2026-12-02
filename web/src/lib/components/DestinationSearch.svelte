@@ -2,17 +2,18 @@
 	import { t, type Lang } from '$lib/i18n';
 	import { FEE_COLOR, nowStatus, type Place } from '$lib/places';
 	import { placesIn } from '$lib/placeTiles';
-	import { RADIUS_M, distM, fetchDrive, nearby, withDrive, nearbyStreets, nearestStreetName, mergeNearby, type FeeMode, type Mixed, streetGeometry, type Ranked, type StreetFeat, type StreetHit } from '$lib/destination';
+	import { RADIUS_M, distM, fetchDrive, nearby, withDrive, nearbyStreets, nearestStreetName, groupNearby, type Mixed, streetGeometry, type Ranked, type StreetFeat, type StreetHit } from '$lib/destination';
 	import { cellsFor, loadCell } from '$lib/layers';
 	import { suggestAll, addRecent, loadRecent, removeRecent, clearRecent, type Hit } from '$lib/search';
 	import { navUrl, defaultApp, type NavApp } from '$lib/nav';
 	import { placeTitle } from '$lib/placeName';
 	import { placePoints } from '$lib/fee';
+	import type { TripSpot } from '$lib/local';
 	import { onMount } from 'svelte';
 	let app = $state<NavApp>('google');
 	onMount(() => (app = defaultApp()));
 
-	let { lang, me = null, showList = true, freeNow = false, openNow = false, known = [], streetOn = false, onStreet, onopen, onDest, onPlaces, onPick, children }: { streetOn?: boolean; onStreet?: (f: StreetFeat, geom: ReturnType<typeof streetGeometry>) => void; known?: Place[]; children?: import('svelte').Snippet; freeNow?: boolean; openNow?: boolean; lang: Lang; me?: [number, number] | null; showList?: boolean; onopen?: () => void; onDest: (d: [number, number] | null) => void; onPlaces: (p: Place[]) => void; onPick: (id: string) => void } = $props();
+	let { radius = $bindable(500), onSpot, lang, me = null, showList = true, freeNow = false, openNow = false, known = [], streetOn = false, onStreet, onopen, onDest, onPlaces, onPick, children }: { radius?: number; onSpot?: (s: TripSpot) => void; streetOn?: boolean; onStreet?: (f: StreetFeat, geom: ReturnType<typeof streetGeometry>) => void; known?: Place[]; children?: import('svelte').Snippet; freeNow?: boolean; openNow?: boolean; lang: Lang; me?: [number, number] | null; showList?: boolean; onopen?: () => void; onDest: (d: [number, number] | null) => void; onPlaces: (p: Place[]) => void; onPick: (id: string) => void } = $props();
 	let q = $state('');
 	let sugg = $state<Hit[]>([]);
 	let recent = $state<Hit[]>([]);
@@ -28,7 +29,8 @@
 	let streetAll = $state<StreetFeat[]>([]);
 	let streetRes = $state<StreetHit[]>([]);
 	let streetOnly = $state(false);
-	let mode = $state<FeeMode>('all');
+	let shown = $state<Record<string, boolean>>({}); // 各组是否展开全部
+	const PER_GROUP = 8;
 	let stSeq = 0;
 	// 加载目的地周围的路边路段分块（列表里的路边项，以及给无名停车场补街道名）
 	async function loadStreets(c: [number, number]) {
@@ -40,7 +42,14 @@
 		recompute();
 	}
 	// 合并后的列表：停车场 + 路边路段，已核实按距离在前，待核实在后
-	const merged = $derived(results ? mergeNearby(streetOnly ? [] : results, streetRes, mode).slice(0, 15) : []);
+	const groups = $derived(results ? groupNearby(streetOnly ? [] : results, streetRes, radius) : { free: [], paid: [], unsure: [] });
+	const GROUPS = [['free', 'groupFree'], ['paid', 'groupPaid'], ['unsure', 'groupUnsure']] as const;
+	const total = $derived(groups.free.length + groups.paid.length + groups.unsure.length);
+	function spotOf(m: Mixed): TripSpot {
+		return m.kind === 'place'
+			? { id: m.id, name: titleOf(m.r!.place), lat: m.r!.place.lat, lon: m.r!.place.lon, fee: m.fee, kind: 'place' }
+			: { id: m.id, name: `${t(lang, 'streetShort')} · ${m.h!.f.a ?? t(lang, 'noData')}`, lat: m.h!.f.y, lon: m.h!.f.x, fee: m.fee, kind: 'street' };
+	}
 	const priceOf = (p: Place): string => p.rateNote || placePoints(p).map((x) => `${x.hours} h ${x.price} €`).slice(0, 2).join(' · ');
 	const timeOf = (m: Mixed): string => m.kind === 'place' ? (m.r!.place.hours ?? '') : String((lang === 'zh' ? m.h!.f.tz : lang === 'en' ? m.h!.f.te : m.h!.f.t) ?? m.h!.f.t ?? '');
 	const titleOf = (p: Place) => placeTitle(p, lang, nearestStreetName([p.lat, p.lon], streetAll));
@@ -99,13 +108,13 @@
 	});
 	function recompute() {
 		if (!dest) return;
-		streetRes = nearbyStreets(dest, streetAll, { freeOnly: freeNow, limit: 40 });
-		const first = nearby(dest, all, { freeNow, open: openNow }, new Date(), 40);
+		streetRes = nearbyStreets(dest, streetAll, { freeOnly: freeNow, limit: 400, radius });
+		const first = nearby(dest, all, { freeNow, open: openNow, radius }, new Date(), 150);
 		base = first;
 		results = withDrive(first, drive && drive.length === first.length ? drive : null);
 	}
 	// 筛选条件变化后候选集会变，开车时间不再对应，丢弃后保持距离排序
-	$effect(() => { freeNow; openNow; streetOn; refilter(); });
+	$effect(() => { freeNow; openNow; streetOn; radius; refilter(); });
 	function refilter() { drive = null; recompute(); }
 	function clear() { streetAll = []; streetRes = []; nearMe = false; lastMe = null; q = ''; sugg = []; results = null; dest = null; drive = null; seq++; onDest(null); }
 </script>
@@ -124,43 +133,53 @@
 	{#if showList}{@render children?.()}{/if}
 	{#if results && showList}
 		{#if nearMe}<div class="sub"><strong>{t(lang, 'nearMe')}</strong></div>{/if}
-		<div class="seg" role="group">{#each ['all', 'free', 'paid'] as k}<button class:on={mode === k} onclick={() => (mode = k as FeeMode)}>{t(lang, k)}</button>{/each}</div>
+		<div class="seg" role="group" aria-label={t(lang, 'radiusLbl')}><span class="sub">{t(lang, 'radiusLbl')}</span>{#each [300, 500, 1000] as r}<button class:on={radius === r} onclick={() => (radius = r)}>{r === 1000 ? '1 km' : r + ' m'}</button>{/each}</div>
 		<label class="only"><input type="checkbox" bind:checked={streetOnly} /> {t(lang, 'streetOnly')}</label>
-		{#if !merged.length}<div class="sub">{busy ? '…' : t(lang, 'destNone')}</div>{/if}
-		<ul class="res">
-			{#each merged as m, i (m.id)}
-				{#if !m.verified && (i === 0 || merged[i - 1].verified)}<li class="sep">{t(lang, 'unknown')}</li>{/if}
-				{@const price = m.kind === 'place' ? priceOf(m.r!.place) : ''}
-				{@const time = timeOf(m)}
-				<li>
-					{#if m.kind === 'street'}
-						{@const h = m.h!}
-						<button class="pick" onclick={() => onStreet?.(h.f, streetGeometry(h.f))}>
-							<strong>{t(lang, 'streetShort')} · {h.f.a ?? t(lang, 'noData')}</strong>
-							<span class="badge" style="background:{h.f.i ? '#16a34a' : FEE_COLOR[m.fee]}">{h.f.i ? t(lang, 'inferBadge') : h.f.pt ? t(lang, 'paidPartialShort') : t(lang, m.fee)}</span>
-							<span class="sub">{t(lang, 'walkMin').replace('{n}', String(m.walkMin))} · {Math.round(m.distM / 10) * 10} m{#if time} · {time}{/if}</span>
-						</button>
-					{:else}
-						{@const r = m.r!}
-						{@const s = nowStatus(r.place)}
-						<button class="pick" onclick={() => onPick(r.place.id)}>
-							<strong>{titleOf(r.place)}</strong>
-							<span class="badge" style="background:{FEE_COLOR[r.place.fee]}">{t(lang, r.place.fee)}</span>
-							<span class="sub">{t(lang, 'walkMin').replace('{n}', String(r.walkMin))} · {Math.round(r.distM / 10) * 10} m{#if price} · {price}{/if}{#if time} · {time}{/if}{#if r.total != null} · {t(lang, 'totalMin').replace('{n}', String(r.total))}{/if}{#if s === 'closed'} · {t(lang, 'now_closed')}{:else if s === 'free'} · {t(lang, 'now_free')}{/if}</span>
-						</button>
-						<a class="navi" href={navUrl(app, r.place.lat, r.place.lon)} target="_blank" rel="noopener noreferrer" aria-label={t(lang, 'navigate')}>➤</a>
-					{/if}
-				</li>
-			{/each}
-		</ul>
+		{#if !total}<div class="sub">{busy ? '…' : t(lang, 'planNone')}</div>{/if}
+		{#each GROUPS as [g, label]}
+			{#if groups[g].length}
+				<h3 class="gh gh-{g}">{t(lang, label)} <span>({groups[g].length})</span></h3>
+				<ul class="res">
+					{#each shown[g] ? groups[g] : groups[g].slice(0, PER_GROUP) as m (m.id)}
+						{@const price = m.kind === 'place' ? priceOf(m.r!.place) : ''}
+						{@const time = timeOf(m)}
+						<li>
+							{#if m.kind === 'street'}
+								{@const h = m.h!}
+								<button class="pick" onclick={() => onStreet?.(h.f, streetGeometry(h.f))}>
+									<strong>{t(lang, 'streetShort')} · {h.f.a ?? t(lang, 'noData')}</strong>
+									<span class="badge" style="background:{FEE_COLOR[m.fee]}">{h.f.i || !m.verified ? t(lang, 'inferBadge') : h.f.pt ? t(lang, 'paidPartialShort') : t(lang, m.fee)}</span>
+									<span class="sub">{t(lang, 'walkMin').replace('{n}', String(m.walkMin))} · {Math.round(m.distM / 10) * 10} m{#if time} · {time}{/if}</span>
+								</button>
+							{:else}
+								{@const r = m.r!}
+								{@const s = nowStatus(r.place)}
+								<button class="pick" onclick={() => onPick(r.place.id)}>
+									<strong>{titleOf(r.place)}</strong>
+									<span class="badge" style="background:{FEE_COLOR[r.place.fee]}">{t(lang, r.place.fee)}</span>
+									<span class="sub">{t(lang, 'walkMin').replace('{n}', String(r.walkMin))} · {Math.round(r.distM / 10) * 10} m{#if price} · {price}{/if}{#if time} · {time}{/if}{#if r.total != null} · {t(lang, 'totalMin').replace('{n}', String(r.total))}{/if}{#if s === 'closed'} · {t(lang, 'now_closed')}{:else if s === 'free'} · {t(lang, 'now_free')}{/if}</span>
+								</button>
+							{/if}
+							<button class="spot" onclick={() => onSpot?.(spotOf(m))}>{t(lang, 'pickHere')}</button>
+							{#if m.kind === 'place'}<a class="navi" href={navUrl(app, m.r!.place.lat, m.r!.place.lon)} target="_blank" rel="noopener noreferrer" aria-label={t(lang, 'navigate')}>➤</a>{/if}
+						</li>
+					{/each}
+				</ul>
+				{#if groups[g].length > PER_GROUP && !shown[g]}<button class="more" onclick={() => (shown = { ...shown, [g]: true })}>{t(lang, 'showMore')} ({groups[g].length - PER_GROUP})</button>{/if}
+			{/if}
+		{/each}
 	{/if}
 </div>
 
 <style>
-	.seg { display: flex; gap: 0.3rem; margin-top: 0.3rem; }
-	.seg button { flex: 1; border: 1px solid #d1d5db; background: #fff; border-radius: 999px; padding: 0.25rem; cursor: pointer; font: inherit; font-size: 0.85rem; }
+	.seg { display: flex; gap: 0.3rem; margin-top: 0.3rem; align-items: center; }
+	.gh { font-size: 0.9rem; margin: 0.6rem 0 0; display: flex; gap: 0.3rem; }
+	.gh span { color: #6b7280; font-weight: normal; }
+	.gh-free { color: #15803d; } .gh-paid { color: #c2410c; } .gh-unsure { color: #4b5563; }
+	.spot { flex: none; border: 1px solid #1d4ed8; color: #1d4ed8; background: #fff; border-radius: 999px; padding: 0.2rem 0.6rem; font-size: 0.8rem; cursor: pointer; }
+	.more { margin: 0.3rem 0; }
+	.seg button { flex: none; border: 1px solid #d1d5db; background: #fff; border-radius: 999px; padding: 0.25rem; cursor: pointer; font: inherit; font-size: 0.85rem; }
 	.seg button.on { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
-	.res .sep { display: block; font-size: 0.8rem; color: #6b7280; padding: 0.3rem 0.2rem 0; border-top: 2px solid #e5e7eb; }
 	.only { display: block; font-size: 0.85rem; padding: 0.2rem 0.1rem; }
 	.ic { display: inline-block; width: 1.5rem; }
 	.rh { display: flex; justify-content: space-between; align-items: center; margin-top: 0.3rem; }

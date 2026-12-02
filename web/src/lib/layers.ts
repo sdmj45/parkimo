@@ -8,7 +8,7 @@ export const STREET_LINE_ZOOM = 15;
 /** 选中高亮色：品红，和免费绿/收费橙/待核实灰/定位蓝点都不混淆 */
 export const FOCUS_COLOR = '#c026d3';
 /** 路边停车线颜色：绿=免费，橙=收费（分段只管一部分的用橙色虚线），灰=待核实 */
-export const STREET_COLOR = { free: '#16a34a', paid: '#ea580c', unknown: '#6b7280', infer: '#86efac' };
+export const STREET_COLOR = { free: '#16a34a', paid: '#ea580c', unknown: '#6b7280', infer: '#6b7280' };
 
 type Index = { cell: number; layers: Record<LayerName, { count: number; cells: string[]; cell?: number }> };
 export type LayerFeature = { id: string; x: number; y: number; [k: string]: unknown };
@@ -68,3 +68,16 @@ export function zonesAt(all: CommuneZones[], x: number, y: number): CommuneZones
 	const hit = all.filter((c) => x >= c.b[0] && x <= c.b[2] && y >= c.b[1] && y <= c.b[3]);
 	return hit.sort((a, b) => (a.b[2] - a.b[0]) * (a.b[3] - a.b[1]) - (b.b[2] - b.b[0]) * (b.b[3] - b.b[1]))[0] ?? null;
 }
+
+/** 以 [lat,lon] 为中心、半径 r 米的圆（多边形，GeoJSON）；用于规划视图的范围圈 */
+export function circlePolygon(c: [number, number], r: number, n = 64) {
+	const ring: number[][] = [];
+	const dLat = r / 111320, dLon = r / (111320 * Math.cos((c[0] * Math.PI) / 180));
+	for (let i = 0; i <= n; i++) { const a = (i / n) * 2 * Math.PI; ring.push([c[1] + dLon * Math.cos(a), c[0] + dLat * Math.sin(a)]); }
+	return { type: 'Feature' as const, geometry: { type: 'Polygon' as const, coordinates: [ring] }, properties: {} };
+}
+/** 圆的外包框 [w,s,e,n] */
+export const circleBounds = (c: [number, number], r: number): [number, number, number, number] => {
+	const dLat = r / 111320, dLon = r / (111320 * Math.cos((c[0] * Math.PI) / 180));
+	return [c[1] - dLon, c[0] - dLat, c[1] + dLon, c[0] + dLat];
+};

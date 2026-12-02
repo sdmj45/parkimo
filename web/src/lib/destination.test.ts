@@ -82,3 +82,46 @@ describe('mergeNearby：停车场+街段合并排序', () => {
 		expect(mergeNearby(places, streets, 'paid').map((m) => m.id)).toEqual(['p-far']);
 	});
 });
+
+import { groupNearby } from './destination';
+import { circlePolygon, circleBounds } from './layers';
+describe('groupNearby：三组 + 半径', () => {
+	const pk = (id: string, lat: number, fee: Place['fee']) => nearby(dest, [P(id, lat, 2.3522, fee)])[0];
+	const st = (id: string, y: number, f?: string, i?: unknown, pt?: unknown) => ({ f: { id, x: 2.3522, y, f, i, pt }, distM: distM(dest, [y, 2.3522]), walkMin: 1 });
+	const places = [pk('p-paid', 48.8580, 'paid'), pk('p-free', 48.8575, 'free'), pk('p-cond', 48.8590, 'conditional'), pk('p-unk', 48.8570, 'unknown')];
+	const streets = [st('s-free', 48.8567, 'free'), st('s-paid', 48.8568, 'paid'), st('s-part', 48.8569, 'paid', undefined, 1), st('s-unk', 48.8571), st('s-inf', 48.8572, 'free', 1)];
+	it('确定免费（含有条件免费）/ 确定收费（含分段收费）/ 待核实（含推断、无数据）', () => {
+		const g = groupNearby(places, streets, 1000);
+		expect(g.free.map((m) => m.id)).toEqual(['s-free', 'p-free', 'p-cond']);
+		expect(g.paid.map((m) => m.id)).toEqual(['s-paid', 's-part', 'p-paid']);
+		expect(g.unsure.map((m) => m.id)).toEqual(['p-unk', 's-unk', 's-inf']);
+	});
+	it('每组按距离升序；推断街段绝不进入"确定免费"', () => {
+		const g = groupNearby(places, streets, 1000);
+		for (const k of ['free', 'paid', 'unsure'] as const) expect(g[k].map((m) => m.distM)).toEqual([...g[k].map((m) => m.distM)].sort((a, b) => a - b));
+		expect(g.free.some((m) => m.id === 's-inf')).toBe(false);
+	});
+	it('半径过滤：50 m 内只剩最近的几条', () => {
+		const g = groupNearby(places, streets, 50);
+		const ids = [...g.free, ...g.paid, ...g.unsure].map((m) => m.id);
+		expect(ids).toContain('s-free');
+		expect(ids).not.toContain('p-cond');
+	});
+	it('nearby / nearbyStreets 支持 radius', () => {
+		expect(nearby(dest, [P('a', 48.8570, 2.3522), P('b', 48.8620, 2.3522)], { radius: 100 }).map((r) => r.place.id)).toEqual(['a']);
+		expect(nearbyStreets(dest, [st('x', 48.8567, 'free'), st('y', 48.8620, 'free')].map((r) => r.f), { radius: 100 }).map((r) => r.f.id)).toEqual(['x']);
+	});
+});
+
+describe('范围圈', () => {
+	it('圆上每个点离中心约 r 米，首尾闭合', () => {
+		const c: [number, number] = [48.8566, 2.3522], poly = circlePolygon(c, 500), ring = poly.geometry.coordinates[0];
+		expect(ring[0]).toEqual(ring[ring.length - 1]);
+		for (const [lon, lat] of ring) expect(Math.abs(distM(c, [lat, lon]) - 500)).toBeLessThan(5);
+	});
+	it('外包框包住整个圆', () => {
+		const c: [number, number] = [48.8566, 2.3522], [w, s, e, n] = circleBounds(c, 1000);
+		expect(distM(c, [c[0], w])).toBeGreaterThan(990); expect(distM(c, [c[0], e])).toBeLessThan(1010);
+		expect(distM(c, [s, c[1]])).toBeGreaterThan(990); expect(distM(c, [n, c[1]])).toBeLessThan(1010);
+	});
+});

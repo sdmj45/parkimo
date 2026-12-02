@@ -16,7 +16,7 @@ export function distM(a: [number, number], b: [number, number]): number {
 export const walkMin = (m: number) => Math.max(1, Math.round((m * DETOUR) / WALK_M_PER_MIN));
 
 /** 以目的地为中心 RADIUS_M 内的停车场，按直线距离升序 */
-export function nearby(dest: [number, number], places: Place[], opts: { freeNow?: boolean; open?: boolean } = {}, at = new Date(), limit = 8): Ranked[] {
+export function nearby(dest: [number, number], places: Place[], opts: { freeNow?: boolean; open?: boolean; radius?: number } = {}, at = new Date(), limit = 8): Ranked[] {
 	return places
 		.filter((p) => {
 			if (!opts.freeNow && !opts.open) return true;
@@ -24,7 +24,7 @@ export function nearby(dest: [number, number], places: Place[], opts: { freeNow?
 			return opts.freeNow ? s === 'free' : s !== 'closed';
 		})
 		.map((p) => { const d = distM(dest, [p.lat, p.lon]); return { place: p, distM: d, walkMin: walkMin(d), driveMin: null, total: null } as Ranked; })
-		.filter((r) => r.distM <= RADIUS_M)
+		.filter((r) => r.distM <= (opts.radius ?? RADIUS_M))
 		.sort((a, b) => a.distM - b.distM)
 		.slice(0, limit);
 }
@@ -68,12 +68,12 @@ export function streetDist(pt: [number, number], f: StreetFeat): number {
 	return best;
 }
 /** 目的地 RADIUS_M 内的路边路段，按距离升序；freeOnly 只留明确免费（不含推断） */
-export function nearbyStreets(dest: [number, number], feats: StreetFeat[], opts: { freeOnly?: boolean; limit?: number } = {}): StreetHit[] {
+export function nearbyStreets(dest: [number, number], feats: StreetFeat[], opts: { freeOnly?: boolean; limit?: number; radius?: number } = {}): StreetHit[] {
 	const out: StreetHit[] = [];
 	for (const f of feats) {
 		if (opts.freeOnly && (f.f !== 'free' || f.i)) continue;
 		const d = streetDist(dest, f);
-		if (d <= RADIUS_M) out.push({ f, distM: d, walkMin: walkMin(d) });
+		if (d <= (opts.radius ?? RADIUS_M)) out.push({ f, distM: d, walkMin: walkMin(d) });
 	}
 	out.sort((a, b) => a.distM - b.distM);
 	return out.slice(0, opts.limit ?? 8);
@@ -107,4 +107,16 @@ export function mergeNearby(places: Ranked[], streets: StreetHit[], mode: FeeMod
 	});
 	const ok = (m: Mixed) => mode === 'all' || (mode === 'free' ? m.fee === 'free' || m.fee === 'conditional' : m.fee === 'paid');
 	return [...ps, ...ss].filter(ok).sort((a, b) => Number(b.verified) - Number(a.verified) || a.distM - b.distM);
+}
+
+export type Groups = { free: Mixed[]; paid: Mixed[]; unsure: Mixed[] };
+/** 规划视图的三组：确定免费（含有条件免费）、确定收费、待核实；每组按离目的地的距离升序，且都在半径内 */
+export function groupNearby(places: Ranked[], streets: StreetHit[], radius: number): Groups {
+	const all = mergeNearby(places, streets, 'all').filter((m) => m.distM <= radius);
+	const by = (a: Mixed, b: Mixed) => a.distM - b.distM;
+	return {
+		free: all.filter((m) => m.verified && (m.fee === 'free' || m.fee === 'conditional')).sort(by),
+		paid: all.filter((m) => m.verified && m.fee === 'paid').sort(by),
+		unsure: all.filter((m) => !m.verified).sort(by)
+	};
 }

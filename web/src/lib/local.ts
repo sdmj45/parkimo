@@ -24,3 +24,13 @@ export const lastView = (): View | null => {
 	return v && Number.isFinite(v.lng) && Number.isFinite(v.lat) && Number.isFinite(v.zoom) && v.zoom! >= 3 && v.zoom! <= 20 ? (v as View) : null;
 };
 export const saveView = (v: View) => set(VIEW, v);
+
+/** 本次出行选定的车位（只存一个，可清除） */
+export type TripSpot = { id: string; name: string; lat: number; lon: number; fee: string; kind: 'place' | 'street' };
+const TRIP = 'parking:trip';
+export const tripSpot = (): TripSpot | null => {
+	const v = get<Partial<TripSpot> | null>(TRIP, null);
+	return v && typeof v.id === 'string' && typeof v.name === 'string' && Number.isFinite(v.lat) && Number.isFinite(v.lon) ? (v as TripSpot) : null;
+};
+export const saveTripSpot = (s: TripSpot) => set(TRIP, s);
+export const clearTripSpot = () => { try { localStorage.removeItem(TRIP); } catch { /* 忽略 */ } };
