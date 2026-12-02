@@ -59,7 +59,7 @@ Dans l'attente, je vous prie d'agréer, Madame, Monsieur le Maire, l'expression 
 [Votre adresse postale]
 [Votre adresse électronique] · [Votre téléphone]
 
-Mairie de Colombes, 15 rue Auguste Dupont, 92700 Colombes（地址待核实）
+Mairie de Colombes, [adresse à vérifier sur colombes.fr], 92700 Colombes
 
 [Lieu], le [date]
 
