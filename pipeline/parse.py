@@ -43,7 +43,11 @@ def to_text(data: bytes, pdf: bool) -> str:
     return re.sub(r"\n\s*\n+", "\n", re.sub(r"[ \t]+", " ", "".join(s.t)))
 
 
-def chunks(text, size=9000):
+PARK_CORE = re.compile(r"stationnement|payant|gratuit|horodateur|zone (?:bleue|verte|orange|rouge|jaune)|disque|tarif|parcm[eè]tre|r[eé]sident", re.I)
+STREET = re.compile(r"\b(?:rue|avenue|boulevard|all[eé]e|quai|impasse|chemin|route|square|place|passage|villa|cours)\s+(?:d[eu']|de la|des|l')?\s*[A-ZÉÈ][\w'’-]+", re.I)
+
+
+def chunks(text, size=9000, limit=12):
     """先按 "Article N" 切；仍太长再按行硬切。只保留和停车相关的块，每块带上文件开头 600 字（含 arrêté 编号/日期）。"""
     head = text[:600]
     parts = re.split(r"(?=^\s*(?:ARTICLE|Article)\s+\d+)", text, flags=re.M) if re.search(r"^\s*(?:ARTICLE|Article)\s+\d+", text, re.M) else [text]
@@ -55,7 +59,12 @@ def chunks(text, size=9000):
             out.append(p[:cut]); p = p[cut:]
         cur += p
     if cur.strip(): out.append(cur)
-    return [(head if i else "") + c for i, c in enumerate(out) if len(KEEP.findall(c)) >= 3]
+    sc = []  # 只留“停车词≥2 且 街名≥3”的块；按停车词密度取前 limit 块，再按原文顺序返回，避免整本公报把额度耗在无关块上
+    for i, c in enumerate(out):
+        k, st = len(PARK_CORE.findall(c)), len(STREET.findall(c))
+        if k >= 2 and st >= 3: sc.append((k * st / max(len(c), 1), i))
+    keep = sorted(i for _, i in sorted(sc, reverse=True)[:limit])
+    return [(head if i else "") + out[i] for i in keep]
 
 
 def ref_and_date(text):
