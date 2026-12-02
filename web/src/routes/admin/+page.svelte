@@ -2,7 +2,9 @@
 	import { onMount } from 'svelte';
 	import ReviewsAdmin from './ReviewsAdmin.svelte';
 	import PhotosAdmin from './PhotosAdmin.svelte';
-	type Item = { id: number; place_id: string; kind: string; message: string; contact: string | null; lang: string | null; status: string; created_at: string };
+	import StreetsAdmin from './StreetsAdmin.svelte';
+	import PlacesAdmin from './PlacesAdmin.svelte';
+	type Item = { id: number; place_id: string; kind: string; message: string; contact: string | null; lang: string | null; status: string; created_at: string; field: string | null; value: string | null; auto: number };
 	let status = $state('new');
 	let items = $state<Item[]>([]);
 	let error = $state('');
@@ -52,6 +54,7 @@
 	{#each items as i (i.id)}
 		<div class="card">
 			<div><strong>{i.kind}</strong> · <a href="/fr/place/{i.place_id}" target="_blank" rel="noopener">{i.place_id}</a> · {i.created_at} · {i.lang ?? '-'}</div>
+			{#if i.field}<div class="sub">建议：{i.field} = <strong>{i.value}</strong>{#if i.auto} · 已自动采纳{/if}</div>{/if}
 			<p class="msg">{i.message}</p>
 			{#if i.contact}<div class="sub">联系：{i.contact}</div>{/if}
 			<div class="act">
@@ -62,6 +65,8 @@
 			</div>
 		</div>
 	{/each}
+	<PlacesAdmin />
+	<StreetsAdmin />
 	<ReviewsAdmin />
 	<PhotosAdmin />
 </article>

@@ -9,7 +9,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 export const onRequestGet = async ({ request, env }: { request: Request; env: AdminEnv }) => {
 	const status = new URL(request.url).searchParams.get('status') ?? 'new';
 	if (!STATUS.includes(status)) return json({ error: 'invalid' }, 400);
-	const r = await env.DB.prepare('SELECT id, place_id, kind, message, contact, lang, status, created_at FROM feedback WHERE status = ? ORDER BY id DESC LIMIT 200').bind(status).all();
+	const r = await env.DB.prepare('SELECT id, place_id, kind, message, contact, lang, status, created_at, field, value, auto FROM feedback WHERE status = ? ORDER BY id DESC LIMIT 200').bind(status).all();
 	return json({ items: r.results });
 };
 

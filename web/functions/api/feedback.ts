@@ -1,7 +1,10 @@
 // Cloudflare Pages Function：POST /api/feedback
 // 需要绑定：D1 数据库 DB；环境变量（Secret）TURNSTILE_SECRET。未配置时一律拒绝，不接收未经人机验证的内容。
-interface Env {
-	DB: { prepare(sql: string): { bind(...v: unknown[]): { run(): Promise<unknown> } } };
+import { cleanVote, decide, submitterHash } from '../_lib/autoconfirm';
+import { dispatchDeploy, type DispatchEnv } from '../_lib/correction';
+
+interface Env extends DispatchEnv {
+	DB: { prepare(sql: string): { bind(...v: unknown[]): { run(): Promise<unknown>; all(): Promise<{ results: unknown[] }> } } };
 	TURNSTILE_SECRET?: string;
 }
 
@@ -35,8 +38,26 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
 	const v = (await (await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form })).json()) as { success?: boolean };
 	if (!v.success) return json({ error: 'turnstile_failed' }, 403);
 
-	await env.DB.prepare('INSERT INTO feedback (place_id, kind, message, contact, lang) VALUES (?, ?, ?, ?, ?)')
-		.bind(place_id, kind, message, contact, lang)
+	const vote = b.field ? cleanVote(b.field, b.value) : null;
+	if (b.field && !vote) return json({ error: 'invalid' }, 400);
+	const submitter = await submitterHash(ip, env.TURNSTILE_SECRET);
+	await env.DB.prepare('INSERT INTO feedback (place_id, kind, message, contact, lang, field, value, submitter) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+		.bind(place_id, kind, message, contact, lang, vote?.field ?? null, vote?.value ?? null, submitter)
 		.run();
-	return json({ ok: true });
+	// 自动确认：失败不影响提交本身（反馈已入库，留在人工队列）
+	let auto = false;
+	if (vote) {
+		try {
+			const rows = (await env.DB.prepare("SELECT submitter, value FROM feedback WHERE place_id = ? AND field = ? AND status = 'new' AND submitter != ''").bind(place_id, vote.field).all()).results as { submitter: string; value: string }[];
+			const d = decide(rows);
+			if (d.action === 'adopt') {
+				await env.DB.prepare("INSERT INTO place_overrides (place_id, field, value, source) VALUES (?, ?, ?, 'auto') ON CONFLICT(place_id, field) DO UPDATE SET value = excluded.value, source = 'auto', updated_at = datetime('now')").bind(place_id, vote.field, d.value).run();
+				await env.DB.prepare("UPDATE feedback SET status = 'accepted', auto = 1 WHERE place_id = ? AND field = ? AND status = 'new'").bind(place_id, vote.field).run();
+				await env.DB.prepare("INSERT INTO admin_audit (admin, action, target, detail) VALUES ('auto', 'auto_adopt', ?, ?)").bind(`${place_id}:${vote.field}`, d.value).run();
+				await dispatchDeploy(env);
+				auto = true;
+			}
+		} catch { /* 留在人工队列 */ }
+	}
+	return json({ ok: true, auto });
 };

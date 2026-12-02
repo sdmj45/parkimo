@@ -9,6 +9,8 @@ export interface AdminEnv {
 	ACCESS_AUD?: string;
 	ADMIN_EMAILS?: string;
 	FEATURES?: string;
+	/** 私有库 parking-rules（路边规则）；未绑定时路段管理返回 503 */
+	RULES?: AdminEnv['DB'];
 }
 
 const b64 = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
@@ -45,8 +47,9 @@ export async function verifyAccess(request: Request, env: AdminEnv, now = Date.n
 	}
 }
 
-export const onRequest = async (ctx: { request: Request; env: AdminEnv; next: () => Promise<Response> }) => {
+export const onRequest = async (ctx: { request: Request; env: AdminEnv; data: Record<string, unknown>; next: () => Promise<Response> }) => {
 	const r = await verifyAccess(ctx.request, ctx.env);
 	if ('error' in r) return deny(r.status, r.error);
+	ctx.data.admin = r.email; // 审计日志用
 	return ctx.next();
 };

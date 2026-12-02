@@ -6,6 +6,7 @@
 	let { placeId, lang }: { placeId: string; lang: Lang } = $props();
 	let kind = $state('wrong_info');
 	let message = $state('');
+	let fee = $state(''); // 可选：结构化建议（收费情况），多名独立用户一致时可自动采纳
 	let contact = $state('');
 	let website = $state(''); // 蜜罐，真人不会填
 	let token = $state('');
@@ -34,7 +35,7 @@
 		try {
 			const r = await fetch('/api/feedback', {
 				method: 'POST', headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ place_id: placeId, kind, message, contact, lang, website, token })
+				body: JSON.stringify({ place_id: placeId, kind, message, contact, lang, website, token, ...(fee ? { field: 'fee', value: fee } : {}) })
 			});
 			status = r.ok ? 'done' : 'error';
 		} catch {
@@ -53,6 +54,10 @@
 		<form onsubmit={submit}>
 			<select bind:value={kind}>
 				{#each ['wrong_info', 'closed', 'missing', 'other'] as k}<option value={k}>{t(lang, 'fb_' + k)}</option>{/each}
+			</select>
+			<select bind:value={fee}>
+				<option value="">{t(lang, 'fbFee')}</option>
+				{#each ['free', 'conditional', 'paid'] as f}<option value={f}>{t(lang, 'fbFee_' + f)}</option>{/each}
 			</select>
 			<textarea bind:value={message} required minlength="3" maxlength="2000" rows="4" placeholder={t(lang, 'fbMessage')}></textarea>
 			<input bind:value={contact} maxlength="200" placeholder={t(lang, 'fbContact')} />

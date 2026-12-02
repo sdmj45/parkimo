@@ -41,3 +41,16 @@ CREATE TABLE IF NOT EXISTS commune_zones (
   min_lon REAL, min_lat REAL, max_lon REAL, max_lat REAL, checked_at TEXT
 );
 CREATE INDEX IF NOT EXISTS zones_insee ON commune_zones (insee, status);
+
+-- 管理员覆盖层：后台对路段的修改存这里（不改流水线写的原始行），流水线重跑不会冲掉；删除覆盖行即撤销。NULL 字段 = 不覆盖。
+CREATE TABLE IF NOT EXISTS segment_overrides (
+  insee TEXT NOT NULL, street TEXT NOT NULL, side TEXT NOT NULL DEFAULT 'both', from_street TEXT NOT NULL DEFAULT '',
+  fee TEXT, price_note TEXT, zone TEXT, max_minutes INTEGER,
+  parking TEXT,                                             -- yes / no / unknown；no = 该段没有停车位，导出图层时剔除
+  source_url TEXT, status TEXT,                             -- status: verified / review（review = 待核实，不公开）
+  updated_by TEXT, updated_at TEXT,
+  PRIMARY KEY (insee, street, side, from_street)
+);
+CREATE TABLE IF NOT EXISTS admin_audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, admin TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, detail TEXT, at TEXT NOT NULL DEFAULT (datetime('now'))
+);

@@ -9,6 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import cf
+from overrides import apply_overrides
 OUT = os.path.join(ROOT, "web/static/layers")
 CELL = 0.05
 SELF = ("pipeline", "antony")  # 本脚本写入的来源；antony 旧记录由迁移后的 D1 数据取代
@@ -53,9 +54,11 @@ def main():
     st = cf.Store()
     rows, off = [], 0
     while True:
-        b = st.query("SELECT * FROM segments WHERE status='verified' AND geom IS NOT NULL ORDER BY id LIMIT 300 OFFSET ?", (off,))
+        b = st.query("SELECT * FROM segments WHERE geom IS NOT NULL ORDER BY id LIMIT 300 OFFSET ?", (off,))
         rows += b; off += 300
         if len(b) < 300: break
+    # 叠加管理员覆盖层后，再只保留 verified（管理员可把 review 改成 verified 发布，或改成 review 隐藏）
+    rows = [r for r in apply_overrides(rows, st.query("SELECT * FROM segment_overrides")) if r["status"] == "verified"]
     export_zones(st)
     if not rows: print("D1 里还没有已核对的分段：保持现有图层。"); return 0
     fs = features(rows)
