@@ -16,6 +16,23 @@ def call(name, url, headers, body):
     except Exception as e: print(f"{name}: {type(e).__name__}")
 
 
+def cfai_shape():
+    """Workers AI 返回的结构：只打印字段名、长度和 finish_reason，不打印内容"""
+    acct, tok = os.environ.get("CLOUDFLARE_ACCOUNT_ID"), os.environ.get("CLOUDFLARE_API_TOKEN")
+    from llm import CFAI_PREF
+    for m in CFAI_PREF:
+        for rf in (True, False):
+            body = {"model": m, "max_tokens": 4096, "temperature": 0, "messages": [{"role": "user", "content": 'Réponds uniquement par un objet JSON {"ok":true,"n":3}.'}]}
+            if rf: body["response_format"] = {"type": "json_object"}
+            try:
+                req = urllib.request.Request(f"https://api.cloudflare.com/client/v4/accounts/{acct}/ai/v1/chat/completions", data=json.dumps(body).encode(), headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json", "User-Agent": "parkimo-pipeline/1.0"})
+                with urllib.request.urlopen(req, timeout=120) as r: o = json.loads(r.read())
+                ch = (o.get("choices") or [{}])[0]; msg = ch.get("message") or {}
+                print(f"cfai {m.split('/')[-1]} json_mode={rf}：message 字段 { {k: (len(v) if isinstance(v, str) else type(v).__name__) for k, v in msg.items()} }，finish={ch.get('finish_reason')}，顶层字段 {sorted(o)}")
+            except urllib.error.HTTPError as e: print(f"cfai {m.split('/')[-1]} json_mode={rf}：HTTP {e.code}")
+            except Exception as e: print(f"cfai {m.split('/')[-1]} json_mode={rf}：{type(e).__name__}")
+
+
 def main():
     gk, mk = os.environ.get("GEMINI_API_KEY"), os.environ.get("GROQ_API_KEY")
     if gk:
@@ -49,4 +66,6 @@ def main():
     else: print("没有 GITHUB_MODELS_TOKEN")
 
 
-if __name__ == "__main__": main()
+if __name__ == "__main__":
+    main()
+    cfai_shape()
