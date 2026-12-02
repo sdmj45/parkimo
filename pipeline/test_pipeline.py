@@ -18,7 +18,7 @@ class Fake:
     have = {"gemini", "groq"}
     def left(self, p): return 99
     def gemini(self, prompt, search=False, schema=None): return json.dumps(self.g), []
-    def groq(self, prompt): return json.dumps(self.m)
+    def groq(self, prompt, tag="groq"): return json.dumps(self.m)
 
 class T(unittest.TestCase):
     def setUp(self):

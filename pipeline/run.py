@@ -36,7 +36,7 @@ def step_fetch(st, c):
 
 def pick_models(llm, n):
     """双模型核对用哪两个：按 groq、cfai（Cloudflare Workers AI）、cerebras、github（GitHub Models）、gemini 的顺序，取额度够处理这个市镇的前两个"""
-    ok = [m for m in ("groq", "cfai", "cerebras", "github", "gemini") if m in llm.have and llm.left(m) >= n]
+    ok = [m for m in ("groq", "groq2", "cfai", "cerebras", "github", "gemini") if m in llm.have and llm.left(m) >= n]
     if len(ok) < 2: raise QuotaExhausted("今日额度不够处理该市镇（可用模型不足两个）")
     return ok[0], ok[1]
 
@@ -109,7 +109,7 @@ def main():
     if a.dept: print(f"市镇名单 {a.dept}：{communes.load_dept(st, a.dept)} 个")
     st.query("UPDATE communes SET status='pending', attempts=0 WHERE status='published' AND next_review_at IS NOT NULL AND next_review_at < ?", (now(),))  # 定期复查
     if a.retry_manual: st.query("UPDATE communes SET status='pending', attempts=0, manual_reason=NULL WHERE status='manual' AND manual_reason IN ('no_pages','error','no_text_or_rules','no_agreement')" + (" AND dept=?" if a.dept else ""), (a.dept,) if a.dept else ())
-    have = {m for m, k in (("groq", "GROQ_API_KEY"), ("cfai", "CLOUDFLARE_API_TOKEN"), ("cerebras", "CEREBRAS_API_KEY"), ("github", "GITHUB_MODELS_TOKEN"), ("gemini", "GEMINI_API_KEY")) if os.environ.get(k)}
+    have = {m for m, k in (("groq", "GROQ_API_KEY"), ("groq2", "GROQ_API_KEY"), ("cfai", "CLOUDFLARE_API_TOKEN"), ("cerebras", "CEREBRAS_API_KEY"), ("github", "GITHUB_MODELS_TOKEN"), ("gemini", "GEMINI_API_KEY")) if os.environ.get(k)}
     if len(have) < 2: print("可用的模型提供商不足两个（需要 GROQ_API_KEY、GITHUB_MODELS_TOKEN、GEMINI_API_KEY 中至少两个）；只做市镇名单入库，其余跳过。"); report(st, a.dept); return 0
     llm = LLM(st); llm.have = have; t0 = time.time(); done = 0; started = now(); fails = 0; last_tag = None
     q = "SELECT * FROM communes WHERE status IN ('pending','discovered','fetched') AND attempts < ?" + (" AND dept=?" if a.dept else "") + (" AND insee=?" if a.only else "") + " ORDER BY (status='fetched') DESC, (status='discovered') DESC, insee"
