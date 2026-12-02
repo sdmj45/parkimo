@@ -14,6 +14,8 @@
 	import Legend from '$lib/components/Legend.svelte';
 	import PlaceCard from '$lib/components/PlaceCard.svelte';
 	import { distM } from '$lib/destination';
+	import { navUrl } from '$lib/nav';
+	import { tripSpot, saveTripSpot, clearTripSpot, type TripSpot } from '$lib/local';
 	import FeedbackForm from '$lib/components/FeedbackForm.svelte';
 	import { placeTitle } from '$lib/placeName';
 	import { streetLabel } from '$lib/streetLabels';
@@ -92,6 +94,13 @@
 	let nearShown = false;
 	$effect(() => { if (!me) nearShown = false; else if (!nearShown) { nearShown = true; snap = 'half'; } });
 	let dest = $state<[number, number] | null>(null);
+	let radius = $state(500); // 规划视图的范围圈半径（米）
+	const plan = $derived(dest ? { c: dest, r: radius } : null);
+	// 本次出行选定的车位（存在本机）
+	let spot = $state<TripSpot | null>(null);
+	onMount(() => { spot = tripSpot(); });
+	const chooseSpot = (s: TripSpot) => { spot = s; saveTripSpot(s); };
+	const dropSpot = () => { spot = null; clearTripSpot(); };
 	let loadedPlaces = $state<Record<string, Place>>({});
 	async function onbounds(b: [number, number, number, number], z: number) {
 		if (z < PLACES_MIN_ZOOM) return;
@@ -105,7 +114,7 @@
 </script>
 
 <Seo {lang} jsonld={{ '@context': 'https://schema.org', '@type': 'WebSite', name: siteName(lang), inLanguage: lang }} path="" title={siteName(lang)} description={t(lang, 'tagline')} />
-{#if MapView}<MapView {items} {onbounds} {selectedId} onselect={(id) => { selectedId = id; lsel = null; snap = 'peek'; }} {focus} activeLayers={active} {satellite} {dest} {me} {follow} onunfollow={() => (follow = false)} onbackground={closeAll} onzoom={(z) => (zoom = z)} onstreetcount={onstreetcount} onlayerselect={(layer, f, geom) => { lsel = { layer, f, geom }; selectedId = null; snap = 'peek'; }} />{/if}
+{#if MapView}<MapView {items} {onbounds} {selectedId} onselect={(id) => { selectedId = id; lsel = null; snap = 'peek'; }} {focus} activeLayers={active} {satellite} {dest} {plan} {me} {follow} onunfollow={() => (follow = false)} onbackground={closeAll} onzoom={(z) => (zoom = z)} onstreetcount={onstreetcount} onlayerselect={(layer, f, geom) => { lsel = { layer, f, geom }; selectedId = null; snap = 'peek'; }} />{/if}
 
 <Legend {lang} />
 <div class="tools">
@@ -113,7 +122,7 @@
 	<button class="sat" class:on={satellite} aria-pressed={satellite} onclick={() => (satellite = !satellite)}>{satellite ? t(lang, 'mapPlan') : t(lang, 'satellite')}</button>
 </div>
 {#if locErr}<div class="err" role="status">{t(lang, 'locateDenied')}</div>{/if}
-{#if zoom < PLACES_MIN_ZOOM || (active.length && zoom < LAYER_MIN_ZOOM) || (active.includes('street') && zoom < 15)}<div class="hint" role="status">{zoom < PLACES_MIN_ZOOM ? t(lang, 'zoomPlaces') : zoom < LAYER_MIN_ZOOM ? t(lang, 'zoomHint') : t(lang, 'zoomStreet')}</div>{/if}
+{#if zoom < PLACES_MIN_ZOOM || (active.length && zoom < LAYER_MIN_ZOOM) || (active.includes('street') && !plan && zoom < 15)}<div class="hint" role="status">{zoom < PLACES_MIN_ZOOM ? t(lang, 'zoomPlaces') : zoom < LAYER_MIN_ZOOM ? t(lang, 'zoomHint') : t(lang, 'zoomStreet')}</div>{/if}
 
 {#if showNoData}
 	<div class="nodata" role="status">
@@ -125,6 +134,16 @@
 
 <div class="sheet {snap}">
 	<div class="grab" role="button" tabindex="0" aria-label={t(lang, 'filters')} onpointerdown={dragStart} onpointerup={dragEnd} onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && setOpen(!open)}><i></i></div>
+	{#if spot}
+		<div class="spot" role="status">
+			<strong>🅿 {t(lang, 'tripSpot')}</strong>
+			<span class="sn">{spot.name}</span>
+			<span class="badge" style="background:{FEE_COLOR[spot.fee] ?? FEE_COLOR.unknown}">{t(lang, spot.fee === 'unknown' ? 'groupUnsure' : spot.fee)}</span>
+			<a href={navUrl('google', spot.lat, spot.lon)} target="_blank" rel="noopener noreferrer">{t(lang, 'navGoogle')}</a>
+			<a href={navUrl('waze', spot.lat, spot.lon)} target="_blank" rel="noopener noreferrer">{t(lang, 'navWaze')}</a>
+			<button onclick={dropSpot}>{t(lang, 'clearSpot')}</button>
+		</div>
+	{/if}
 	{#if lsel}
 		{@const f = lsel.f}
 		{@const fee = f.f === 'paid' ? 'paid' : f.f === 'free' ? 'free' : 'unknown'}
@@ -136,7 +155,7 @@
 		{@const plText = String((lang === 'zh' ? f.tz : lang === 'en' ? f.te : f.t) ?? f.t ?? '')}
 		<PlaceCard {lang}
 			title={lsel.layer === 'ev' ? String(f.n || t(lang, 'layer_ev')) : lsel.layer === 'street' ? (f.a ? `${t(lang, 'streetParking')} · ${f.a}` : t(lang, 'streetParking')) : t(lang, 'layer_' + lsel.layer)}
-			badge={lsel.layer === 'street' ? { text: f.i ? t(lang, 'inferBadge') : f.pt ? t(lang, 'paidPartial') : t(lang, fee), color: f.i ? '#16a34a' : FEE_COLOR[fee] } : undefined}
+			badge={lsel.layer === 'street' ? { text: f.i ? t(lang, 'inferBadge') : f.pt ? t(lang, 'paidPartial') : t(lang, fee), color: FEE_COLOR[f.i ? 'unknown' : fee] } : undefined}
 			fold={pl && f.q ? { label: t(lang, 'officialText'), text: String(f.q) } : undefined}
 			lat={f.y} lon={f.x} onclose={() => (lsel = null)}
 			lines={[...(lsel.layer === 'ev'
@@ -148,12 +167,13 @@
 				: lsel.layer === 'street'
 				? [[f.p && streetLabel(f.p, lang), f.s && streetLabel(f.s, lang), f.l ? `${f.l} m` : ''].filter(Boolean).join(' · '), `${t(lang, 'spaces')}: ${f.k ?? t(lang, 'noData')}${f.r && f.r !== f.f ? ' · ' + streetLabel(f.r, lang) : ''}`, f.e ? `${t(lang, 'basis')}: ${f.o === 'paris' ? 'Ville de Paris' : 'OSM'} ${f.e}` : f.f ? '' : t(lang, 'noFeeInfo'), `${t(lang, 'checked')}: ${f.d ?? t(lang, 'noData')} · ${f.o === 'paris' ? 'opendata.paris.fr' : 'OpenStreetMap (ODbL)'}`]
 				: [`${t(lang, 'spaces')}: ${f.k ?? t(lang, 'noData')}${f.r ? ' · ' + f.r : ''}`, `${t(lang, 'checked')}: ${f.d ?? t(lang, 'noData')} · opendata.paris.fr`]), ...zl]}>
-			{#snippet extra()}<FeedbackForm placeId={String(f.id)} {lang} />{/snippet}
+			{#snippet extra()}<button class="pickbtn" onclick={() => chooseSpot({ id: String(f.id), name: `${t(lang, 'streetShort')} · ${f.a ?? t(lang, 'noData')}`, lat: Number(f.y), lon: Number(f.x), fee: f.i ? 'unknown' : f.f === 'paid' ? 'paid' : f.f === 'free' ? 'free' : 'unknown', kind: 'street' })}>{t(lang, 'pickHere')}</button><FeedbackForm placeId={String(f.id)} {lang} />{/snippet}
 		</PlaceCard>
 	{:else if selected}
 		<PlaceCard {lang} title={placeTitle(selected, lang)} badge={{ text: t(lang, selected.fee), color: FEE_COLOR[selected.fee] }}
 			lines={[selected.address ?? selected.commune ?? '', selected.spaces ? `${t(lang, 'spaces')}: ${selected.spaces}` : '']} lat={selected.lat} lon={selected.lon} onclose={() => (selectedId = null)}>
 			{#snippet extra()}
+				<button class="pickbtn" onclick={() => chooseSpot({ id: selected.id, name: placeTitle(selected, lang), lat: selected.lat, lon: selected.lon, fee: selected.fee, kind: 'place' })}>{t(lang, 'pickHere')}</button>
 				{#if !selected.id.startsWith('osm-')}<FavoriteButton id={selected.id} name={selected.name} {lang} />{/if}
 				{#if placePoints(selected).length}<FeeCalc {lang} points={placePoints(selected)} maxHours={24} compact />{/if}
 				{#if !selected.nd}<a href="/{lang}/place/{selected.id}">{t(lang, 'details')} →</a>{:else if selected.sources?.[0]}<a href={selected.sources[0]} target="_blank" rel="noopener">{selected.id.startsWith('osm-') ? 'OpenStreetMap' : t(lang, 'sources')} →</a>{/if}
@@ -162,7 +182,7 @@
 		</PlaceCard>
 	{/if}
 	<div class="bar">
-		<div class="grow"><DestinationSearch {lang} {me} known={places} streetOn={active.includes('street')} onStreet={(f, geom) => { lsel = { layer: 'street', f: f as unknown as LayerFeature, geom: geom as Geometry }; selectedId = null; snap = 'peek'; }} showList={open} {freeNow} {openNow} onopen={() => { if (snap === 'peek') snap = 'half'; selectedId = null; lsel = null; }} onDest={(d) => { dest = d; if (d) follow = false; }} onPlaces={(l) => (loadedPlaces = { ...loadedPlaces, ...Object.fromEntries(l.map((p) => [p.id, p])) })} onPick={(id) => { selectedId = id; lsel = null; snap = 'peek'; }}>
+		<div class="grow"><DestinationSearch {lang} {me} bind:radius onSpot={chooseSpot} known={places} streetOn={active.includes('street')} onStreet={(f, geom) => { lsel = { layer: 'street', f: f as unknown as LayerFeature, geom: geom as Geometry }; selectedId = null; snap = 'peek'; }} showList={open} {freeNow} {openNow} onopen={() => { if (snap === 'peek') snap = 'half'; selectedId = null; lsel = null; }} onDest={(d) => { dest = d; if (d) follow = false; }} onPlaces={(l) => (loadedPlaces = { ...loadedPlaces, ...Object.fromEntries(l.map((p) => [p.id, p])) })} onPick={(id) => { selectedId = id; lsel = null; snap = 'peek'; }}>
 			<div class="filters">
 				<div class="chips">
 					<button class:on={type === 'all'} onclick={() => (type = 'all')}>{t(lang, 'all')}</button>
@@ -197,6 +217,11 @@
 	.grab { position: sticky; top: 0; z-index: 1; background: #fff; height: 1.5rem; display: flex; align-items: center; justify-content: center; touch-action: none; cursor: grab; }
 	.grab i { width: 2.6rem; height: 0.3rem; border-radius: 999px; background: #cbd5e1; }
 	.bar { display: block; }
+	.spot { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; padding: 0.4rem 0.7rem; background: #eff6ff; border-bottom: 1px solid #bfdbfe; font-size: 0.85rem; }
+	.spot .sn { flex: 1 1 8rem; min-width: 0; }
+	.spot a { color: #1d4ed8; }
+	.badge { color: #fff; border-radius: 0.3rem; padding: 0.05rem 0.4rem; font-size: 0.75rem; }
+	.pickbtn { border-color: #1d4ed8; color: #1d4ed8; }
 	.grow { min-width: 0; }
 	.filters { padding: 0.1rem 0.6rem 0.5rem; display: flex; flex-direction: column; gap: 0.4rem; }
 	.chips { display: flex; gap: 0.35rem; overflow-x: auto; align-items: center; padding-bottom: 0.1rem; scrollbar-width: none; }

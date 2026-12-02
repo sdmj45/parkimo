@@ -23,7 +23,7 @@
 		<li><span class="seg"><i style="background:#16a34a"></i><i style="background:#ea580c"></i><i style="background:#6b7280"></i></span>{t(lang, 'legendSeg')}</li>
 		<li><span class="seg"><i style="background:#ea580c;opacity:.55"></i></span>{t(lang, 'legendPart')}</li>
 		<li><span class="area"></span>{t(lang, 'legendArea')}</li>
-		<li><span class="seg"><i style="background:#86efac"></i></span>{t(lang, 'legendInfer')}</li>
+		<li><span class="seg"><i style="background:repeating-linear-gradient(90deg,#6b7280 0 5px,transparent 5px 9px)"></i></span>{t(lang, 'legendInfer')}</li>
 		<li><span class="dot"></span>{t(lang, 'legendDot')}</li>
 		<li><span class="me"></span>{t(lang, 'legendMe')}</li>
 	</ul>
