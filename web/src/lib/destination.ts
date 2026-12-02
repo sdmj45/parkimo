@@ -94,3 +94,17 @@ export function nearestStreetName(pt: [number, number], feats: StreetFeat[], max
 	}
 	return best;
 }
+
+export type FeeMode = 'all' | 'free' | 'paid';
+export type Mixed = { kind: 'place' | 'street'; id: string; distM: number; walkMin: number; fee: Place['fee']; verified: boolean; r?: Ranked; h?: StreetHit };
+
+/** 停车场 + 路边路段合并：已核实的按离目的地距离升序在前，待核实（收费未知或仅推断）单独排在后面；mode 筛免费/收费（有条件免费算免费） */
+export function mergeNearby(places: Ranked[], streets: StreetHit[], mode: FeeMode = 'all'): Mixed[] {
+	const ps: Mixed[] = places.map((r) => ({ kind: 'place', id: r.place.id, distM: r.distM, walkMin: r.walkMin, fee: r.place.fee, verified: r.place.fee !== 'unknown', r }));
+	const ss: Mixed[] = streets.map((h) => {
+		const known = (h.f.f === 'free' || h.f.f === 'paid') && !h.f.i;
+		return { kind: 'street', id: h.f.id, distM: h.distM, walkMin: h.walkMin, fee: known ? (h.f.f as Place['fee']) : 'unknown', verified: known, h };
+	});
+	const ok = (m: Mixed) => mode === 'all' || (mode === 'free' ? m.fee === 'free' || m.fee === 'conditional' : m.fee === 'paid');
+	return [...ps, ...ss].filter(ok).sort((a, b) => Number(b.verified) - Number(a.verified) || a.distM - b.distM);
+}
