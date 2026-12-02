@@ -59,3 +59,12 @@ export const toPolygons = (fs: LayerFeature[]) => ({
 		.filter((f) => Array.isArray(f.pg) && (f.pg as unknown[]).length > 2)
 		.map(({ pg, g, ...props }) => { const r = pg as number[][]; return { type: 'Feature' as const, geometry: { type: 'Polygon' as const, coordinates: [[...r, r[0]]] }, properties: props }; })
 });
+
+/** 市镇级收费区域（文档只写区域/价格、不列街道的市镇）：按市镇外包框匹配，多个命中取面积最小的 */
+export type CommuneZones = { n: string; b: [number, number, number, number]; z: { z: string; f: string; p?: string; h?: string; q?: string; e?: string; d?: string }[] };
+let zonesP: Promise<CommuneZones[]> | null = null;
+export const loadZones = () => (zonesP ??= fetch('/layers/commune_zones.json').then((r) => (r.ok ? r.json() : [])).catch(() => []));
+export function zonesAt(all: CommuneZones[], x: number, y: number): CommuneZones | null {
+	const hit = all.filter((c) => x >= c.b[0] && x <= c.b[2] && y >= c.b[1] && y <= c.b[3]);
+	return hit.sort((a, b) => (a.b[2] - a.b[0]) * (a.b[3] - a.b[1]) - (b.b[2] - b.b[0]) * (b.b[3] - b.b[1]))[0] ?? null;
+}

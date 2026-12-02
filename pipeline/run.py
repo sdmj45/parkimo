@@ -41,10 +41,40 @@ def pick_models(llm, n):
     return ok[0], ok[1]
 
 
+def step_zones(llm, c, zc):
+    """对最相关的 ≤3 块做区域提取，两个模型一致（zcross）才采用；返回去重后的 verified 区域"""
+    zc = sorted(zc, key=lambda x: -x[0])[:3]
+    while zc:
+        m1, m2 = pick_models(llm, len(zc)); out = []
+        try:
+            for _, ch, src in zc:
+                a = extract.run_zone_model(llm, m1, c, ch); b = extract.run_zone_model(llm, m2, c, ch)
+                v, r = crosscheck.zcross(a, b)
+                print(f"    区域块 {len(ch)} 字：{m1} {len(a)} 个，{m2} {len(b)} 个 → 一致 {len(v)}，待核实 {len(r)}")
+                out += [{**x, "_src": src} for x in v]
+            break
+        except QuotaExhausted as e: print(f"  {m1}/{m2} 区域提取中途不可用（{str(e)[:60]}），换一对模型重做")
+    seen, res = set(), []
+    for z in out if zc else []:
+        k = (z["zone"], z["fee"], z["price"] or "")
+        if k not in seen: seen.add(k); res.append(z)
+    return res
+
+
+def save_zones(st, insee, zones, ways):
+    st.query("DELETE FROM commune_zones WHERE insee=?", (insee,))
+    if not zones: return
+    pts = [p for o in (ways or {}).values() for ln in o["lines"] for p in ln]
+    bb = (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)) if pts else (None,) * 4
+    for z in zones:
+        st.query("INSERT INTO commune_zones (insee, zone, fee, price_fr, hours_fr, quote_fr, source_url, source_ref, source_date, status, min_lon, min_lat, max_lon, max_lat, checked_at) VALUES (?,?,?,?,?,?,?,?,?,'verified',?,?,?,?,?)",
+                 (insee, z["zone"], z["fee"], z["price"], z["hours"], z["quote"], z["_src"]["url"], z["_src"]["ref"], z["_src"]["date"], *bb, now()))
+
+
 def step_extract(st, llm, c):
     insee = c["insee"]
     docs = st.query("SELECT * FROM documents WHERE insee=? AND status='ok' ORDER BY (kind='pdf') DESC, id DESC LIMIT ?", (insee, MAX_DOCS))
-    ver, rev, ex = [], [], []
+    ver, rev, ex, zc = [], [], [], []
     src = {}
     for d in docs:
         data = st.get(d["r2_key"]); text = parse.to_text(data, d["kind"] == "pdf")
@@ -54,6 +84,7 @@ def step_extract(st, llm, c):
         ref, date = parse.ref_and_date(text)
         stt = {}; cs = parse.chunks(text, stats=stt)[:MAX_CHUNKS]
         print(f"    预筛 {insee}：总块 {stt.get('total', 0)}，含停车词 {stt.get('park', 0)}，含≥3街名 {stt.get('street', 0)}，通过 {stt.get('passed', 0)}")  # 只打印数量
+        zc += [(sc, ch, {"url": d["url"], "ref": ref, "date": date}) for sc, ch in parse.zone_chunks(text)]
         while True:  # 某个模型中途额度用完/不可用（llm.dead 记下）就重选一对再来；不足两个时 pick_models 抛 QuotaExhausted
             m1, m2 = pick_models(llm, len(cs)); dv, dr, dex = [], [], []
             try:
@@ -66,8 +97,15 @@ def step_extract(st, llm, c):
                 break
             except QuotaExhausted as e: print(f"  {m1}/{m2} 中途不可用（{str(e)[:60]}），换一对模型重做这份文件")
         ver += dv; rev += dr; ex += dex
-    if not ver and not rev: return manual(st, insee, "no_text_or_rules")
+    zver = []
+    if not ver:  # 没有任何已核对的街段：文档可能只写了收费区域和价格，另外提取“市镇级区域信息”
+        try: zver = step_zones(llm, c, zc)
+        except QuotaExhausted as e:
+            if not rev: raise
+            print(f"  区域提取额度不足（{str(e)[:40]}），跳过")
+    if not ver and not rev and not zver: return manual(st, insee, "no_text_or_rules")
     ways = osm.to_lines(osm.fetch_ways(insee))
+    save_zones(st, insee, zver, ways)
     st.query("DELETE FROM segments WHERE insee=? AND agreement='both'", (insee,))
     st.query("DELETE FROM segments WHERE insee=? AND kind='infer' AND agreement='both'", (insee,))
     ruled_keys, ruled_cores = set(), set()
@@ -80,7 +118,7 @@ def step_extract(st, llm, c):
             ruled_keys.add(key(s["street"])); ruled_cores.add(core(s["street"]))
     exhaustive = bool(ex) and all(ex)
     if exhaustive and ver: publish.add_inferred(st, insee, ways, ruled_keys, ruled_cores, ver[0]["_src"])
-    setc(st, insee, status="published" if ver else "manual", manual_reason=None if ver else "no_agreement", exhaustive=int(exhaustive), published_at=now(), next_review_at=plus_days(90), last_error=None)
+    setc(st, insee, status="published" if (ver or zver) else "manual", manual_reason=None if ver else ("zones_only" if zver else "no_agreement"), exhaustive=int(exhaustive), published_at=now(), next_review_at=plus_days(90), last_error=None)
 
 
 def process(st, llm, c):

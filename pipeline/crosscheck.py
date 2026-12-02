@@ -24,3 +24,16 @@ def cross(a_list, b_list):
         else: rev.append(a)
     rev += [b for b in b_list if id(b) not in used and not any(same(a, b) and sig(a) == sig(b) for a in a_list)]
     return ver, rev
+
+
+def _nums(t): return sorted(__import__("re").findall(r"\d+(?:[.,]\d+)?", t or ""))
+
+
+def zcross(a_list, b_list):
+    """区域：区域名、收费类别、价格数字、时段数字都一致才 verified；返回 (verified, review)"""
+    ver, rev, used = [], [], set()
+    for a in a_list:
+        hit = next((b for b in b_list if id(b) not in used and key(a["zone"]) == key(b["zone"]) and a["fee"] == b["fee"] and _nums(a["price"]) == _nums(b["price"]) and _nums(a["hours"]) == _nums(b["hours"])), None)
+        if hit: used.add(id(hit)); ver.append({**a, "quote": a["quote"] or hit["quote"]})
+        else: rev.append(a)
+    return ver, rev

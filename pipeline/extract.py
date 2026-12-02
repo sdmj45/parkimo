@@ -47,3 +47,33 @@ def run_model(llm, model, c, chunk):
     raw_n = len(j.get("segments") or []); kept = [s for s in (clean(x, tn) for x in (j.get("segments") or [])) if s]
     print(f"      {model}：模型给出 {raw_n} 条，校验后留 {len(kept)} 条")  # 只打印数量
     return kept, j.get("exhaustive")
+
+
+ZPROMPT = """Extrais les ZONES de stationnement payant SUR VOIRIE de ce texte officiel de la commune de {name}. On ne cherche PAS de liste de rues : seulement les zones (nom ou couleur), leur tarif et leurs horaires.
+Réponds UNIQUEMENT en JSON : {{"zones":[{{"zone":"nom ou couleur de la zone tel qu'écrit","fee":"paid|free","price":"tarif exact tel qu'écrit (ex: 1,20 € / heure) ou null","hours":"horaires exacts tels qu'écrits ou null","quote":"extrait EXACT du texte (≤200 caractères) qui justifie la zone"}}]}}
+Règles strictes : n'invente rien ; null si absent ; si tu hésites, n'inclus pas la zone ; ignore parkings en ouvrage, PMR, livraison, taxis ; si le texte n'a aucune zone de stationnement sur voirie, renvoie {{"zones":[]}}.
+TEXTE :
+{text}"""
+
+
+def clean_zone(z, text_norm):
+    """区域名和引文必须真的出现在原文里；价格/时段只在原文里能找到时才保留"""
+    if not isinstance(z, dict) or not z.get("zone") or z.get("fee") not in ("paid", "free"): return None
+    zn = norm_text(str(z["zone"]))
+    q = norm_text(z.get("quote") or "")
+    if not zn or zn not in text_norm or not q or q not in text_norm: return None
+    out = {"zone": str(z["zone"]).strip().lower(), "fee": z["fee"], "quote": z["quote"]}
+    for k in ("price", "hours"):
+        v = norm_text(str(z.get(k) or ""))
+        out[k] = str(z[k]).strip() if v and v in text_norm else None
+    return out
+
+
+def run_zone_model(llm, model, c, chunk):
+    prompt = ZPROMPT.format(name=c["name"], text=chunk)
+    raw = llm.gemini(prompt)[0] if model == "gemini" else llm.github(prompt) if model == "github" else llm.cerebras(prompt) if model == "cerebras" else llm.cfai(prompt) if model == "cfai" else llm.groq(prompt, "groq2" if model == "groq2" else "groq")
+    j = parse_json(raw)
+    if not isinstance(j, dict): llm.dead.add(model); raise QuotaExhausted(f"{model} 返回不是 JSON")
+    tn = norm_text(chunk); zs = [z for z in (clean_zone(x, tn) for x in (j.get("zones") or [])) if z]
+    print(f"      {model}：区域 {len(j.get('zones') or [])} 个，校验后留 {len(zs)} 个")  # 只打印数量
+    return zs

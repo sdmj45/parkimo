@@ -17,7 +17,7 @@
 	import FeedbackForm from '$lib/components/FeedbackForm.svelte';
 	import { placeTitle } from '$lib/placeName';
 	import { streetLabel } from '$lib/streetLabels';
-	import { LAYERS, LAYER_COLOR, LAYER_MIN_ZOOM, type LayerName, type LayerFeature } from '$lib/layers';
+	import { LAYERS, LAYER_COLOR, LAYER_MIN_ZOOM, type LayerName, type LayerFeature, type CommuneZones, loadZones, zonesAt } from '$lib/layers';
 
 	const lang = $derived(page.params.lang as Lang);
 	const types = ['garage', 'park_ride', 'mall', 'supermarket', 'municipal', 'other'];
@@ -36,6 +36,8 @@
 	let active = $state<LayerName[]>(['street']); // 路边停车默认打开
 	let zoom = $state(11.5);
 	let satellite = $state(false);
+	let zonesData = $state<CommuneZones[]>([]);
+	onMount(() => { loadZones().then((z) => (zonesData = z)); });
 	let lsel = $state<{ layer: LayerName; f: LayerFeature; geom?: Geometry } | null>(null);
 	let openNow = $state(false);
 	const toggle = (l: LayerName) => (active = active.includes(l) ? active.filter((x) => x !== l) : [...active, l]);
@@ -129,13 +131,15 @@
 		{@const SRC = { paris: 'Ville de Paris · opendata.paris.fr', saemes: 'Saemes · opendata.saemes.fr', versailles: 'CA Versailles Grand Parc · data.gouv.fr', argenteuil: 'Ville d\'Argenteuil · data.gouv.fr', antony: 'Ville d\'Antony · ville-antony.fr' } as Record<string, string>}
 		{@const src = f.o === 'pipeline' ? String(f.sn ?? 'sources officielles') : (SRC[String(f.o)] ?? 'OpenStreetMap (ODbL)')}
 		{@const pl = f.o === 'pipeline' && !f.i}
+		{@const zc = lsel.layer === 'street' && !f.f && !f.i && f.o !== 'paris' && f.o !== 'pipeline' ? zonesAt(zonesData, f.x, f.y) : null}
+		{@const zl = zc ? [`${t(lang, 'zonesTitle')} · ${zc.n}`, ...zc.z.map((z) => [z.z, z.p && `${t(lang, 'zonesPrice')}: ${z.p}`, z.h && `${t(lang, 'zonesHours')}: ${z.h}`, z.e].filter(Boolean).join(' · '))] : []}
 		{@const plText = String((lang === 'zh' ? f.tz : lang === 'en' ? f.te : f.t) ?? f.t ?? '')}
 		<PlaceCard {lang}
 			title={lsel.layer === 'ev' ? String(f.n || t(lang, 'layer_ev')) : lsel.layer === 'street' ? (f.a ? `${t(lang, 'streetParking')} · ${f.a}` : t(lang, 'streetParking')) : t(lang, 'layer_' + lsel.layer)}
 			badge={lsel.layer === 'street' ? { text: f.i ? t(lang, 'inferBadge') : f.pt ? t(lang, 'paidPartial') : t(lang, fee), color: f.i ? '#16a34a' : FEE_COLOR[fee] } : undefined}
 			fold={pl && f.q ? { label: t(lang, 'officialText'), text: String(f.q) } : undefined}
 			lat={f.y} lon={f.x} onclose={() => (lsel = null)}
-			lines={lsel.layer === 'ev'
+			lines={[...(lsel.layer === 'ev'
 				? [`${f.o ?? ''} · ${f.k} ${t(lang, 'points')}${f.w ? ' · max ' + f.w + ' kW' : ''}${f.t ? ' · ' + f.t : ''}`, `${t(lang, 'hours')}: ${f.h ?? t(lang, 'noData')} · ${t(lang, 'access')}: ${f.c ?? t(lang, 'noData')}`, `${t(lang, 'checked')}: ${f.d ?? t(lang, 'noData')} · IRVE / data.gouv.fr`]
 				: lsel.layer === 'street' && f.o && f.o !== 'paris'
 				? (f.i ? [t(lang, 'inferNote'), f.t ? String(f.t) : '', f.l ? `${f.l} m` : '', `${t(lang, 'basis')}: ${f.e}`, `${t(lang, 'checked')}: ${f.d ?? t(lang, 'noData')} · ${src}`]
@@ -143,7 +147,7 @@
 					: [[f.z, f.l ? `${f.l} m` : ''].filter(Boolean).join(' · '), f.t ? `${t(lang, 'zoneRule')}: ${f.t}` : '', `${t(lang, 'basis')}: ${f.e}`, `${t(lang, 'checked')}: ${f.d ?? t(lang, 'noData')} · ${src}`])
 				: lsel.layer === 'street'
 				? [[f.p && streetLabel(f.p, lang), f.s && streetLabel(f.s, lang), f.l ? `${f.l} m` : ''].filter(Boolean).join(' · '), `${t(lang, 'spaces')}: ${f.k ?? t(lang, 'noData')}${f.r && f.r !== f.f ? ' · ' + streetLabel(f.r, lang) : ''}`, f.e ? `${t(lang, 'basis')}: ${f.o === 'paris' ? 'Ville de Paris' : 'OSM'} ${f.e}` : f.f ? '' : t(lang, 'noFeeInfo'), `${t(lang, 'checked')}: ${f.d ?? t(lang, 'noData')} · ${f.o === 'paris' ? 'opendata.paris.fr' : 'OpenStreetMap (ODbL)'}`]
-				: [`${t(lang, 'spaces')}: ${f.k ?? t(lang, 'noData')}${f.r ? ' · ' + f.r : ''}`, `${t(lang, 'checked')}: ${f.d ?? t(lang, 'noData')} · opendata.paris.fr`]}>
+				: [`${t(lang, 'spaces')}: ${f.k ?? t(lang, 'noData')}${f.r ? ' · ' + f.r : ''}`, `${t(lang, 'checked')}: ${f.d ?? t(lang, 'noData')} · opendata.paris.fr`]), ...zl]}>
 			{#snippet extra()}<FeedbackForm placeId={String(f.id)} {lang} />{/snippet}
 		</PlaceCard>
 	{:else if selected}

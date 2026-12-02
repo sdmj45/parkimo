@@ -68,6 +68,16 @@ def chunks(text, size=9000, limit=12, stats=None):
     return [(head if i else "") + out[i] for i in keep]
 
 
+def zone_chunks(text, size=6000, limit=3):
+    """市镇级区域信息用：不要求街名，要求停车词≥3 且出现 € 或“payant/tarif”；按停车词+€ 数排序取前 limit 块。返回 [(score, chunk)]"""
+    out = [text[i:i + size] for i in range(0, len(text), size)]
+    sc = []
+    for c in out:
+        k, e = len(PARK_CORE.findall(c)), len(re.findall(r"€|euros?\b", c, re.I))
+        if k >= 3 and e >= 1: sc.append((k + 2 * e, c))
+    return sorted(sc, key=lambda x: -x[0])[:limit]
+
+
 def ref_and_date(text):
     """从原文开头抓 arrêté 编号和日期（找不到就 None，不猜）"""
     h = text[:3000]
