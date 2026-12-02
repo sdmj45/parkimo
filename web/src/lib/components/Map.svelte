@@ -16,7 +16,7 @@
 
 	let { items, selectedId = null, onselect, activeLayers = [], satellite = false, onlayerselect, onzoom, onbounds, dest = null, me = null, follow = false, onunfollow, onbackground, focus = null, onstreetcount, plan = null }: { plan?: { c: [number, number]; r: number } | null; onstreetcount?: (n: number, c: [number, number]) => void; focus?: Geo | null; onbackground?: () => void; me?: [number, number] | null; follow?: boolean; onunfollow?: () => void; dest?: [number, number] | null; items: Place[]; selectedId?: string | null; onselect: (id: string) => void; activeLayers?: LayerName[]; satellite?: boolean; onlayerselect?: (layer: LayerName, f: LayerFeature, geometry?: Geo) => void; onzoom?: (z: number) => void; onbounds?: (b: [number, number, number, number], zoom: number) => void } = $props();
 	type Geo = Geometry;
-	let ready = false;
+	let ready = $state(false); // 响应式：地图样式加载完成后，依赖它的 effect 会重新执行（否则在加载完成前搜索会丢掉范围圈和街段）
 	const loaded: Record<string, Map<string, LayerFeature>> = { ev: new Map(), pmr: new Map(), delivery: new Map(), street: new Map() };
 
 	// 规划视图下路边街段不受图层开关和缩放级别限制
@@ -103,6 +103,9 @@
 		});
 		map.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-right');
 		if (!matchMedia('(pointer: coarse)').matches) map.addControl(new maplibregl.NavigationControl(), 'top-right'); // 触屏用双指缩放，不放按钮，避免挡住筛选按钮
+		// 端到端测试读取镜头；不放在 load 里，样式加载完成前发生的移动（先搜索后加载）也要记录
+		const cam = () => { const c = map!.getCenter(); map!.getContainer().dataset.camera = `${map!.getZoom().toFixed(2)}|${c.lng.toFixed(5)}|${c.lat.toFixed(5)}`; };
+		map.on('moveend', cam); cam();
 		map.on('load', () => {
 			addParkingIcons(map!, Math.min(2, Math.ceil(window.devicePixelRatio || 1)));
 			map!.addSource('places', { type: 'geojson', data: geojson(items), cluster: true, clusterRadius: 45, clusterMaxZoom: 12 });
@@ -183,6 +186,9 @@
 			ready = true;
 			map!.on('dragstart', (e) => { if (e.originalEvent) onunfollow?.(); });
 			map!.on('moveend', refreshLayers);
+			// 软键盘收起、屏幕旋转等改变容器尺寸时，如果用户还没动过地图，就按新尺寸重新取景
+			map!.on('resize', () => { if (fitted) fitPlan(fitted, false); });
+			map!.on('movestart', (e) => { if (e.originalEvent) fitted = null; });
 			if (feature('remember')) map!.on('moveend', () => { const c = map!.getCenter(); saveView({ lng: c.lng, lat: c.lat, zoom: map!.getZoom() }); });
 			refreshLayers();
 			// 点在空白处：通知页面收起面板/卡片
@@ -208,8 +214,8 @@
 	});
 	const STREET_IDS = ['layer-street-line', 'layer-street-line-part', 'layer-street-unk', 'layer-street-infer', 'layer-street-infer-hit', 'layer-street-line-hit', 'layer-street-pt', 'layer-street-poly', 'layer-street-poly-line', 'layer-street-poly-hit'];
 	$effect(() => {
-		const pl = plan, act = withStreet(); // 先读取以建立依赖
-		if (!map || !ready) return;
+		const pl = plan, act = withStreet(), rd = ready; // 先读取以建立依赖
+		if (!map || !rd) return;
 		for (const l of LAYERS) if (map.getLayer('layer-' + l)) map.setLayoutProperty('layer-' + l, 'visibility', act.includes(l) ? 'visible' : 'none');
 		for (const id of STREET_IDS) if (map.getLayer(id)) {
 			map.setLayoutProperty(id, 'visibility', act.includes('street') ? 'visible' : 'none');
@@ -218,22 +224,38 @@
 		refreshLayers();
 	});
 	let destMarker: maplibregl.Marker | undefined;
-	$effect(() => {
-		const d = dest, pl = plan; // 先读取以建立依赖
-		destMarker?.remove(); destMarker = undefined;
-		(map?.getSource('plan-circle') as maplibregl.GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: pl ? [circlePolygon(pl.c, pl.r)] : [] });
-		if (!map || !d) return;
-		destMarker = new maplibregl.Marker({ color: '#1d4ed8' }).setLngLat([d[1], d[0]]).addTo(map);
-		const mobile = matchMedia('(max-width: 700px)').matches;
-		if (pl) {
-			const wide = innerWidth >= 1000; // 宽屏：抽屉在左侧；窄屏和中等宽度：抽屉盖住底部
-			// 规划视图：自动缩放到能看到整个范围圈（手机上给底部抽屉留出空间）
-			const b = circleBounds(pl.c, pl.r);
-			map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: wide ? { top: 40, left: 640 + 24, right: 60, bottom: 40 } : { top: 40, left: 24, right: 24, bottom: Math.round(innerHeight * 0.46) }, maxZoom: 17.5 });
+	// 规划视图的取景：整个范围圈放进"抽屉以外"的可见区域；用容器自身尺寸计算（不用 innerHeight，软键盘弹出时它会变）
+	let fitted: { c: [number, number]; r: number } | null = null; // 当前取景对应的规划；用户手动移动地图后置空
+	function fitPlan(pl: { c: [number, number]; r: number }, animate = true) {
+		if (!map) return;
+		const el = map.getContainer(), h = el.clientHeight, w = el.clientWidth;
+		const wide = innerWidth >= 1000; // 宽屏：抽屉在左侧；窄屏和中等宽度：抽屉盖住底部
+		const padding = wide ? { top: 40, left: Math.min(640, Math.round(w * 0.5)) + 24, right: 60, bottom: 40 } : { top: 40, left: 24, right: 24, bottom: Math.round(h * 0.46) };
+		const b = circleBounds(pl.c, pl.r);
+		const bounds: [[number, number], [number, number]] = [[b[0], b[1]], [b[2], b[3]]];
+		const cam = map.cameraForBounds(bounds, { padding, maxZoom: 17.5 });
+		const minZ = pl.r >= 1000 ? 13 : 14; // 取景放不下（容器太小等）或缩得太小时，退回到固定缩放，保证目的地和范围圈就在眼前
+		fitted = pl;
+		if (!cam || cam.zoom == null || cam.zoom < minZ) {
+			map.easeTo({ center: [pl.c[1], pl.c[0]], zoom: pl.r >= 1000 ? 14.5 : pl.r <= 300 ? 16 : 15.5, offset: [0, wide ? 0 : -Math.round(h * 0.2)], duration: animate ? 500 : 0 });
 			return;
 		}
+		map.fitBounds(bounds, { padding, maxZoom: 17.5, duration: animate ? 500 : 0 });
+	}
+	$effect(() => {
+		const d = dest, pl = plan, rd = ready; // 先读取以建立依赖（ready 变化时也要重做：加载完成前搜索的话，范围圈数据此时才能写入）
+		destMarker?.remove(); destMarker = undefined;
+		if (!map) return;
+		map.getContainer().dataset.plan = rd && pl ? String(pl.r) : ''; // 端到端测试读取：范围圈数据已写入
+		if (rd) (map.getSource('plan-circle') as maplibregl.GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: pl ? [circlePolygon(pl.c, pl.r)] : [] });
+		map.getContainer().dataset.dest = d ? `${d[0].toFixed(5)},${d[1].toFixed(5)}` : '';
+		if (!d) { fitted = null; return; }
+		destMarker = new maplibregl.Marker({ color: '#1d4ed8' }).setLngLat([d[1], d[0]]).addTo(map);
+		// 同一个规划且已经取过景（只是 ready 变化触发的重跑）就不再移动镜头
+		if (pl) { if (!fitted || fitted.c !== pl.c || fitted.r !== pl.r) fitPlan(pl); return; }
+		const mobile = matchMedia('(max-width: 700px)').matches;
 		// 目的地放到抽屉上方的可见区域（手机上抽屉占下半屏）
-		map.flyTo({ center: [d[1], d[0]], zoom: 17, offset: [0, mobile ? -Math.round(innerHeight * 0.18) : 0] });
+		map.flyTo({ center: [d[1], d[0]], zoom: 17, offset: [0, mobile ? -Math.round(map.getContainer().clientHeight * 0.2) : 0] });
 	});
 	// 我的位置：蓝点；跟随模式下地图随位置移动，用户手动拖动地图则退出跟随
 	let meMarker: maplibregl.Marker | undefined;

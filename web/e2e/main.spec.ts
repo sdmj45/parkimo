@@ -11,6 +11,7 @@ test('根路径跳转到法语首页，三语切换可用', async ({ page }) => 
 test('首页地图容器与类型筛选渲染', async ({ page }) => {
 	await page.goto('/fr');
 	await expect(page.locator('.maplibregl-canvas')).toBeVisible({ timeout: 15_000 });
+	await page.locator('input[type=search]').click(); // 抽屉默认只露出搜索栏，点击后展开筛选
 	await expect(page.locator('.filters')).toBeVisible();
 });
 
