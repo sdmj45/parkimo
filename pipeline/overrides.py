@@ -37,6 +37,7 @@ def apply_feature_overrides(cells, ovs):
                 f.pop("f", None)
             elif o.get("fee") in ("paid", "free"):
                 f["f"] = o["fee"]
+                f.pop("i", None)  # 推断层（i=1，灰色"可能免费，待核实"）一旦人工确认就不再是推断，否则前台仍按推断层画灰线
             else:
                 continue
             f["ov"] = 1; n += 1
@@ -57,7 +58,7 @@ def trace_feature_overrides(cells, ovs):
             if f.get("id") in ids:
                 seen.add(f["id"])
                 near = [(g["id"], g.get("f"), shape(g)) for g in fs if g is not f and g.get("a") and g.get("a") == f.get("a")][:6]
-                out.append(f"  {f['id']} cell={cell} a={f.get('a')!r} p={f.get('p')} {shape(f)} {f.get('_before')}→{f.get('f')} ov={f.get('ov')} 同街其他要素={near}")
+                out.append(f"  {f['id']} cell={cell} a={f.get('a')!r} p={f.get('p')} {shape(f)} {f.get('_before')}→{f.get('f')} i={f.get('i')} pt={f.get('pt')} ov={f.get('ov')} 同街其他要素={near}")
     for fid in sorted(ids - seen): out.append(f"  {fid} 未在任何图层格子里找到（id 对不上）")
     return out
 
