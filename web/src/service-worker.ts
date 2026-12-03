@@ -2,6 +2,7 @@
 /// <reference lib="webworker" />
 import { immutable, assets, prerendered } from '$app/manifest';
 import { version } from '$app/env';
+import { isLiveLayer } from './lib/swRouting';
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
 const CORE = `core-${version}`; // 应用外壳：安装时预缓存
@@ -44,6 +45,16 @@ sw.addEventListener('fetch', (e) => {
 				} catch {
 					const lang = url.pathname.split('/')[1];
 					return (await caches.match(req)) ?? (await caches.match(['fr', 'en', 'zh'].includes(lang) ? `/${lang}` : '/fr')) ?? (await caches.match('/404.html')) ?? Response.error();
+				}
+			}
+			// 街段图层：网络优先（后台改动发布后立即可见），离线才用缓存
+			if (isLiveLayer(url.pathname)) {
+				try {
+					const res = await fetch(req);
+					e.waitUntil(remember(req, res.clone()));
+					return res;
+				} catch {
+					return (await caches.match(req)) ?? Response.error();
 				}
 			}
 			// 数据/静态文件：缓存优先，后台更新
