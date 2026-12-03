@@ -57,12 +57,12 @@ TEXTE :
 
 
 def clean_zone(z, text_norm):
-    """区域名和引文必须真的出现在原文里；价格/时段只在原文里能找到时才保留"""
+    """区域名必须真的出现在原文里；引文、价格/时段只在原文里能找到时才保留"""
     if not isinstance(z, dict) or not z.get("zone") or z.get("fee") not in ("paid", "free"): return None
     zn = norm_text(str(z["zone"]))
     q = norm_text(z.get("quote") or "")
-    if not zn or zn not in text_norm or not q or q not in text_norm: return None
-    out = {"zone": str(z["zone"]).strip().lower(), "fee": z["fee"], "quote": z["quote"]}
+    if not zn or zn not in text_norm: return None  # 区域名必须出现在原文；引文对不上原文只是不采用引文（和街段一致），不丢整个区域
+    out = {"zone": str(z["zone"]).strip().lower(), "fee": z["fee"], "quote": z.get("quote") if q and q in text_norm else None}
     for k in ("price", "hours"):
         v = norm_text(str(z.get(k) or ""))
         out[k] = str(z[k]).strip() if v and v in text_norm else None
