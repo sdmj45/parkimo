@@ -120,6 +120,18 @@ class T(unittest.TestCase):
         self.assertEqual(apply_overrides(rows, [ov(fee=None)])[0]["fee"], "paid")  # NULL 不覆盖
         self.assertEqual(len(apply_overrides(rows, [])), 2)  # 撤销（无覆盖行）→ 恢复原样
 
+    def test_feature_overrides(self):
+        from overrides import apply_feature_overrides
+        cells = {"1_1": [{"id": "st-way-1", "f": "free"}, {"id": "pst-a", "f": "paid"}, {"id": "st-way-2"}, {"id": "st-way-3", "f": "paid"}]}
+        ovs = [{"fid": "st-way-1", "fee": "paid", "status": "verified"}, {"fid": "pst-a", "fee": None, "status": "review"},
+               {"fid": "st-way-2", "fee": "free", "status": "verified"}, {"fid": "nope", "fee": "free", "status": "verified"}]
+        self.assertEqual(apply_feature_overrides(cells, ovs), 3)
+        c = {f["id"]: f for f in cells["1_1"]}
+        self.assertEqual((c["st-way-1"]["f"], c["st-way-1"]["ov"]), ("paid", 1))      # 免费 → 收费
+        self.assertNotIn("f", c["pst-a"]); self.assertEqual(c["pst-a"]["ov"], 1)      # 改回待核实
+        self.assertEqual(c["st-way-2"]["f"], "free")                                   # 待核实 → 免费
+        self.assertNotIn("ov", c["st-way-3"])                                          # 无覆盖不动
+
     def test_export_places(self):
         import export_places
         ps = [{"id": "a", "fee": "paid", "confidence": "low"}, {"id": "b", "fee": "paid", "confidence": "high"}, {"id": "c", "fee": "paid", "confidence": "high"}]
