@@ -122,15 +122,17 @@ class T(unittest.TestCase):
 
     def test_feature_overrides(self):
         from overrides import apply_feature_overrides
-        cells = {"1_1": [{"id": "st-way-1", "f": "free"}, {"id": "pst-a", "f": "paid"}, {"id": "st-way-2"}, {"id": "st-way-3", "f": "paid"}]}
+        cells = {"1_1": [{"id": "st-way-1", "f": "free"}, {"id": "pst-a", "f": "paid"}, {"id": "st-way-2"}, {"id": "st-way-3", "f": "paid"}, {"id": "pl-9-0", "i": 1, "g": [[0, 0], [1, 1]]}]}
         ovs = [{"fid": "st-way-1", "fee": "paid", "status": "verified"}, {"fid": "pst-a", "fee": None, "status": "review"},
                {"fid": "st-way-2", "fee": "free", "status": "verified"}, {"fid": "nope", "fee": "free", "status": "verified"}]
-        self.assertEqual(apply_feature_overrides(cells, ovs), 3)
+        ovs.append({"fid": "pl-9-0", "fee": "free", "status": "verified"})
+        self.assertEqual(apply_feature_overrides(cells, ovs), 4)
         c = {f["id"]: f for f in cells["1_1"]}
         self.assertEqual((c["st-way-1"]["f"], c["st-way-1"]["ov"]), ("paid", 1))      # 免费 → 收费
         self.assertNotIn("f", c["pst-a"]); self.assertEqual(c["pst-a"]["ov"], 1)      # 改回待核实
         self.assertEqual(c["st-way-2"]["f"], "free")                                   # 待核实 → 免费
         self.assertNotIn("ov", c["st-way-3"])                                          # 无覆盖不动
+        self.assertEqual(c["pl-9-0"]["f"], "free"); self.assertNotIn("i", c["pl-9-0"])  # 推断层要素确认后不再是推断（否则前台仍画灰色推断线）
 
     def test_export_places(self):
         import export_places

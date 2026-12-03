@@ -169,7 +169,7 @@ jobs:
           for p in sorted(glob.glob("build/layers/street/*.json")):
               for f in json.load(open(p, encoding="utf-8")):
                   if f.get("ov"):
-                      n += 1; print("build/" + p.split("build/")[1], f["id"], "f=", f.get("f"), "a=", f.get("a"))
+                      n += 1; print("build/" + p.split("build/")[1], f["id"], "f=", f.get("f"), "i=", f.get("i"), "pt=", f.get("pt"), "a=", f.get("a"))
           print("构建产物中带 ov 标记的要素：", n)
           PY
 
