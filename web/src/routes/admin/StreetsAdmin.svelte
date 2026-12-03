@@ -21,11 +21,12 @@
 			const r = await fetch(url);
 			if (!r.ok) throw new Error(String(r.status));
 			segs = (await r.json()).items;
-			if (!segs.length) notice = '附近没有找到路段（只有已定位的路段能按位置找，可试试输入街名）';
+			if (!segs.length) notice = '地图已定位到这里，但附近没有可编辑的路段（私有规则库里没有该处的数据）。可试试按街名搜。';
 		} catch (e) { error = `加载失败（${(e as Error).message}）`; segs = []; }
 		busy = false;
 	}
-	const near = (lat: number, lon: number, label: string) => { last = () => show(`/api/admin/streets?lat=${lat}&lon=${lon}`, label); hints = []; notice = ''; return last(); };
+	let focus = $state<{ lat: number; lon: number; n: number } | null>(null);
+	const near = (lat: number, lon: number, label: string) => { focus = { lat, lon, n: (focus?.n ?? 0) + 1 }; last = () => show(`/api/admin/streets?lat=${lat}&lon=${lon}`, label); hints = []; notice = ''; return last(); };
 	function locate() {
 		if (!navigator.geolocation) { error = '浏览器不支持定位'; return; }
 		busy = true; error = '';
@@ -79,7 +80,7 @@
 	{#if busy}<p class="sub">加载中…</p>{/if}
 	{#if title}<p class="sub">{title}：{segs.length} 段</p>{/if}
 
-	<AdminMap {segs} {selected} onpick={pick} onarea={(lat, lon) => near(lat, lon, '地图上点选位置附近')} />
+	<AdminMap {segs} {selected} {focus} onpick={pick} onarea={(lat, lon) => near(lat, lon, '地图上点选位置附近')} />
 
 	{#each segs as s (s.id)}
 		{@const fee = s.o_fee ?? s.fee}
