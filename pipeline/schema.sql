@@ -51,6 +51,10 @@ CREATE TABLE IF NOT EXISTS segment_overrides (
   updated_by TEXT, updated_at TEXT,
   PRIMARY KEY (insee, street, side, from_street)
 );
+-- 后台对街段图层任意要素（按要素 id，如 st-way-123 / pst-ab12 / pl-5-0）的修改；构建时叠加到图层。status=review → 待核实（去掉收费信息）
+CREATE TABLE IF NOT EXISTS street_feature_overrides (
+  fid TEXT PRIMARY KEY, fee TEXT, status TEXT NOT NULL DEFAULT 'verified', updated_by TEXT, updated_at TEXT
+);
 CREATE TABLE IF NOT EXISTS admin_audit (
   id INTEGER PRIMARY KEY AUTOINCREMENT, admin TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, detail TEXT, at TEXT NOT NULL DEFAULT (datetime('now'))
 );

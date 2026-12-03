@@ -10,3 +10,19 @@ describe('viewFor', () => {
 	});
 	it('只有路段无焦点', () => expect(viewFor([[2.3, 48.8]], null)).toEqual({ bounds: [[2.3, 48.8], [2.3, 48.8]] }));
 });
+
+import { effectiveFee, feeColor } from './mapView';
+describe('effectiveFee', () => {
+	it('无修改按原数据；缺失 = 待核实；推断层 = 待核实', () => {
+		expect(effectiveFee({ f: 'paid' })).toBe('paid');
+		expect(effectiveFee({ f: 'free' })).toBe('free');
+		expect(effectiveFee({})).toBe('unknown');
+		expect(effectiveFee({ f: 'free', i: 1 })).toBe('unknown');
+	});
+	it('后台修改优先：待核实→免费、收费→待核实', () => {
+		expect(effectiveFee({}, { fee: 'free', status: 'verified' })).toBe('free');
+		expect(effectiveFee({ f: 'paid' }, { fee: null, status: 'review' })).toBe('unknown');
+		expect(effectiveFee({ f: 'free' }, { fee: 'paid', status: 'verified' })).toBe('paid');
+	});
+	it('颜色与前台一致', () => expect([feeColor('free'), feeColor('paid'), feeColor('unknown')]).toEqual(['#16a34a', '#ea580c', '#6b7280']));
+});

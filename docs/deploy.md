@@ -66,7 +66,8 @@
 2. GitHub 仓库 Secrets 填：`ADMIN_GITHUB_CLIENT_ID`、`ADMIN_GITHUB_CLIENT_SECRET`、`SESSION_SECRET`（`openssl rand -base64 48`）、`ADMIN_GITHUB_IDS`（`<GitHub 数字id>:admin-1`，逗号分隔，最多 2 个；数字 id 用 `curl -s https://api.github.com/users/<login>`，并确认账号已开 2FA）。重新运行部署工作流同步到 Pages。
 3. 访问 `/admin`：未登录会跳转 `/api/admin/login` → GitHub 授权 → 回到 `/admin`；会话 12 小时（HMAC 自签 Cookie），每次请求重查白名单，移出名单即失效；轮换 `SESSION_SECRET` 可让所有人登出。
 4. 任一项缺失或 `ADMIN_GITHUB_IDS` 格式有误，所有 `/api/admin/*` 返回 503；写操作还要求同源 Origin。
-5. 后台只改反馈状态（new/accepted/rejected）；采纳后的数据改动仍由人工写入 CSV/places.json。
+5. 路段管理：地图与前台同一套路边停车图层（≥14 级显示，绿免费/橙收费/灰待核实）；点路段可标收费/免费/待核实/撤销，写入私有库 `street_feature_overrides`（按要素 id），构建时由 `pipeline/export_layers.py` 叠加，保存后自动触发部署。
+6. 后台只改反馈状态（new/accepted/rejected）；采纳后的数据改动仍由人工写入 CSV/places.json。
 
 ## Cloudflare Web Analytics（可选）
 Cloudflare → Web Analytics 新建站点，把 token 设为构建变量 `VITE_CF_ANALYTICS_TOKEN`；不设置则不加载任何统计脚本。法律页已说明"如启用，仅用无 Cookie 的聚合统计"。

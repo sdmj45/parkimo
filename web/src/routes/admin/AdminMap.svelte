@@ -4,59 +4,61 @@
 	import mapCss from 'maplibre-gl/dist/maplibre-gl.css?url';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 	maplibregl.setWorkerUrl(workerUrl);
-	import type { Feature, FeatureCollection, Geometry } from 'geojson';
-	import { viewFor, type Focus } from './mapView';
+	import type { Feature, FeatureCollection } from 'geojson';
+	import { viewFor, effectiveFee, feeColor, type Focus, type FeatureOverride } from './mapView';
+	import { cellsFor, loadCell, FOCUS_COLOR, type LayerFeature } from '$lib/layers';
 	import { BASEMAP_STYLE_URL, MAP_CENTER } from '$lib/config';
 
-	export type MapSeg = { id: number; fee: string; status: string; o_fee: string | null; o_status: string | null; o_parking: string | null; geom: string | null; lat: number | null; lon: number | null };
-	let { segs, selected, focus = null, onpick, onarea }: { segs: MapSeg[]; selected: number | null; focus?: Focus | null; onpick: (id: number) => void; onarea: (lat: number, lon: number) => void } = $props();
+	let { focus = null, overrides, selectedId, onpick, onarea }: { focus?: Focus | null; overrides: Record<string, FeatureOverride>; selectedId: string | null; onpick: (f: LayerFeature) => void; onarea: (lat: number, lon: number) => void } = $props();
 
+	const MIN_ZOOM = 14;
 	let el: HTMLDivElement;
 	let map: maplibregl.Map | undefined;
 	let ready = false;
 	let marker: maplibregl.Marker | undefined;
+	let zoom = $state(12);
+	let loading = $state(false);
+	const feats = new Map<string, LayerFeature>(); // 与前台同一套街段图层（/layers/street/*.json）
 
-	function color(s: MapSeg) {
-		if ((s.o_status ?? s.status) === 'review' || s.o_parking === 'no') return '#9ca3af';
-		return (s.o_fee ?? s.fee) === 'paid' ? '#d97706' : '#16a34a';
-	}
 	function data(): FeatureCollection {
-		const features = segs.flatMap((s): Feature[] => {
-			const props = { id: s.id, c: color(s), sel: s.id === selected ? 1 : 0 };
-			let line: number[][] | null = null;
-			try { line = s.geom ? JSON.parse(s.geom) : null; } catch { line = null; }
-			if (line && line.length > 1) return [{ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: line } }];
-			if (s.lat != null && s.lon != null) return [{ type: 'Feature', properties: props, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } }];
-			return [];
-		});
+		const features: Feature[] = [];
+		for (const f of feats.values()) {
+			const c = feeColor(effectiveFee(f, overrides[f.id]));
+			const props = { id: f.id, c, sel: f.id === selectedId ? 1 : 0 };
+			const g = f.g as number[][] | undefined, pg = f.pg as number[][] | undefined;
+			if (Array.isArray(g) && g.length > 1) features.push({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: g } });
+			else if (Array.isArray(pg) && pg.length > 2) features.push({ type: 'Feature', properties: props, geometry: { type: 'Polygon', coordinates: [[...pg, pg[0]]] } });
+			else features.push({ type: 'Feature', properties: props, geometry: { type: 'Point', coordinates: [f.x, f.y] } });
+		}
 		return { type: 'FeatureCollection', features };
 	}
-	function fit() {
-		if (!map) return;
-		const pts: [number, number][] = [];
-		for (const f of data().features) {
-			const g = f.geometry as Geometry;
-			const cs = (g.type === 'LineString' ? g.coordinates : g.type === 'Point' ? [g.coordinates] : []) as [number, number][];
-			pts.push(...cs);
-		}
-		const v = viewFor(pts, focus);
-		if (!v) return;
-		if ('bounds' in v) map.fitBounds(v.bounds, { padding: 60, maxZoom: 18, duration: 400 });
-		else map.flyTo({ center: v.center, zoom: v.zoom, duration: 500 });
-	}
-	let lastKey = '';
-	$effect(() => {
-		const d = data();
-		(void selected);
-		const f = focus;
+	const refresh = () => ready && (map!.getSource('streets') as maplibregl.GeoJSONSource).setData(data());
+
+	async function loadView() {
 		if (!map || !ready) return;
-		(map.getSource('segs') as maplibregl.GeoJSONSource).setData(d);
-		const key = `${f?.n ?? 0}|${segs.map((x) => x.id).join(',')}`;
-		if (key !== lastKey) {
-			lastKey = key;
-			if (f) { marker?.remove(); marker = new maplibregl.Marker({ color: '#1d4ed8' }).setLngLat([f.lon, f.lat]).addTo(map); }
-			fit();
-		}
+		zoom = map.getZoom();
+		if (zoom < MIN_ZOOM) return;
+		const b = map.getBounds();
+		loading = true;
+		try {
+			const keys = (await cellsFor('street', [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()])).slice(0, 24);
+			for (const fs of await Promise.all(keys.map((k) => loadCell('street', k)))) for (const f of fs) feats.set(f.id, f);
+			refresh();
+		} finally { loading = false; }
+	}
+
+	let lastFocus = -1;
+	$effect(() => {
+		(void overrides); (void selectedId);
+		refresh();
+	});
+	$effect(() => {
+		const f = focus;
+		if (!f || !map || f.n === lastFocus) return;
+		lastFocus = f.n;
+		marker?.remove(); marker = new maplibregl.Marker({ color: '#1d4ed8' }).setLngLat([f.lon, f.lat]).addTo(map);
+		const v = viewFor([], f);
+		if (v && 'center' in v) map.flyTo({ center: v.center, zoom: 17, duration: 500 });
 	});
 
 	onMount(() => {
@@ -64,22 +66,26 @@
 		map = new maplibregl.Map({ container: el, center: MAP_CENTER, zoom: 12, style: BASEMAP_STYLE_URL });
 		map.addControl(new maplibregl.NavigationControl(), 'top-right');
 		map.on('load', () => {
-			map!.addSource('segs', { type: 'geojson', data: data() });
-			map!.addLayer({ id: 'seg-hit', type: 'line', source: 'segs', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-width': 26, 'line-opacity': 0.01, 'line-color': '#000' } });
-			map!.addLayer({ id: 'seg-line', type: 'line', source: 'segs', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['case', ['==', ['get', 'sel'], 1], 9, 5], 'line-opacity': 0.9 } });
-			map!.addLayer({ id: 'seg-pt', type: 'circle', source: 'segs', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-color': ['get', 'c'], 'circle-radius': ['case', ['==', ['get', 'sel'], 1], 11, 7], 'circle-stroke-width': 2, 'circle-stroke-color': '#fff' } });
+			const m = map!;
+			m.addSource('streets', { type: 'geojson', data: data() });
+			const sel = ['==', ['get', 'sel'], 1] as maplibregl.ExpressionSpecification;
+			m.addLayer({ id: 'st-poly', type: 'fill', source: 'streets', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': ['get', 'c'], 'fill-opacity': 0.4 } });
+			m.addLayer({ id: 'st-poly-line', type: 'line', source: 'streets', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'line-color': (['case', sel, FOCUS_COLOR, ['get', 'c']] as maplibregl.ExpressionSpecification), 'line-width': (['case', sel, 4, 2] as maplibregl.ExpressionSpecification) } });
+			m.addLayer({ id: 'st-line-hit', type: 'line', source: 'streets', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-width': 26, 'line-opacity': 0.01, 'line-color': '#000' } });
+			m.addLayer({ id: 'st-line', type: 'line', source: 'streets', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round' }, paint: { 'line-color': (['case', sel, FOCUS_COLOR, ['get', 'c']] as maplibregl.ExpressionSpecification), 'line-width': (['case', sel, 9, 5] as maplibregl.ExpressionSpecification), 'line-opacity': 0.9 } });
+			m.addLayer({ id: 'st-pt', type: 'circle', source: 'streets', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-color': ['get', 'c'], 'circle-radius': (['case', sel, 11, 7] as maplibregl.ExpressionSpecification), 'circle-stroke-width': 2, 'circle-stroke-color': (['case', sel, FOCUS_COLOR, '#fff'] as maplibregl.ExpressionSpecification) } });
 			ready = true;
-			(map!.getSource('segs') as maplibregl.GeoJSONSource).setData(data());
-			fit();
+			loadView();
 		});
+		map.on('moveend', loadView);
 		map.on('click', (e) => {
-			const hit = map!.queryRenderedFeatures(e.point, { layers: ['seg-hit', 'seg-line', 'seg-pt'] })[0];
-			if (hit) { onpick(Number(hit.properties?.id)); return; }
-			marker?.remove();
-			marker = new maplibregl.Marker({ color: '#1d4ed8' }).setLngLat(e.lngLat).addTo(map!);
+			const hit = map!.queryRenderedFeatures(e.point, { layers: ['st-line-hit', 'st-line', 'st-pt', 'st-poly'] })[0];
+			const f = hit ? feats.get(String(hit.properties?.id)) : undefined;
+			if (f) { onpick(f); return; }
+			marker?.remove(); marker = new maplibregl.Marker({ color: '#1d4ed8' }).setLngLat(e.lngLat).addTo(map!);
 			onarea(e.lngLat.lat, e.lngLat.lng);
 		});
-		for (const id of ['seg-hit', 'seg-pt']) {
+		for (const id of ['st-line-hit', 'st-pt', 'st-poly']) {
 			map.on('mouseenter', id, () => (map!.getCanvas().style.cursor = 'pointer'));
 			map.on('mouseleave', id, () => (map!.getCanvas().style.cursor = ''));
 		}
@@ -88,9 +94,12 @@
 </script>
 
 <div class="map" bind:this={el}></div>
-<p class="legend"><i style="background:#d97706"></i>收费 <i style="background:#16a34a"></i>免费 <i style="background:#9ca3af"></i>待核实/无停车位 · 点路段选中并修改；点空白处查看该处附近路段</p>
+<p class="legend">
+	<i style="background:#ea580c"></i>收费 <i style="background:#16a34a"></i>免费 <i style="background:#6b7280"></i>待核实 · 与前台同一套路边停车图层
+	{#if zoom < MIN_ZOOM}<b>· 放大到 14 级以上才显示路边停车</b>{:else if loading}· 加载中…{/if}
+</p>
 
 <style>
-	.map { height: min(55vh, 460px); border-radius: 0.5rem; border: 1px solid #e5e7eb; margin: 0.5rem 0; }
-	.legend { font-size: 0.8rem; color: #6b7280; margin: 0; } i { display: inline-block; width: 1.4rem; height: 0.4rem; border-radius: 2px; margin: 0 0.2rem 0 0.6rem; vertical-align: middle; }
+	.map { height: min(60vh, 520px); border-radius: 0.5rem; border: 1px solid #e5e7eb; margin: 0.5rem 0; }
+	.legend { font-size: 0.8rem; color: #6b7280; margin: 0; } i { display: inline-block; width: 1.4rem; height: 0.4rem; border-radius: 2px; margin: 0 0.2rem 0 0.6rem; vertical-align: middle; } b { color: #b45309; }
 </style>

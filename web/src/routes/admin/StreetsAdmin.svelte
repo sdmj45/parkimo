@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import AdminMap from './AdminMap.svelte';
+	import type { LayerFeature } from '$lib/layers';
+	import type { FeatureOverride } from './mapView';
+	import { effectiveFee } from './mapView';
 	type Commune = { insee: string; name: string; status: string; segments: number; review: number };
 	type Seg = { id: number; insee?: string; commune?: string | null; street: string; side: string; from_street: string | null; to_street: string | null; fee: string; zone: string | null; text_fr: string | null; source_url: string | null; status: string; agreement: string; o_fee: string | null; o_parking: string | null; o_source: string | null; o_status: string | null; o_by: string | null; geom: string | null; lat: number | null; lon: number | null };
 	type Hint = { label: string; lat: number; lon: number };
@@ -10,8 +13,24 @@
 	let hints = $state<Hint[]>([]);
 	let error = $state(''), notice = $state(''), busy = $state(false), title = $state('');
 	let last = $state<() => Promise<void>>(async () => {});
-	let selected = $state<number | null>(null);
-	async function pick(id: number) { selected = id; await tick(); document.getElementById(`seg-${id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+	// ---- 街段图层要素（与前台同一套）：点选后改 收费 / 免费 / 待核实 ----
+	let ov = $state<Record<string, FeatureOverride>>({});
+	let pickedF = $state<LayerFeature | null>(null);
+	const pick = (f: LayerFeature) => { pickedF = f; notice = ''; };
+	async function loadOverrides() {
+		const r = await fetch('/api/admin/features');
+		if (r.ok) ov = Object.fromEntries(((await r.json()).items as { fid: string; fee: string | null; status: string }[]).map((o) => [o.fid, { fee: o.fee, status: o.status }]));
+	}
+	async function setFeature(id: string, body: { fee?: 'paid' | 'free'; status?: 'review'; revert?: true }) {
+		const r = await fetch('/api/admin/features', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, ...body }) });
+		if (!r.ok) { error = `保存失败（${r.status}）`; return; }
+		error = '';
+		const next = { ...ov };
+		if (body.revert) delete next[id]; else next[id] = body.status === 'review' ? { fee: null, status: 'review' } : { fee: body.fee ?? null, status: 'verified' };
+		ov = next;
+		notice = '已保存，地图已更新；前台约几分钟后部署生效（已自动触发）';
+	}
+	const feeLabel = { paid: '收费', free: '免费', unknown: '待核实' };
 	let urls = $state<Record<number, string>>({});
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -63,7 +82,7 @@
 		last = loadSegs;
 		await show(`/api/admin/streets?insee=${insee}&status=${filter}&q=${encodeURIComponent(q)}`, '');
 	}
-	onMount(loadCommunes);
+	onMount(() => { loadCommunes(); loadOverrides(); });
 </script>
 
 <section>
@@ -80,11 +99,28 @@
 	{#if busy}<p class="sub">加载中…</p>{/if}
 	{#if title}<p class="sub">{title}：{segs.length} 段</p>{/if}
 
-	<AdminMap {segs} {selected} {focus} onpick={pick} onarea={(lat, lon) => near(lat, lon, '地图上点选位置附近')} />
+	<AdminMap {focus} overrides={ov} selectedId={pickedF?.id ?? null} onpick={pick} onarea={(lat, lon) => near(lat, lon, '地图上点选位置附近')} />
+
+	{#if pickedF}
+		{@const cur = effectiveFee(pickedF, ov[pickedF.id])}
+		<div class="card sel">
+			<div><strong>{pickedF.a ?? '（无街名）'}</strong>{pickedF.s ? ` · ${pickedF.s}` : ''}{pickedF.p ? ` · ${pickedF.p}` : ''}</div>
+			<div class="sub">当前：<b class={cur === 'paid' ? 'paid' : cur === 'free' ? 'free' : ''}>{feeLabel[cur]}</b>{ov[pickedF.id] ? ' · 已被后台修改' : ''}{pickedF.e ? ` · 来源：${pickedF.e}` : ''}{pickedF.d ? ` · ${pickedF.d}` : ''}</div>
+			{#if pickedF.t}<div class="sub">{pickedF.t}</div>{/if}
+			<div class="act">
+				<button class="main" disabled={cur === 'paid'} onclick={() => setFeature(pickedF!.id, { fee: 'paid' })}>收费</button>
+				<button class="main" disabled={cur === 'free'} onclick={() => setFeature(pickedF!.id, { fee: 'free' })}>免费</button>
+				<button disabled={cur === 'unknown'} onclick={() => setFeature(pickedF!.id, { status: 'review' })}>待核实</button>
+				<button disabled={!ov[pickedF.id]} onclick={() => setFeature(pickedF!.id, { revert: true })}>撤销</button>
+			</div>
+		</div>
+	{:else}
+		<p class="sub">在地图上点一段路边停车（放大到 14 级以上显示），即可标收费 / 免费 / 待核实。</p>
+	{/if}
 
 	{#each segs as s (s.id)}
 		{@const fee = s.o_fee ?? s.fee}
-		<div class="card" class:sel={selected === s.id} id="seg-{s.id}">
+		<div class="card">
 			<div><strong>{s.street}</strong>{s.commune ? ` · ${s.commune}` : ''} · {s.side}{s.from_street ? ` · ${s.from_street} → ${s.to_street ?? ''}` : ''}</div>
 			<div class="sub">当前：<b class={fee === 'paid' ? 'paid' : 'free'}>{fee === 'paid' ? '收费' : '免费'}</b> · {s.o_status ?? s.status}{s.o_parking ? ` · 停车位：${s.o_parking}` : ''}{s.o_by ? ` · 已被 ${s.o_by} 修改` : ''}</div>
 			{#if s.text_fr}<div class="sub">{s.text_fr}</div>{/if}

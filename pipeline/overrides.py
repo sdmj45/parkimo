@@ -21,3 +21,22 @@ def apply_overrides(rows, overrides):
         r["agreement"] = "admin"
         out.append(r)
     return out
+
+
+def apply_feature_overrides(cells, ovs):
+    """把后台对任意街段图层要素（按要素 id）的修改叠加到图层格子上（就地修改）。
+    status='review' → 去掉收费信息（前台显示为灰色"待核实"）；否则 fee 为 paid/free 时改写。被改的要素加 ov=1。返回改动数。"""
+    m = {o["fid"]: o for o in ovs}
+    n = 0
+    for fs in cells.values():
+        for f in fs:
+            o = m.get(f.get("id"))
+            if not o: continue
+            if o.get("status") == "review":
+                f.pop("f", None)
+            elif o.get("fee") in ("paid", "free"):
+                f["f"] = o["fee"]
+            else:
+                continue
+            f["ov"] = 1; n += 1
+    return n
