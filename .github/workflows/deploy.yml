@@ -157,6 +157,22 @@ jobs:
           npm ci
           npm run build
 
+      - name: Verify layers in build output (admin overrides)
+        # 诊断：构建产物里带 ov 标记的街段要素（后台修改叠加结果）。失败不阻断部署。
+        if: steps.gate.outputs.ready == 'true'
+        continue-on-error: true
+        working-directory: web
+        run: |
+          python3 -I - <<'PY'
+          import glob, json
+          n = 0
+          for p in sorted(glob.glob("build/layers/street/*.json")):
+              for f in json.load(open(p, encoding="utf-8")):
+                  if f.get("ov"):
+                      n += 1; print("build/" + p.split("build/")[1], f["id"], "f=", f.get("f"), "a=", f.get("a"))
+          print("构建产物中带 ov 标记的要素：", n)
+          PY
+
       - name: Set runtime secrets (only those configured)
         if: steps.gate.outputs.ready == 'true'
         working-directory: web

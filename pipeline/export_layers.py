@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import cf
-from overrides import apply_overrides, apply_feature_overrides
+from overrides import apply_overrides, apply_feature_overrides, trace_feature_overrides, pop_trace
 OUT = os.path.join(ROOT, "web/static/layers")
 CELL = 0.05
 SELF = ("pipeline", "antony")  # 本脚本写入的来源；antony 旧记录由迁移后的 D1 数据取代
@@ -68,7 +68,9 @@ def main():
     for fn in os.listdir(d):
         if fn.endswith(".json"): cells[fn[:-5]] = [f for f in json.load(open(os.path.join(d, fn), encoding="utf-8")) if not rows or f.get("o") not in SELF]
     for f in fs: cells[f"{math.floor(f['x'] / CELL)}_{math.floor(f['y'] / CELL)}"].append(f)
-    if fovs: print(f"后台街段修改：{apply_feature_overrides(cells, fovs)} 条已叠加（共 {len(fovs)} 条记录）")
+    if fovs:
+        print(f"后台街段修改：{apply_feature_overrides(cells, fovs)} 条已叠加（共 {len(fovs)} 条记录）")
+        print("\n".join(trace_feature_overrides(cells, fovs))); pop_trace(cells)
     total = 0
     for c, l in cells.items():
         p = os.path.join(d, c + ".json")
