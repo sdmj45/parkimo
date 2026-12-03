@@ -71,7 +71,7 @@ jobs:
         env:
           FEATURES_VAR: ${{ vars.FEATURES }}
           SITE_URL_VAR: ${{ vars.SITE_URL }}
-          GITHUB_REPO_VAR: ${{ vars.DISPATCH_REPO }}
+          GITHUB_REPO_VAR: ${{ vars.DISPATCH_REPO || github.repository }}
           R2_NAME: parking-photos
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

@@ -93,7 +93,7 @@ Cloudflare → Web Analytics 新建站点，把 token 设为构建变量 `VITE_C
 
 需要在 GitHub 仓库的 Actions 设置里配置：
 - Secret `DISPATCH_TOKEN`：细粒度令牌，仅限本仓库，权限 Contents 读写（用于触发工作流；部署时写入 Pages 的 `GITHUB_TOKEN`）。
-- Variable `DISPATCH_REPO`：`sdmj45/parking`（部署时写入 Pages 的 `GITHUB_REPO`）。
+- Variable `DISPATCH_REPO`（可选）：默认就是本仓库（`github.repository`），部署时写入 Pages 的 `GITHUB_REPO`；只有要触发别的仓库时才需要设。
 未配置时只更新状态，不开 PR。注意：工作流用默认令牌开的 PR 不会自动跑 CI，合并前请手动触发一次。
 
 
