@@ -10,7 +10,7 @@
 	}
 	async function post(body: unknown) {
 		const r = await fetch('/api/admin/places', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-		if (!r.ok) error = `操作失败（${r.status}）`; else { error = ''; await load(); }
+		if (!r.ok) error = `操作失败（${r.status}）`; else { error = ''; window.dispatchEvent(new Event('admin-saved')); await load(); }
 	}
 	onMount(load);
 </script>

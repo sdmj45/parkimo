@@ -4,7 +4,6 @@
 // POST /api/admin/places {place_id, field, revert:true}   撤销（含撤销自动采纳）
 import type { AdminEnv } from './_middleware';
 import { cleanVote } from '../../_lib/autoconfirm';
-import { dispatchDeploy, type DispatchEnv } from '../../_lib/correction';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
@@ -13,7 +12,7 @@ export const onRequestGet = async ({ env }: { env: AdminEnv }) => {
 	return json({ items: r.results });
 };
 
-export const onRequestPost = async ({ request, env, data }: { request: Request; env: AdminEnv & DispatchEnv; data: Record<string, unknown> }) => {
+export const onRequestPost = async ({ request, env, data }: { request: Request; env: AdminEnv; data: Record<string, unknown> }) => {
 	let b: Record<string, unknown>;
 	try { b = await request.json(); } catch { return json({ error: 'bad_json' }, 400); }
 	const place_id = String(b.place_id ?? '').slice(0, 100);
@@ -29,5 +28,5 @@ export const onRequestPost = async ({ request, env, data }: { request: Request; 
 		await env.DB.prepare("INSERT INTO place_overrides (place_id, field, value, source) VALUES (?, ?, ?, ?) ON CONFLICT(place_id, field) DO UPDATE SET value = excluded.value, source = excluded.source, updated_at = datetime('now')").bind(place_id, v.field, v.value, `admin:${admin}`).run();
 		await env.DB.prepare("INSERT INTO admin_audit (admin, action, target, detail) VALUES (?, 'place_set', ?, ?)").bind(admin, `${place_id}:${v.field}`, v.value).run();
 	}
-	return json({ ok: true, deploy: await dispatchDeploy(env) });
+	return json({ ok: true }); // 不自动部署：改完在后台点「发布」才生效
 };

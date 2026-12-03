@@ -5,7 +5,6 @@
 // POST /api/admin/features {id, revert:true}       撤销
 // 构建时 pipeline/export_layers.py 叠加到图层；保存后自动触发部署。
 import type { AdminEnv } from './_middleware';
-import { dispatchDeploy, type DispatchEnv } from '../../_lib/correction';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 export const FID = /^(st|pst|zn|in|pl)-[\w.-]{1,60}$/;
@@ -29,7 +28,7 @@ export const onRequestGet = async ({ env }: { env: AdminEnv }) => {
 	return json({ items: r.results });
 };
 
-export const onRequestPost = async ({ request, env, data }: { request: Request; env: AdminEnv & DispatchEnv; data: Record<string, unknown> }) => {
+export const onRequestPost = async ({ request, env, data }: { request: Request; env: AdminEnv; data: Record<string, unknown> }) => {
 	if (!env.RULES) return json({ error: 'not_configured' }, 503);
 	let b: Record<string, unknown>;
 	try { b = await request.json(); } catch { return json({ error: 'bad_json' }, 400); }
@@ -45,5 +44,5 @@ export const onRequestPost = async ({ request, env, data }: { request: Request; 
 		await env.RULES.prepare("INSERT INTO street_feature_overrides (fid, fee, status, updated_by, updated_at) VALUES (?, ?, ?, ?, datetime('now')) ON CONFLICT(fid) DO UPDATE SET fee = excluded.fee, status = excluded.status, updated_by = excluded.updated_by, updated_at = excluded.updated_at").bind(p.id, p.fee, p.status, admin).run();
 		await env.RULES.prepare("INSERT INTO admin_audit (admin, action, target, detail) VALUES (?, 'feature_edit', ?, ?)").bind(admin, p.id, JSON.stringify({ fee: p.fee, status: p.status })).run();
 	}
-	return json({ ok: true, deploy: await dispatchDeploy(env) });
+	return json({ ok: true }); // 不自动部署：改完在后台点「发布」才生效
 };

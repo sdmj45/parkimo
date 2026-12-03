@@ -4,6 +4,7 @@
 	import PhotosAdmin from './PhotosAdmin.svelte';
 	import StreetsAdmin from './StreetsAdmin.svelte';
 	import PlacesAdmin from './PlacesAdmin.svelte';
+	import PublishBar from './PublishBar.svelte';
 	type Item = { id: number; place_id: string; kind: string; message: string; contact: string | null; lang: string | null; status: string; created_at: string; field: string | null; value: string | null; auto: number };
 	let status = $state('new');
 	let items = $state<Item[]>([]);
@@ -43,6 +44,7 @@
 <svelte:head><title>Admin</title><meta name="robots" content="noindex,nofollow" /></svelte:head>
 
 <article>
+	<PublishBar />
 	<h1>纠错反馈审核</h1>
 	<div class="tabs">
 		{#each ['new', 'accepted', 'rejected'] as s}
