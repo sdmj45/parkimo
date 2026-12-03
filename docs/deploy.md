@@ -22,7 +22,7 @@
 
 ### 仍需手动配置（令牌不含这些权限）
 - **Turnstile**：Cloudflare → Turnstile 新建站点，Site key 填到变量 `TURNSTILE_SITEKEY`，Secret key 填到 Secret `TURNSTILE_SECRET`，再重新运行部署。
-- **Access（管理后台）**：见下文"管理后台"一节，在 Zero Trust 里新建应用后，把 Team domain、AUD、管理员邮箱填到上面的 Secret。
+- **Access（管理后台）**：已不再使用，管理后台改为 GitHub 登录，见下文"管理后台"一节。
 - **自定义域名**：Pages → Custom domains，域名定下来后再做。
 
 > 首次部署后，Pages 项目的 D1 绑定（`DB`）由工作流通过运行时生成的 `wrangler.toml` 随部署一起提交，无需在控制台手动绑定。
@@ -61,11 +61,11 @@
 - `VITE_CONTACT_EMAIL`：法律页显示的联系邮箱，未设置则不显示。
 - sitemap：`/sitemap.xml`，robots：`/robots.txt`（构建时生成）。
 
-## 管理后台（/admin，最多 2 位管理员）
-1. Cloudflare Zero Trust → Access → Applications → 新建 Self-hosted 应用，保护路径 `/admin*` 和 `/api/admin/*`；策略只允许两位管理员邮箱。
-2. 记下应用的 **AUD tag** 与 Team domain（`xxx.cloudflareaccess.com`）。
-3. Pages 项目环境变量：`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD`、`ADMIN_EMAILS`（逗号分隔，最多取前 2 个）。
-4. 函数会校验 Access 签发的 JWT（签名、aud、iss、过期、邮箱）；任一变量缺失一律 503。
+## 管理后台（/admin，最多 2 位管理员；GitHub 登录，同 WC Near）
+1. GitHub → Settings → Developer settings → OAuth Apps → New：Homepage 填站点地址，Callback 填 `https://<站点域名>/api/admin/callback`（与访客登录的 OAuth App 分开建）。
+2. GitHub 仓库 Secrets 填：`ADMIN_GITHUB_CLIENT_ID`、`ADMIN_GITHUB_CLIENT_SECRET`、`SESSION_SECRET`（`openssl rand -base64 48`）、`ADMIN_GITHUB_IDS`（`<GitHub 数字id>:admin-1`，逗号分隔，最多 2 个；数字 id 用 `curl -s https://api.github.com/users/<login>`，并确认账号已开 2FA）。重新运行部署工作流同步到 Pages。
+3. 访问 `/admin`：未登录会跳转 `/api/admin/login` → GitHub 授权 → 回到 `/admin`；会话 12 小时（HMAC 自签 Cookie），每次请求重查白名单，移出名单即失效；轮换 `SESSION_SECRET` 可让所有人登出。
+4. 任一项缺失或 `ADMIN_GITHUB_IDS` 格式有误，所有 `/api/admin/*` 返回 503；写操作还要求同源 Origin。
 5. 后台只改反馈状态（new/accepted/rejected）；采纳后的数据改动仍由人工写入 CSV/places.json。
 
 ## Cloudflare Web Analytics（可选）
