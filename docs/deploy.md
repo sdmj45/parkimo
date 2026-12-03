@@ -67,7 +67,7 @@
 3. 访问 `/admin`：未登录会跳转 `/api/admin/login` → GitHub 授权 → 回到 `/admin`；会话 12 小时（HMAC 自签 Cookie），每次请求重查白名单，移出名单即失效；轮换 `SESSION_SECRET` 可让所有人登出。
 4. 任一项缺失或 `ADMIN_GITHUB_IDS` 格式有误，所有 `/api/admin/*` 返回 503；写操作还要求同源 Origin。
 5. 路段管理：地图与前台同一套路边停车图层（≥14 级显示，绿免费/橙收费/灰待核实）；点路段可标收费/免费/待核实/撤销，写入私有库 `street_feature_overrides`（按要素 id），构建时由 `pipeline/export_layers.py` 叠加，保存只入库、不自动部署：页面顶部 sticky 的「发布」按钮显示未发布修改条数，点击才触发部署（`POST /api/admin/publish`，需 Secret `DISPATCH_TOKEN` + 变量 `DISPATCH_REPO`；令牌为仅限本仓库的细粒度个人令牌，Contents 与 Actions 设为 Read and write）。
-- 路段反馈：前台点路段后可「报告」（说明可不填，选收费/免费即可），请求带路段坐标（`feedback.lat/lon`，迁移 0005）。后台反馈卡片有「在地图上定位该路段」按钮（高亮并选中该路段）。管理员「采纳」直接写入 `street_feature_overrides` 并计入「发布」条数；≥3 个不同用户（按 IP 哈希去重）一致、无冲突且管理员未处理时自动采纳（作者 `auto`），同样进待发布，不自动部署。
+- 路段反馈：前台点路段后可「报告」（说明可不填，选收费/免费即可），请求带路段坐标（`feedback.lat/lon`，迁移 0005）。后台反馈卡片有「在地图上定位该路段」按钮（高亮并选中该路段）。管理员「采纳」直接写入 `street_feature_overrides` 并计入「发布」条数；≥3 个不同用户（按 IP 哈希去重）一致、无冲突且管理员未处理时自动采纳（作者 `auto`），自动采纳后会自动触发一次部署（10 分钟内最多一次，`admin_state.auto_deploy_at` 节流；被节流的修改仍计入待发布，由下次自动部署或手动「发布」带上；未配置 DISPATCH_TOKEN 则不部署）。管理员手动采纳仍需点「发布」。
 6. 后台只改反馈状态（new/accepted/rejected）；采纳后的数据改动仍由人工写入 CSV/places.json。
 
 ## Cloudflare Web Analytics（可选）

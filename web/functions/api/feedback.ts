@@ -2,6 +2,7 @@
 // 需要绑定：D1 数据库 DB；环境变量（Secret）TURNSTILE_SECRET。未配置时一律拒绝，不接收未经人机验证的内容。
 import { cleanVote, decide, submitterHash } from '../_lib/autoconfirm';
 import { FID, setFeatureOverride, type RulesDb } from '../_lib/featureOverride';
+import { autoDeploy } from '../_lib/autoDeploy';
 import type { DispatchEnv } from '../_lib/correction';
 
 interface Env extends DispatchEnv {
@@ -62,12 +63,14 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
 					await setFeatureOverride(env.RULES, { id: place_id, fee: d.value, status: 'verified' }, 'auto');
 					await env.DB.prepare("UPDATE feedback SET status = 'accepted', auto = 1 WHERE place_id = ? AND field = ? AND status = 'new'").bind(place_id, vote.field).run();
 					auto = true;
+					await autoDeploy(env).catch(() => {});
 				}
 			} else if (d.action === 'adopt') {
 				await env.DB.prepare("INSERT INTO place_overrides (place_id, field, value, source) VALUES (?, ?, ?, 'auto') ON CONFLICT(place_id, field) DO UPDATE SET value = excluded.value, source = 'auto', updated_at = datetime('now')").bind(place_id, vote.field, d.value).run();
 				await env.DB.prepare("UPDATE feedback SET status = 'accepted', auto = 1 WHERE place_id = ? AND field = ? AND status = 'new'").bind(place_id, vote.field).run();
 				await env.DB.prepare("INSERT INTO admin_audit (admin, action, target, detail) VALUES ('auto', 'auto_adopt', ?, ?)").bind(`${place_id}:${vote.field}`, d.value).run();
-				auto = true; // 只入库，不自动部署：算进后台「未发布」条数，点发布才生效
+				auto = true;
+				await autoDeploy(env).catch(() => {}); // 节流自动部署；失败/被节流时仍留在「未发布」条数
 			}
 		} catch { /* 留在人工队列 */ }
 	}
