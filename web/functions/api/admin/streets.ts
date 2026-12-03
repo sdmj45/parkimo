@@ -26,7 +26,7 @@ export function cleanSegmentPatch(b: Record<string, unknown>): Record<string, st
 	return Object.keys(out).length ? out : null;
 }
 
-const SEG_SELECT = `SELECT s.id AS id, s.insee AS insee, (SELECT name FROM communes WHERE insee = s.insee) AS commune, s.street AS street, s.side AS side, s.from_street AS from_street, s.to_street AS to_street, s.fee AS fee, s.zone AS zone, s.max_minutes AS max_minutes, s.price_note AS price_note, s.text_fr AS text_fr, s.source_url AS source_url, s.status AS status, s.agreement AS agreement,
+const SEG_SELECT = `SELECT s.id AS id, s.insee AS insee, (SELECT name FROM communes WHERE insee = s.insee) AS commune, s.street AS street, s.side AS side, s.from_street AS from_street, s.to_street AS to_street, s.fee AS fee, s.zone AS zone, s.max_minutes AS max_minutes, s.price_note AS price_note, s.text_fr AS text_fr, s.source_url AS source_url, s.status AS status, s.agreement AS agreement, s.geom AS geom, s.lat AS lat, s.lon AS lon,
 		 o.fee AS o_fee, o.zone AS o_zone, o.max_minutes AS o_max, o.price_note AS o_note, o.parking AS o_parking, o.source_url AS o_source, o.status AS o_status, o.updated_by AS o_by, o.updated_at AS o_at
 		 FROM segments s LEFT JOIN segment_overrides o ON o.insee = s.insee AND o.street = s.street AND o.side = s.side AND o.from_street = COALESCE(s.from_street, '')`;
 

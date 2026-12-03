@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
+	import AdminMap from './AdminMap.svelte';
 	type Commune = { insee: string; name: string; status: string; segments: number; review: number };
-	type Seg = { id: number; insee?: string; commune?: string | null; street: string; side: string; from_street: string | null; to_street: string | null; fee: string; zone: string | null; text_fr: string | null; source_url: string | null; status: string; agreement: string; o_fee: string | null; o_parking: string | null; o_source: string | null; o_status: string | null; o_by: string | null };
+	type Seg = { id: number; insee?: string; commune?: string | null; street: string; side: string; from_street: string | null; to_street: string | null; fee: string; zone: string | null; text_fr: string | null; source_url: string | null; status: string; agreement: string; o_fee: string | null; o_parking: string | null; o_source: string | null; o_status: string | null; o_by: string | null; geom: string | null; lat: number | null; lon: number | null };
 	type Hint = { label: string; lat: number; lon: number };
 	let communes = $state<Commune[]>([]);
 	let insee = $state(''), filter = $state(''), q = $state(''), query = $state('');
@@ -9,6 +10,8 @@
 	let hints = $state<Hint[]>([]);
 	let error = $state(''), notice = $state(''), busy = $state(false), title = $state('');
 	let last = $state<() => Promise<void>>(async () => {});
+	let selected = $state<number | null>(null);
+	async function pick(id: number) { selected = id; await tick(); document.getElementById(`seg-${id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
 	let urls = $state<Record<number, string>>({});
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -76,9 +79,11 @@
 	{#if busy}<p class="sub">加载中…</p>{/if}
 	{#if title}<p class="sub">{title}：{segs.length} 段</p>{/if}
 
+	<AdminMap {segs} {selected} onpick={pick} onarea={(lat, lon) => near(lat, lon, '地图上点选位置附近')} />
+
 	{#each segs as s (s.id)}
 		{@const fee = s.o_fee ?? s.fee}
-		<div class="card">
+		<div class="card" class:sel={selected === s.id} id="seg-{s.id}">
 			<div><strong>{s.street}</strong>{s.commune ? ` · ${s.commune}` : ''} · {s.side}{s.from_street ? ` · ${s.from_street} → ${s.to_street ?? ''}` : ''}</div>
 			<div class="sub">当前：<b class={fee === 'paid' ? 'paid' : 'free'}>{fee === 'paid' ? '收费' : '免费'}</b> · {s.o_status ?? s.status}{s.o_parking ? ` · 停车位：${s.o_parking}` : ''}{s.o_by ? ` · 已被 ${s.o_by} 修改` : ''}</div>
 			{#if s.text_fr}<div class="sub">{s.text_fr}</div>{/if}
@@ -119,5 +124,6 @@
 	button.main { padding: 0.5rem 1.2rem; font-weight: 600; } button:disabled { opacity: 0.45; cursor: default; }
 	.hints { list-style: none; padding: 0; margin: 0; border: 1px solid #e5e7eb; border-radius: 0.5rem; } .hints button { width: 100%; text-align: left; border: 0; border-radius: 0; background: none; }
 	.card { border: 1px solid #e5e7eb; border-radius: 0.5rem; padding: 0.6rem; margin: 0.6rem 0; } .sub { color: #6b7280; font-size: 0.85rem; } .err { color: #b91c1c; }
+	.card.sel { border-color: #1d4ed8; box-shadow: 0 0 0 2px #bfdbfe; }
 	.paid { color: #b45309; } .free { color: #15803d; } .browse { margin-top: 1.5rem; }
 </style>
