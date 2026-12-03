@@ -3,7 +3,7 @@
 	import { t, type Lang } from '$lib/i18n';
 	import { TURNSTILE_SITEKEY } from '$lib/config';
 
-	let { placeId, lang }: { placeId: string; lang: Lang } = $props();
+	let { placeId, lang, lat, lon }: { placeId: string; lang: Lang; lat?: number; lon?: number } = $props(); // lat/lon：街段反馈带位置，后台据此在地图上定位
 	let kind = $state('wrong_info');
 	let message = $state('');
 	let fee = $state(''); // 可选：结构化建议（收费情况），多名独立用户一致时可自动采纳
@@ -35,7 +35,7 @@
 		try {
 			const r = await fetch('/api/feedback', {
 				method: 'POST', headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ place_id: placeId, kind, message, contact, lang, website, token, ...(fee ? { field: 'fee', value: fee } : {}) })
+				body: JSON.stringify({ place_id: placeId, kind, message, contact, lang, website, token, lat, lon, ...(fee ? { field: 'fee', value: fee } : {}) })
 			});
 			status = r.ok ? 'done' : 'error';
 		} catch {
@@ -59,11 +59,11 @@
 				<option value="">{t(lang, 'fbFee')}</option>
 				{#each ['free', 'conditional', 'paid'] as f}<option value={f}>{t(lang, 'fbFee_' + f)}</option>{/each}
 			</select>
-			<textarea bind:value={message} required minlength="3" maxlength="2000" rows="4" placeholder={t(lang, 'fbMessage')}></textarea>
+			<textarea bind:value={message} maxlength="2000" rows="4" placeholder={t(lang, 'fbMessage')}></textarea>
 			<input bind:value={contact} maxlength="200" placeholder={t(lang, 'fbContact')} />
 			<input class="hp" bind:value={website} tabindex="-1" autocomplete="off" aria-hidden="true" />
 			<div bind:this={widget}></div>
-			<button disabled={!token || status === 'sending'}>{t(lang, 'fbSend')}</button>
+			<button class="send" disabled={!token || status === 'sending' || (!fee && message.trim().length < 3)}>{t(lang, 'fbSend')}</button>
 			{#if status === 'error'}<p class="err">{t(lang, 'fbError')}</p>{/if}
 		</form>
 	{/if}
@@ -75,4 +75,6 @@
 	.hp { position: absolute; left: -9999px; }
 	.muted { color: #6b7280; font-size: 0.9rem; } .err { color: #dc2626; }
 	summary { cursor: pointer; color: #1d4ed8; }
+	.send { align-self: stretch; padding: 0.8rem 1.2rem; font: inherit; font-size: 1.05rem; font-weight: 700; color: #fff; background: #1d4ed8; border: 0; border-radius: 0.75rem; cursor: pointer; box-shadow: 0 2px 6px rgba(29, 78, 216, 0.3); }
+	.send:hover:not(:disabled) { background: #1e40af; } .send:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
 </style>

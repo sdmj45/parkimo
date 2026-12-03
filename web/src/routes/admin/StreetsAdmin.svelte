@@ -45,6 +45,7 @@
 		} catch (e) { error = `加载失败（${(e as Error).message}）`; segs = []; }
 		busy = false;
 	}
+	let locTarget = $state<{ id: string; lat: number; lon: number; n: number } | null>(null);
 	let focus = $state<{ lat: number; lon: number; n: number } | null>(null);
 	const near = (lat: number, lon: number, label: string) => { focus = { lat, lon, n: (focus?.n ?? 0) + 1 }; last = () => show(`/api/admin/streets?lat=${lat}&lon=${lon}`, label); hints = []; notice = ''; return last(); };
 	function locate() {
@@ -83,11 +84,20 @@
 		last = loadSegs;
 		await show(`/api/admin/streets?insee=${insee}&status=${filter}&q=${encodeURIComponent(q)}`, '');
 	}
-	onMount(() => { loadCommunes(); loadOverrides(); });
+	onMount(() => {
+		loadCommunes(); loadOverrides();
+		const h = (e: Event) => {
+			const d = (e as CustomEvent<{ id: string; lat: number; lon: number }>).detail;
+			locTarget = { ...d, n: (locTarget?.n ?? 0) + 1 };
+			tick().then(() => document.getElementById('streets-admin')?.scrollIntoView({ behavior: 'smooth' }));
+		};
+		window.addEventListener('admin-locate', h);
+		return () => window.removeEventListener('admin-locate', h);
+	});
 </script>
 
 <section>
-	<h2>路段管理</h2>
+	<h2 id="streets-admin">路段管理</h2>
 	<div class="row">
 		<input class="grow" placeholder="输入地址或街名，如 12 rue de Rivoli Paris" bind:value={query} oninput={onInput} onkeydown={(e) => e.key === 'Enter' && byName()} />
 		<button class="main" onclick={byName}>按街名搜</button>
@@ -100,7 +110,7 @@
 	{#if busy}<p class="sub">加载中…</p>{/if}
 	{#if title}<p class="sub">{title}：{segs.length} 段</p>{/if}
 
-	<AdminMap {focus} overrides={ov} selectedId={pickedF?.id ?? null} onpick={pick} onarea={(lat, lon) => near(lat, lon, '地图上点选位置附近')} />
+	<AdminMap {focus} locate={locTarget} overrides={ov} selectedId={pickedF?.id ?? null} onpick={pick} onarea={(lat, lon) => near(lat, lon, '地图上点选位置附近')} />
 
 	{#if pickedF}
 		{@const cur = effectiveFee(pickedF, ov[pickedF.id])}

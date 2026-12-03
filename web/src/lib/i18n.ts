@@ -4,7 +4,7 @@ export const LANG_NAMES: Record<Lang, string> = { fr: 'Français', en: 'English'
 
 export const dict = {
 	fr: {
-		fbThanks: 'Merci ! Votre signalement sera examiné.', fb_wrong_info: 'Information erronée', fb_closed: 'Parking fermé', fb_missing: 'Information manquante', fb_other: 'Autre', fbMessage: 'Décrivez la correction (source si possible)', fbContact: 'Contact (facultatif)', fbSend: 'Envoyer', fbFee: 'Tarif (facultatif)', fbFee_free: 'Gratuit', fbFee_conditional: 'Gratuit sous conditions', fbFee_paid: 'Payant', fbError: 'Échec de l\'envoi, réessayez.',
+		fbThanks: 'Merci ! Votre signalement sera examiné.', fb_wrong_info: 'Information erronée', fb_closed: 'Parking fermé', fb_missing: 'Information manquante', fb_other: 'Autre', fbMessage: 'Décrivez la correction ou la source (facultatif)', fbContact: 'Contact (facultatif)', fbSend: 'Envoyer', fbFee: 'Tarif (facultatif)', fbFee_free: 'Gratuit', fbFee_conditional: 'Gratuit sous conditions', fbFee_paid: 'Payant', fbError: 'Échec de l\'envoi, réessayez.',
 		now_free: 'Gratuit en ce moment', now_paid: 'Payant en ce moment', now_closed: 'Fermé en ce moment', now_unknown: 'Statut actuel à vérifier', until: 'jusqu\'à',
 		legal: 'Mentions légales',
 		parkingIn: 'Parkings à',
@@ -32,7 +32,7 @@ export const dict = {
 		count: 'lieux affichés', h1: 'Tarif 1 h', h2: 'Tarif 2 h', h24: 'Tarif 24 h', feedback: 'Signaler une erreur', feedbackSoon: 'Le formulaire de correction arrive bientôt.'
 	},
 	en: {
-		fbThanks: 'Thanks! Your report will be reviewed.', fb_wrong_info: 'Wrong information', fb_closed: 'Closed', fb_missing: 'Missing information', fb_other: 'Other', fbMessage: 'Describe the correction (with a source if possible)', fbContact: 'Contact (optional)', fbSend: 'Send', fbFee: 'Fee (optional)', fbFee_free: 'Free', fbFee_conditional: 'Free with conditions', fbFee_paid: 'Paid', fbError: 'Could not send, please retry.',
+		fbThanks: 'Thanks! Your report will be reviewed.', fb_wrong_info: 'Wrong information', fb_closed: 'Closed', fb_missing: 'Missing information', fb_other: 'Other', fbMessage: 'Describe the correction or source (optional)', fbContact: 'Contact (optional)', fbSend: 'Send', fbFee: 'Fee (optional)', fbFee_free: 'Free', fbFee_conditional: 'Free with conditions', fbFee_paid: 'Paid', fbError: 'Could not send, please retry.',
 		now_free: 'Free right now', now_paid: 'Paid right now', now_closed: 'Closed right now', now_unknown: 'Current status to be verified', until: 'until',
 		legal: 'Legal & privacy',
 		parkingIn: 'Parking in',
@@ -60,7 +60,7 @@ export const dict = {
 		count: 'places shown', h1: '1 h rate', h2: '2 h rate', h24: '24 h rate', feedback: 'Report an error', feedbackSoon: 'The correction form is coming soon.'
 	},
 	zh: {
-		fbThanks: '谢谢！我们会审核你的反馈。', fb_wrong_info: '信息有误', fb_closed: '已关闭', fb_missing: '信息缺失', fb_other: '其他', fbMessage: '请描述需要更正的内容（最好附来源）', fbContact: '联系方式（选填）', fbSend: '提交', fbFee: '收费情况（选填）', fbFee_free: '免费', fbFee_conditional: '有条件免费', fbFee_paid: '收费', fbError: '提交失败，请重试。',
+		fbThanks: '谢谢！我们会审核你的反馈。', fb_wrong_info: '信息有误', fb_closed: '已关闭', fb_missing: '信息缺失', fb_other: '其他', fbMessage: '请描述更正内容或来源（选填）', fbContact: '联系方式（选填）', fbSend: '提交', fbFee: '收费情况（选填）', fbFee_free: '免费', fbFee_conditional: '有条件免费', fbFee_paid: '收费', fbError: '提交失败，请重试。',
 		now_free: '现在免费', now_paid: '现在收费', now_closed: '现在关闭', now_unknown: '当前状态待核实', until: '至',
 		legal: '法律与隐私',
 		parkingIn: '停车：',

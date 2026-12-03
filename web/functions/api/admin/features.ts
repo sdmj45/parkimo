@@ -3,11 +3,11 @@
 // POST /api/admin/features {id, fee:'paid'|'free'} 标收费 / 免费（已核对）
 // POST /api/admin/features {id, status:'review'}   标待核实（前台显示灰色）
 // POST /api/admin/features {id, revert:true}       撤销
-// 构建时 pipeline/export_layers.py 叠加到图层；保存后自动触发部署。
+// 构建时 pipeline/export_layers.py 叠加到图层；保存只入库，点后台顶部「发布」才部署。
 import type { AdminEnv } from './_middleware';
+import { FID, TABLE, setFeatureOverride } from '../../_lib/featureOverride';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
-export const FID = /^(st|pst|zn|in|pl)-[\w.-]{1,60}$/;
 
 export function cleanFeaturePatch(b: Record<string, unknown>): { id: string; revert: true } | { id: string; fee: string | null; status: 'verified' | 'review' } | null {
 	const id = String(b.id ?? '');
@@ -17,9 +17,6 @@ export function cleanFeaturePatch(b: Record<string, unknown>): { id: string; rev
 	if (b.fee === 'paid' || b.fee === 'free') return { id, fee: b.fee, status: 'verified' };
 	return null;
 }
-
-const TABLE = 'CREATE TABLE IF NOT EXISTS street_feature_overrides (fid TEXT PRIMARY KEY, fee TEXT, status TEXT NOT NULL DEFAULT \'verified\', updated_by TEXT, updated_at TEXT)';
-const AUDIT = 'CREATE TABLE IF NOT EXISTS admin_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, admin TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, detail TEXT, at TEXT NOT NULL DEFAULT (datetime(\'now\')))';
 
 export const onRequestGet = async ({ env }: { env: AdminEnv }) => {
 	if (!env.RULES) return json({ error: 'not_configured' }, 503);
@@ -35,14 +32,6 @@ export const onRequestPost = async ({ request, env, data }: { request: Request; 
 	const p = cleanFeaturePatch(b);
 	if (!p) return json({ error: 'invalid' }, 400);
 	const admin = String(data?.admin ?? 'unknown');
-	await env.RULES.prepare(TABLE).all();
-	await env.RULES.prepare(AUDIT).all();
-	if ('revert' in p) {
-		await env.RULES.prepare('DELETE FROM street_feature_overrides WHERE fid = ?').bind(p.id).run();
-		await env.RULES.prepare("INSERT INTO admin_audit (admin, action, target) VALUES (?, 'feature_revert', ?)").bind(admin, p.id).run();
-	} else {
-		await env.RULES.prepare("INSERT INTO street_feature_overrides (fid, fee, status, updated_by, updated_at) VALUES (?, ?, ?, ?, datetime('now')) ON CONFLICT(fid) DO UPDATE SET fee = excluded.fee, status = excluded.status, updated_by = excluded.updated_by, updated_at = excluded.updated_at").bind(p.id, p.fee, p.status, admin).run();
-		await env.RULES.prepare("INSERT INTO admin_audit (admin, action, target, detail) VALUES (?, 'feature_edit', ?, ?)").bind(admin, p.id, JSON.stringify({ fee: p.fee, status: p.status })).run();
-	}
+	await setFeatureOverride(env.RULES, p, admin);
 	return json({ ok: true }); // 不自动部署：改完在后台点「发布」才生效
 };
