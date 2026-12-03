@@ -74,7 +74,7 @@ describe('纠错闭环（本地 D1）', () => {
 describe('自动确认（本地 D1）', () => {
 	const send = (ip: string, value: string, place = 'auto1') => submit({ request: new Request('https://x/api/feedback', { method: 'POST', headers: { 'CF-Connecting-IP': ip }, body: JSON.stringify({ place_id: place, kind: 'wrong_info', message: '这里其实免费', field: 'fee', value, token: 't' }) }), env: { DB, TURNSTILE_SECRET: 's', GITHUB_TOKEN: 'tok', GITHUB_REPO: 'o/r' } } as any).then((r) => r.json()) as Promise<any>;
 	const overrides = async () => (await DB.prepare("SELECT * FROM place_overrides WHERE place_id = 'auto1'").all()).results;
-	it('2 名不够；同一 IP 重复不算；第 3 名独立用户一致 → 自动采纳（只入库，不自动部署）', async () => {
+	it('2 名不够；同一 IP 重复不算；第 3 名独立用户一致 → 自动采纳并触发一次部署', async () => {
 		expect((await send('1.1.1.1', 'free')).auto).toBe(false);
 		expect((await send('1.1.1.1', 'free')).auto).toBe(false);
 		expect((await send('2.2.2.2', 'free')).auto).toBe(false);
@@ -82,7 +82,9 @@ describe('自动确认（本地 D1）', () => {
 		const before = calls.length;
 		expect((await send('3.3.3.3', 'free')).auto).toBe(true);
 		expect(await overrides()).toMatchObject([{ field: 'fee', value: 'free', source: 'auto' }]);
-		expect(calls.length).toBe(before); // 不再自动部署：算进后台「未发布」条数，点发布才生效
+		expect(calls.length).toBe(before + 1); // 自动采纳 → 节流部署
+		expect(calls.at(-1)?.body).toMatchObject({ event_type: 'data-changed' });
+		expect((await DB.prepare("SELECT value FROM admin_state WHERE key='last_published'").first())?.value).toBeTruthy();
 		expect((await DB.prepare("SELECT COUNT(*) n FROM feedback WHERE place_id='auto1' AND auto=1").all()).results[0].n).toBe(4);
 	});
 	it('有冲突值 → 不自动采纳，留在人工队列', async () => {
@@ -110,7 +112,7 @@ describe('街段反馈（本地 D1：DB + RULES）', () => {
 		const row = await DB.prepare("SELECT message, lat, lon FROM feedback WHERE place_id = ?").bind(STREET).first();
 		expect(row).toMatchObject({ message: '', lat: 48.8, lon: 2.2 });
 	});
-	it('3 名独立用户一致 → 自动写覆盖层（待发布），不触发部署', async () => {
+	it('3 名独立用户一致 → 自动写覆盖层（未配置令牌时不部署）', async () => {
 		const before = calls.length;
 		expect((await (await body('9.0.0.4', { field: 'fee', value: 'free' })).json() as any).auto).toBe(false);
 		expect(await ov()).toHaveLength(0);
@@ -118,6 +120,23 @@ describe('街段反馈（本地 D1：DB + RULES）', () => {
 		expect(await ov()).toEqual([{ fid: STREET, fee: 'free', status: 'verified', updated_by: 'auto' }]);
 		expect(await audit()).toEqual([{ admin: 'auto', action: 'feature_edit' }]);
 		expect(calls.length).toBe(before);
+	});
+	it('自动部署节流：10 分钟内只触发一次，过期后再次触发；未配置令牌不占位', async () => {
+		const send3 = async (P: string, tag: string, env: object) => { for (const n of [1, 2, 3]) await submit({ request: new Request('https://x/api/feedback', { method: 'POST', headers: { 'CF-Connecting-IP': `5.${tag}.0.${n}` }, body: JSON.stringify({ place_id: P, kind: 'wrong_info', token: 't', lat: 1, lon: 1, field: 'fee', value: 'free' }) }), env: { DB, RULES, TURNSTILE_SECRET: 's', ...env } } as any); };
+		const dep = { GITHUB_TOKEN: 't', GITHUB_REPO: 'o/r' };
+		await DB.prepare("DELETE FROM admin_state WHERE key='auto_deploy_at'").run();
+		let n = calls.length;
+		await send3('st-way-t0', '10', {}); // 未配置：不部署、不占位
+		expect(calls.length).toBe(n);
+		expect(await DB.prepare("SELECT 1 x FROM admin_state WHERE key='auto_deploy_at'").first()).toBeNull();
+		await send3('st-way-t1', '11', dep);
+		expect(calls.length).toBe(n + 1);
+		await send3('st-way-t2', '12', dep); // 10 分钟内 → 节流
+		expect(calls.length).toBe(n + 1);
+		expect(await ov('st-way-t2')).toHaveLength(1); // 仍已采纳，留在未发布条数
+		await DB.prepare("UPDATE admin_state SET value = datetime('now','-11 minutes') WHERE key='auto_deploy_at'").run();
+		await send3('st-way-t3', '13', dep);
+		expect(calls.length).toBe(n + 2);
 	});
 	it('有冲突 → 不自动采纳；管理员已处理（非 new）的不再计票', async () => {
 		const P = 'st-way-777';
