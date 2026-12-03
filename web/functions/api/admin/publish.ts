@@ -8,7 +8,7 @@ import { dispatchDeploy, type DispatchEnv } from '../../_lib/correction';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const STATE = "CREATE TABLE IF NOT EXISTS admin_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)";
 const RULE_ACTIONS = "('segment_edit','segment_revert','feature_edit','feature_revert')";
-const PLACE_ACTIONS = "('place_set','place_revert')";
+const PLACE_ACTIONS = "('place_set','place_revert','auto_adopt')";
 type Env = AdminEnv & DispatchEnv;
 
 async function lastPublished(env: AdminEnv): Promise<string> {

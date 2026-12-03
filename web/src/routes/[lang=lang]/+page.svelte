@@ -167,7 +167,7 @@
 				: lsel.layer === 'street'
 				? [[f.p && streetLabel(f.p, lang), f.s && streetLabel(f.s, lang), f.l ? `${f.l} m` : ''].filter(Boolean).join(' · '), `${t(lang, 'spaces')}: ${f.k ?? t(lang, 'noData')}${f.r && f.r !== f.f ? ' · ' + streetLabel(f.r, lang) : ''}`, f.e ? `${t(lang, 'basis')}: ${f.o === 'paris' ? 'Ville de Paris' : 'OSM'} ${f.e}` : f.f ? '' : t(lang, 'noFeeInfo'), `${t(lang, 'checked')}: ${f.d ?? t(lang, 'noData')} · ${f.o === 'paris' ? 'opendata.paris.fr' : 'OpenStreetMap (ODbL)'}`]
 				: [`${t(lang, 'spaces')}: ${f.k ?? t(lang, 'noData')}${f.r ? ' · ' + f.r : ''}`, `${t(lang, 'checked')}: ${f.d ?? t(lang, 'noData')} · opendata.paris.fr`]), ...zl]}>
-			{#snippet extra()}<button class="pickbtn" onclick={() => chooseSpot({ id: String(f.id), name: `${t(lang, 'streetShort')} · ${f.a ?? t(lang, 'noData')}`, lat: Number(f.y), lon: Number(f.x), fee: f.i ? 'unknown' : f.f === 'paid' ? 'paid' : f.f === 'free' ? 'free' : 'unknown', kind: 'street' })}>{t(lang, 'pickHere')}</button><FeedbackForm placeId={String(f.id)} {lang} />{/snippet}
+			{#snippet extra()}<button class="pickbtn" onclick={() => chooseSpot({ id: String(f.id), name: `${t(lang, 'streetShort')} · ${f.a ?? t(lang, 'noData')}`, lat: Number(f.y), lon: Number(f.x), fee: f.i ? 'unknown' : f.f === 'paid' ? 'paid' : f.f === 'free' ? 'free' : 'unknown', kind: 'street' })}>{t(lang, 'pickHere')}</button><FeedbackForm placeId={String(f.id)} {lang} lat={Number(f.y)} lon={Number(f.x)} />{/snippet}
 		</PlaceCard>
 	{:else if selected}
 		<PlaceCard {lang} title={placeTitle(selected, lang)} badge={{ text: t(lang, selected.fee), color: FEE_COLOR[selected.fee] }}
@@ -177,7 +177,7 @@
 				{#if !selected.id.startsWith('osm-')}<FavoriteButton id={selected.id} name={selected.name} {lang} />{/if}
 				{#if placePoints(selected).length}<FeeCalc {lang} points={placePoints(selected)} maxHours={24} compact />{/if}
 				{#if !selected.nd}<a href="/{lang}/place/{selected.id}">{t(lang, 'details')} →</a>{:else if selected.sources?.[0]}<a href={selected.sources[0]} target="_blank" rel="noopener">{selected.id.startsWith('osm-') ? 'OpenStreetMap' : t(lang, 'sources')} →</a>{/if}
-				<FeedbackForm placeId={selected.id} {lang} />
+				<FeedbackForm placeId={selected.id} {lang} lat={selected.lat} lon={selected.lon} />
 			{/snippet}
 		</PlaceCard>
 	{/if}

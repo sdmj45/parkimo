@@ -9,7 +9,7 @@
 	import { cellsFor, loadCell, FOCUS_COLOR, type LayerFeature } from '$lib/layers';
 	import { BASEMAP_STYLE_URL, MAP_CENTER } from '$lib/config';
 
-	let { focus = null, overrides, selectedId, onpick, onarea }: { focus?: Focus | null; overrides: Record<string, FeatureOverride>; selectedId: string | null; onpick: (f: LayerFeature) => void; onarea: (lat: number, lon: number) => void } = $props();
+	let { focus = null, locate = null, overrides, selectedId, onpick, onarea }: { focus?: Focus | null; locate?: { id: string; lat: number; lon: number; n: number } | null; overrides: Record<string, FeatureOverride>; selectedId: string | null; onpick: (f: LayerFeature) => void; onarea: (lat: number, lon: number) => void } = $props();
 
 	const MIN_ZOOM = 14;
 	let el: HTMLDivElement;
@@ -44,8 +44,20 @@
 			const keys = (await cellsFor('street', [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()])).slice(0, 24);
 			for (const fs of await Promise.all(keys.map((k) => loadCell('street', k)))) for (const f of fs) feats.set(f.id, f);
 			refresh();
+			if (pendingId && feats.has(pendingId)) { onpick(feats.get(pendingId)!); pendingId = ''; }
 		} finally { loading = false; }
 	}
+	let pendingId = '';
+	let lastLocate = -1;
+	$effect(() => {
+		const l = locate;
+		if (!l || !map || l.n === lastLocate) return;
+		lastLocate = l.n;
+		pendingId = l.id;
+		if (feats.has(l.id)) { onpick(feats.get(l.id)!); pendingId = ''; }
+		marker?.remove(); marker = new maplibregl.Marker({ color: '#dc2626' }).setLngLat([l.lon, l.lat]).addTo(map);
+		map.flyTo({ center: [l.lon, l.lat], zoom: 18, duration: 500 });
+	});
 
 	let lastFocus = -1;
 	$effect(() => {

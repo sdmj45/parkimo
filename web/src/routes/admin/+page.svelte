@@ -5,7 +5,7 @@
 	import StreetsAdmin from './StreetsAdmin.svelte';
 	import PlacesAdmin from './PlacesAdmin.svelte';
 	import PublishBar from './PublishBar.svelte';
-	type Item = { id: number; place_id: string; kind: string; message: string; contact: string | null; lang: string | null; status: string; created_at: string; field: string | null; value: string | null; auto: number };
+	type Item = { id: number; place_id: string; kind: string; message: string; contact: string | null; lang: string | null; status: string; created_at: string; lat: number | null; lon: number | null; field: string | null; value: string | null; auto: number };
 	let status = $state('new');
 	let items = $state<Item[]>([]);
 	let error = $state('');
@@ -34,7 +34,7 @@
 		const r = await fetch('/api/admin/feedback', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, status: to, patch }) });
 		if (r.ok) {
 			const j = await r.json();
-			notice = j.github === 'sent' ? '已通知 GitHub，稍后会出现一个草稿 PR' : j.github === 'not_configured' ? '已采纳（未配置 GitHub，不会自动开 PR）' : '';
+			notice = j.applied === 'street' ? '已采纳并写入路段修改（未发布），点页面顶部「发布」后前台才会变化' : j.github === 'sent' ? '已通知 GitHub，稍后会出现一个草稿 PR' : j.github === 'not_configured' ? '已采纳（未配置 GitHub，不会自动开 PR）' : '';
 			items = items.filter((i) => i.id !== id);
 		} else error = `更新失败（${r.status}）`;
 	}
@@ -59,6 +59,7 @@
 			<div><strong>{i.kind}</strong> · <a href="/fr/place/{i.place_id}" target="_blank" rel="noopener">{i.place_id}</a> · {i.created_at} · {i.lang ?? '-'}</div>
 			{#if i.field}<div class="sub">建议：{i.field} = <strong>{i.value}</strong>{#if i.auto} · 已自动采纳{/if}</div>{/if}
 			<p class="msg">{i.message}</p>
+			{#if /^(st|pst|zn|in|pl)-/.test(i.place_id) && i.lat != null && i.lon != null}<button class="loc" onclick={() => window.dispatchEvent(new CustomEvent('admin-locate', { detail: { id: i.place_id, lat: i.lat, lon: i.lon } }))}>📍 在地图上定位该路段</button>{/if}
 			{#if i.contact}<div class="sub">联系：{i.contact}</div>{/if}
 			<div class="act">
 				{#if i.status === 'new'}<textarea rows="2" placeholder={'可选补丁，如 {"hours":"07h / 23h"}；字段：hours fee rateNote spaces address freeRule notes operator add_source'} bind:value={patches[i.id]}></textarea>{/if}
