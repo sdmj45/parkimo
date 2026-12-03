@@ -7,7 +7,6 @@
 // POST /api/admin/streets {id, revert: true}   撤销该段的覆盖
 // 流水线重跑不会冲掉覆盖层；所有写操作记入 admin_audit。
 import type { AdminEnv } from './_middleware';
-import { dispatchDeploy, type DispatchEnv } from '../../_lib/correction';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const FEE = ['paid', 'free'];
@@ -63,7 +62,7 @@ export const onRequestGet = async ({ request, env }: { request: Request; env: Ad
 	return json({ items: r.results });
 };
 
-export const onRequestPost = async ({ request, env, data }: { request: Request; env: AdminEnv & DispatchEnv; data: Record<string, unknown> }) => {
+export const onRequestPost = async ({ request, env, data }: { request: Request; env: AdminEnv; data: Record<string, unknown> }) => {
 	if (!env.RULES) return json({ error: 'not_configured' }, 503);
 	let b: Record<string, unknown>;
 	try { b = await request.json(); } catch { return json({ error: 'bad_json' }, 400); }
@@ -84,5 +83,5 @@ export const onRequestPost = async ({ request, env, data }: { request: Request; 
 		await env.RULES.prepare(`UPDATE segment_overrides SET ${cols.map((c) => `${c} = ?`).join(', ')}, updated_by = ?, updated_at = datetime('now') WHERE insee = ? AND street = ? AND side = ? AND from_street = ?`).bind(...cols.map((c) => p[c]), admin, ...key).run();
 		await env.RULES.prepare("INSERT INTO admin_audit (admin, action, target, detail) VALUES (?, 'segment_edit', ?, ?)").bind(admin, `${seg.insee}/${seg.street}/${seg.side}/${seg.from_street}`, JSON.stringify(p)).run();
 	}
-	return json({ ok: true, deploy: await dispatchDeploy(env) });
+	return json({ ok: true }); // 不自动部署：改完在后台点「发布」才生效
 };

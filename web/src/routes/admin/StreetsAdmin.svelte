@@ -28,7 +28,8 @@
 		const next = { ...ov };
 		if (body.revert) delete next[id]; else next[id] = body.status === 'review' ? { fee: null, status: 'review' } : { fee: body.fee ?? null, status: 'verified' };
 		ov = next;
-		notice = '已保存，地图已更新；前台约几分钟后部署生效（已自动触发）';
+		notice = '已保存（未发布）：地图已更新，点页面顶部「发布」后前台才会变化';
+		window.dispatchEvent(new Event('admin-saved'));
 	}
 	const feeLabel = { paid: '收费', free: '免费', unknown: '待核实' };
 	let urls = $state<Record<number, string>>({});
@@ -71,7 +72,7 @@
 	}
 	async function edit(id: number, patch: Record<string, unknown>) {
 		const r = await fetch('/api/admin/streets', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, ...patch }) });
-		if (r.ok) { error = ''; notice = '已保存，部署后生效（已自动触发）'; await (insee ? loadSegs() : last()); } else error = `保存失败（${r.status}）`;
+		if (r.ok) { error = ''; notice = '已保存（未发布），点页面顶部「发布」后前台才会变化'; window.dispatchEvent(new Event('admin-saved')); await (insee ? loadSegs() : last()); } else error = `保存失败（${r.status}）`;
 	}
 	async function loadCommunes() {
 		const r = await fetch('/api/admin/streets');
