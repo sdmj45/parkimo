@@ -1,0 +1,10 @@
+{
+  "id": 1,
+  "place_id": "pl-138-0",
+  "kind": "wrong_info",
+  "message": "Fix",
+  "patch": null,
+  "applied": false,
+  "note": "无补丁，需人工修改数据",
+  "date": "2026-12-03"
+}
