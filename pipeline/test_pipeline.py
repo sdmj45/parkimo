@@ -37,7 +37,8 @@ class T(unittest.TestCase):
     def test_zones_need_agreement_and_real_quote(self):
         txt = "Stationnement payant zone orange : 1,20 € de l'heure, du lundi au samedi de 9h à 19h. " * 3
         z = {"zone": "zone orange", "fee": "paid", "price": "1,20 € de l'heure", "hours": "du lundi au samedi de 9h à 19h", "quote": "Stationnement payant zone orange : 1,20 € de l'heure"}
-        self.assertEqual(extract.clean_zone(dict(z, quote="phrase inventée"), extract.norm_text(txt)), None)  # 引文不在原文
+        self.assertIsNone(extract.clean_zone(dict(z, quote="x", zone="zone violette"), extract.norm_text(txt)))  # 区域名不在原文：丢弃
+        self.assertIsNone(extract.clean_zone(dict(z, quote="phrase inventée"), extract.norm_text(txt))["quote"])  # 引文不在原文：不采用引文
         ok = extract.clean_zone(dict(z, price="9,99 €"), extract.norm_text(txt)); self.assertIsNone(ok["price"])  # 价格不在原文：不保留
         a = extract.clean_zone(z, extract.norm_text(txt)); b = extract.clean_zone(dict(z), extract.norm_text(txt))
         v, r = crosscheck.zcross([a], [b]); self.assertEqual((len(v), len(r)), (1, 0))
