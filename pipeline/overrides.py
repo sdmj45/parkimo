@@ -32,6 +32,7 @@ def apply_feature_overrides(cells, ovs):
         for f in fs:
             o = m.get(f.get("id"))
             if not o: continue
+            f["_before"] = f.get("f")  # 临时字段，写文件前由 pop_trace 移走
             if o.get("status") == "review":
                 f.pop("f", None)
             elif o.get("fee") in ("paid", "free"):
@@ -40,3 +41,27 @@ def apply_feature_overrides(cells, ovs):
                 continue
             f["ov"] = 1; n += 1
     return n
+
+
+def shape(f):
+    return "line" if f.get("g") else "poly" if f.get("pg") else "point"
+
+
+def trace_feature_overrides(cells, ovs):
+    """诊断日志：每条后台修改命中了哪个要素（类型/街名/形状/修改前后），以及同格内同街名的其他要素（可能叠在上面）。不含敏感信息。"""
+    ids = {o["fid"] for o in ovs}
+    seen = set()
+    out = []
+    for cell, fs in cells.items():
+        for f in fs:
+            if f.get("id") in ids:
+                seen.add(f["id"])
+                near = [(g["id"], g.get("f"), shape(g)) for g in fs if g is not f and g.get("a") and g.get("a") == f.get("a")][:6]
+                out.append(f"  {f['id']} cell={cell} a={f.get('a')!r} p={f.get('p')} {shape(f)} {f.get('_before')}→{f.get('f')} ov={f.get('ov')} 同街其他要素={near}")
+    for fid in sorted(ids - seen): out.append(f"  {fid} 未在任何图层格子里找到（id 对不上）")
+    return out
+
+
+def pop_trace(cells):
+    for fs in cells.values():
+        for f in fs: f.pop("_before", None)
