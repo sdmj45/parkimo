@@ -5,10 +5,11 @@
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 	maplibregl.setWorkerUrl(workerUrl);
 	import type { Feature, FeatureCollection, Geometry } from 'geojson';
+	import { viewFor, type Focus } from './mapView';
 	import { BASEMAP_STYLE_URL, MAP_CENTER } from '$lib/config';
 
 	export type MapSeg = { id: number; fee: string; status: string; o_fee: string | null; o_status: string | null; o_parking: string | null; geom: string | null; lat: number | null; lon: number | null };
-	let { segs, selected, onpick, onarea }: { segs: MapSeg[]; selected: number | null; onpick: (id: number) => void; onarea: (lat: number, lon: number) => void } = $props();
+	let { segs, selected, focus = null, onpick, onarea }: { segs: MapSeg[]; selected: number | null; focus?: Focus | null; onpick: (id: number) => void; onarea: (lat: number, lon: number) => void } = $props();
 
 	let el: HTMLDivElement;
 	let map: maplibregl.Map | undefined;
@@ -32,23 +33,30 @@
 	}
 	function fit() {
 		if (!map) return;
-		const b = new maplibregl.LngLatBounds();
-		let n = 0;
+		const pts: [number, number][] = [];
 		for (const f of data().features) {
 			const g = f.geometry as Geometry;
-			const cs = (g.type === 'LineString' ? g.coordinates : g.type === 'Point' ? [g.coordinates] : []) as number[][];
-			for (const c of cs) { b.extend(c as [number, number]); n++; }
+			const cs = (g.type === 'LineString' ? g.coordinates : g.type === 'Point' ? [g.coordinates] : []) as [number, number][];
+			pts.push(...cs);
 		}
-		if (n) map.fitBounds(b, { padding: 50, maxZoom: 18, duration: 400 });
+		const v = viewFor(pts, focus);
+		if (!v) return;
+		if ('bounds' in v) map.fitBounds(v.bounds, { padding: 60, maxZoom: 18, duration: 400 });
+		else map.flyTo({ center: v.center, zoom: v.zoom, duration: 500 });
 	}
 	let lastKey = '';
 	$effect(() => {
 		const d = data();
 		(void selected);
+		const f = focus;
 		if (!map || !ready) return;
 		(map.getSource('segs') as maplibregl.GeoJSONSource).setData(d);
-		const key = segs.map((s) => s.id).join(',');
-		if (key !== lastKey) { lastKey = key; fit(); }
+		const key = `${f?.n ?? 0}|${segs.map((x) => x.id).join(',')}`;
+		if (key !== lastKey) {
+			lastKey = key;
+			if (f) { marker?.remove(); marker = new maplibregl.Marker({ color: '#1d4ed8' }).setLngLat([f.lon, f.lat]).addTo(map); }
+			fit();
+		}
 	});
 
 	onMount(() => {
