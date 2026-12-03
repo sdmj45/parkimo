@@ -105,6 +105,29 @@ class T(unittest.TestCase):
         self.assertNotIn("pt", fs[0]); self.assertEqual(fs[1]["pt"], 1)
         self.assertEqual((fs[0]["f"], fs[0]["sn"], fs[0]["q"]), ("paid", "www.ville.fr", "q")); self.assertIn("橙区", fs[0]["tz"])
 
+    def test_admin_overrides(self):
+        from overrides import apply_overrides
+        ways = osm.to_lines(els())
+        publish.add_segment(self.st, "99001", {"street": "Rue Aubert", "fee": "paid", "hours": []}, ways, {})
+        publish.add_segment(self.st, "99001", {"street": "Rue Berthe", "fee": "paid", "hours": []}, ways, {})
+        rows = self.st.query("SELECT * FROM segments")
+        ov = lambda **k: dict({"insee": "99001", "street": "Rue Aubert", "side": "both", "from_street": ""}, **k)
+        out = apply_overrides(rows, [ov(fee="free", status="review")])
+        a = next(r for r in out if r["street"] == "Rue Aubert")
+        self.assertEqual((a["fee"], a["status"], a["agreement"]), ("free", "review", "admin"))
+        self.assertEqual(next(r for r in out if r["street"] == "Rue Berthe")["fee"], "paid")  # 其他行不受影响
+        self.assertEqual([r["street"] for r in apply_overrides(rows, [ov(parking="no")])], ["Rue Berthe"])  # 没有停车位 → 剔除
+        self.assertEqual(apply_overrides(rows, [ov(fee=None)])[0]["fee"], "paid")  # NULL 不覆盖
+        self.assertEqual(len(apply_overrides(rows, [])), 2)  # 撤销（无覆盖行）→ 恢复原样
+
+    def test_export_places(self):
+        import export_places
+        ps = [{"id": "a", "fee": "paid", "confidence": "low"}, {"id": "b", "fee": "paid", "confidence": "high"}, {"id": "c", "fee": "paid", "confidence": "high"}]
+        ov = [{"place_id": "a", "field": "fee", "value": "free", "source": "auto"}, {"place_id": "b", "field": "fee", "value": "free", "source": "auto"},
+              {"place_id": "c", "field": "fee", "value": "free", "source": "admin:x"}, {"place_id": "a", "field": "spaces", "value": "12", "source": "auto"}, {"place_id": "a", "field": "fee", "value": "bad", "source": "admin:x"}, {"place_id": "zz", "field": "fee", "value": "free", "source": "auto"}]
+        n = export_places.apply(ps, ov, "2026-12-02")
+        self.assertEqual((ps[0]["fee"], ps[0]["spaces"], ps[1]["fee"], ps[2]["fee"], n), ("free", 12, "paid", "free", 3))  # 高可信不吃自动结果，但吃管理员；非法值忽略
+
     def test_r2_cap(self):
         cf.R2_MAX_BYTES = 10
         self.st.put("a", b"12345"); self.st.put("a", b"123456")  # 同 key 覆盖按新大小算

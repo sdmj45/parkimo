@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  repository_dispatch:
+    types: [data-changed]   # 后台修改路段/停车场覆盖层或自动确认后触发，重新生成数据并部署
 
 concurrency:
   group: deploy
@@ -94,6 +96,11 @@ jobs:
           database_id = "$ID"
           migrations_dir = "migrations"
           TOML
+          # 私有规则库 parking-rules（路段管理用）：存在才绑定为 RULES
+          RULES_ID=$(npx --yes "$WRANGLER" d1 list --json | jq -r '.[] | select(.name=="parking-rules") | .uuid' | head -n1)
+          if [ -n "$RULES_ID" ]; then
+            printf '\n[[d1_databases]]\nbinding = "RULES"\ndatabase_name = "parking-rules"\ndatabase_id = "%s"\n' "$RULES_ID" >> wrangler.toml
+          fi
           # 运行时普通变量（功能开关、站点地址、纠错工作流所在仓库）；未设置的不写
           if [ -n "$FEATURES_VAR$SITE_URL_VAR$GITHUB_REPO_VAR" ]; then
             echo "" >> wrangler.toml; echo "[vars]" >> wrangler.toml
@@ -123,6 +130,15 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: python3 -I pipeline/export_layers.py
+
+      - name: Merge place overrides (D1 parking → places.json)
+        # 管理员/自动确认的停车场字段覆盖，只改构建产物，不提交。失败不阻断部署。
+        if: steps.gate.outputs.ready == 'true'
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 -I pipeline/export_places.py
 
       - name: Build
         if: steps.gate.outputs.ready == 'true'

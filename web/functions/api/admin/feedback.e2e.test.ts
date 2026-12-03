@@ -12,8 +12,10 @@ const post = (env: any, body: unknown) => onRequestPost({ request: new Request('
 beforeAll(async () => {
 	mf = new Miniflare({ modules: true, script: 'export default{fetch(){return new Response("ok")}}', d1Databases: ['DB'] });
 	DB = await mf.getD1Database('DB');
-	const sql = readFileSync(new URL('../../../migrations/0001_feedback.sql', import.meta.url), 'utf8').replace(/--.*$/gm, '');
-	for (const stmt of sql.split(';').map((s) => s.trim()).filter(Boolean)) await DB.prepare(stmt).run();
+	for (const f of ['0001_feedback.sql', '0004_autoconfirm.sql']) {
+		const sql = readFileSync(new URL(`../../../migrations/${f}`, import.meta.url), 'utf8').replace(/--.*$/gm, '');
+		for (const stmt of sql.split(';').map((s) => s.trim()).filter(Boolean)) await DB.prepare(stmt).run();
+	}
 	vi.stubGlobal('fetch', async (url: string, init: any) => {
 		if (String(url).includes('challenges.cloudflare.com')) return new Response(JSON.stringify({ success: true }));
 		calls.push({ url: String(url), body: JSON.parse(init.body) });
@@ -68,3 +70,30 @@ describe('纠错闭环（本地 D1）', () => {
 		expect(((await (await post(env, { id, status: 'accepted' })).json()) as any).github).toBe('sent');
 	});
 });
+
+describe('自动确认（本地 D1）', () => {
+	const send = (ip: string, value: string, place = 'auto1') => submit({ request: new Request('https://x/api/feedback', { method: 'POST', headers: { 'CF-Connecting-IP': ip }, body: JSON.stringify({ place_id: place, kind: 'wrong_info', message: '这里其实免费', field: 'fee', value, token: 't' }) }), env: { DB, TURNSTILE_SECRET: 's', GITHUB_TOKEN: 'tok', GITHUB_REPO: 'o/r' } } as any).then((r) => r.json()) as Promise<any>;
+	const overrides = async () => (await DB.prepare("SELECT * FROM place_overrides WHERE place_id = 'auto1'").all()).results;
+	it('2 名不够；同一 IP 重复不算；第 3 名独立用户一致 → 自动采纳并触发部署', async () => {
+		expect((await send('1.1.1.1', 'free')).auto).toBe(false);
+		expect((await send('1.1.1.1', 'free')).auto).toBe(false);
+		expect((await send('2.2.2.2', 'free')).auto).toBe(false);
+		expect(await overrides()).toHaveLength(0);
+		const before = calls.length;
+		expect((await send('3.3.3.3', 'free')).auto).toBe(true);
+		expect(await overrides()).toMatchObject([{ field: 'fee', value: 'free', source: 'auto' }]);
+		expect(calls.length).toBe(before + 1);
+		expect(calls[before].body).toEqual({ event_type: 'data-changed' });
+		expect((await DB.prepare("SELECT COUNT(*) n FROM feedback WHERE place_id='auto1' AND auto=1").all()).results[0].n).toBe(4);
+	});
+	it('有冲突值 → 不自动采纳，留在人工队列', async () => {
+		for (const [ip, v] of [['4.1.1.1', 'free'], ['4.4.4.4', 'paid'], ['4.2.2.2', 'free'], ['4.3.3.3', 'free']] as const) await send(ip, v, 'auto2');
+		expect((await DB.prepare("SELECT COUNT(*) n FROM place_overrides WHERE place_id='auto2'").all()).results[0].n).toBe(0);
+		expect((await DB.prepare("SELECT COUNT(*) n FROM feedback WHERE place_id='auto2' AND status='new'").all()).results[0].n).toBe(4);
+	});
+	it('非法结构化值 → 400', async () => {
+		const r = await submit({ request: new Request('https://x/api/feedback', { method: 'POST', body: JSON.stringify({ place_id: 'p', kind: 'other', message: 'hello', field: 'fee', value: 'cheap', token: 't' }) }), env: { DB, TURNSTILE_SECRET: 's' } } as any);
+		expect(r.status).toBe(400);
+	});
+});
+

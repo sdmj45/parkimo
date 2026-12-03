@@ -141,3 +141,11 @@ Cloudflare → Web Analytics 新建站点，把 token 设为构建变量 `VITE_C
 - 适用法律后的"消费者调解员 / 管辖法院"（如需要）。
 - 联系邮箱：设置 `CONTACT_EMAIL`，法律页自动显示；删除账号/内容的请求也走这个邮箱。
 - 草稿涵盖：运营方、RGPD、数据许可、托管方（Cloudflare）、账号/评价/照片、本地存储与 Cookie、使用条款（CGU）、免责声明。草稿不是法律意见，正式上线前建议人工审阅。
+
+
+## 后台：路段管理与反馈自动确认
+- **路段管理**（/admin → "路段管理"）：读写私有库 `parking-rules`（Pages 绑定 `RULES`，部署时自动绑定，库必须已存在）。可确认收费/免费、标待核实（隐藏）、标"无停车位"（隐藏）、改来源链接、撤销。修改写入 `segment_overrides` 覆盖层，**不改流水线原始行**，流水线重跑不会冲掉；撤销即删除覆盖行。
+- **停车场覆盖**（/admin → "停车场覆盖"）：公开库 `place_overrides`（fee / spaces）。管理员可手工设置、撤销（含撤销自动采纳）。
+- **自动确认**：用户提交反馈时可附一个结构化建议（收费情况）。同一地点同一字段，≥3 名**独立提交者**（IP 加盐哈希去重）一致、且没有冲突值，则自动采纳，写入 `place_overrides`（source=auto）并记审计。有冲突或不足 3 票留在人工队列。构建时 `pipeline/export_places.py` 叠加到 places.json（构建产物，不提交）；**confidence=high 的数据不被自动结果覆盖**，只接受管理员设置。
+- **生效方式**：写操作立即入库，并发 `repository_dispatch: data-changed` 触发 `deploy.yml` 重新部署（需要已配置的 `DISPATCH_TOKEN`/`GITHUB_TOKEN`；未配置则等下次部署）。
+- 所有后台写操作记入 `admin_audit`（管理员邮箱来自 Access JWT）。

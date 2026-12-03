@@ -36,3 +36,18 @@ export async function dispatchCorrection(env: DispatchEnv, row: FeedbackRow, pat
 	}
 	return res.status === 204 ? 'sent' : 'failed';
 }
+
+/** 数据（覆盖层/路段规则）变更后触发重新部署（deploy.yml 监听 repository_dispatch: data-changed）；未配置时静默跳过 */
+export async function dispatchDeploy(env: DispatchEnv): Promise<'sent' | 'not_configured' | 'failed'> {
+	if (!env.GITHUB_TOKEN || !env.GITHUB_REPO || !/^[\w.-]+\/[\w.-]+$/.test(env.GITHUB_REPO)) return 'not_configured';
+	try {
+		const res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/dispatches`, {
+			method: 'POST',
+			headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'parking-admin', 'content-type': 'application/json' },
+			body: JSON.stringify({ event_type: 'data-changed' })
+		});
+		return res.status === 204 ? 'sent' : 'failed';
+	} catch {
+		return 'failed';
+	}
+}
