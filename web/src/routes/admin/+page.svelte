@@ -14,10 +14,11 @@
 		loading = true; error = '';
 		try {
 			const r = await fetch(`/api/admin/feedback?status=${status}`);
+			if (r.status === 401 || r.status === 403) { if (r.status === 401) location.href = '/api/admin/login'; throw new Error(String(r.status)); }
 			if (!r.ok) throw new Error(String(r.status));
 			items = (await r.json()).items;
 		} catch (e) {
-			error = `加载失败（${(e as Error).message}）。需通过 Cloudflare Access 登录且邮箱在管理员名单内。`;
+			error = `加载失败（${(e as Error).message}）。需用 GitHub 登录且账号在管理员名单内（/api/admin/login）。`;
 			items = [];
 		}
 		loading = false;
