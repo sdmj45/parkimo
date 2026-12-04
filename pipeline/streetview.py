@@ -123,12 +123,13 @@ class Vision:
 
     def groq(self, img):
         """Gemini 额度用完时的备用：Groq 视觉模型（llama-4-scout），同提示词"""
-        if not os.environ.get("GROQ_API_KEY") or self.gq >= self.cap: return None
+        if not os.environ.get("GROQ_API_KEY"): ERR["Groq：工作流没拿到 GROQ_API_KEY"] += 1; return None
+        if self.gq >= self.cap: return None
         if self.gmodel is None:
             d = get_json("https://api.groq.com/openai/v1/models", {"Authorization": "Bearer " + os.environ["GROQ_API_KEY"]})
             ids = [m["id"] for m in (d or {}).get("data", []) if "scout" in m["id"] or "vision" in m["id"]]
             self.gmodel = ids[0] if ids else ""
-        if not self.gmodel: return None
+        if not self.gmodel: ERR["Groq：模型列表里没有 scout/vision"] += 1; return None
         body = {"model": self.gmodel, "temperature": 0, "response_format": {"type": "json_object"}, "messages": [{"role": "user", "content": [{"type": "text", "text": PROMPT}, {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(img).decode()}}]}]}
         try:
             r = self.l._post("groq_sv", "https://api.groq.com/openai/v1/chat/completions", {"Authorization": "Bearer " + os.environ["GROQ_API_KEY"], "User-Agent": "parkimo-pipeline/1.0"}, body, dead_on_429=False)
