@@ -5,7 +5,7 @@
 验证：对 OSM 已有 fee 标签的街段做同样判定，统计准确度（不需要人工抽查）。人工覆盖（street_feature_overrides）的街段跳过。
 用法：python3 -I pipeline/streetview.py [--dept 92] [--limit 150] [--validate 60]
 环境：MAPILLARY_TOKEN（可缺，缺则只用 Panoramax）、GEMINI_API_KEY（可缺，缺则只用收费机）、Cloudflare 凭据或 PIPELINE_LOCAL。"""
-import argparse, base64, json, math, os, random, sys, time, urllib.parse, urllib.request
+import argparse, base64, json, math, os, random, re, shutil, subprocess, sys, tempfile, time, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -111,43 +111,60 @@ def images(g, mx=3):
 
 class Vision:
     def __init__(self, st, cap):
-        self.ok = bool(os.environ.get("GEMINI_API_KEY")); self.cap = cap; self.n = 0; self.gq = 0; self.gmodel = None; self.model = None
-        llm.LIMITS["gemini_sv"] = cap; llm.LIMITS["groq_sv"] = cap  # 单独计数，不占流水线每日额度
+        self.ok = bool(os.environ.get("GEMINI_API_KEY")); self.cap = cap; self.n = 0; self.ocr_n = 0; self.gh_n = 0; self.gh_cap = min(cap, 100); self.gh_models = ["openai/gpt-4.1-mini", "openai/gpt-4o-mini"]; self.model = None
+        llm.LIMITS["gemini_sv"] = cap; llm.LIMITS["github_sv"] = cap  # 单独计数，不占流水线每日额度
         self.l = llm.LLM(st)
-        if not self.ok: return
+        if not self.ok: self.models = []; return
         d = get_json("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {"x-goog-api-key": os.environ["GEMINI_API_KEY"]})
         names = [m["name"] for m in (d or {}).get("models", []) if "generateContent" in m.get("supportedGenerationMethods", [])]
         self.models = [llm.GEMINI_MODEL] if llm.GEMINI_MODEL else llm.rank_flash(names)[:4]  # 某个模型额度为 0 / 用完时换下一个
         self.model = self.models[0] if self.models else None
         self.ok = bool(self.model)
 
-    def groq(self, img):
-        """Gemini 额度用完时的备用：Groq 视觉模型（llama-4-scout），同提示词"""
-        if not os.environ.get("GROQ_API_KEY"): ERR["Groq：工作流没拿到 GROQ_API_KEY"] += 1; return None
-        if self.gq >= self.cap: return None
-        if self.gmodel is None:
-            d = get_json("https://api.groq.com/openai/v1/models", {"Authorization": "Bearer " + os.environ["GROQ_API_KEY"]})
-            ids = [m["id"] for m in (d or {}).get("data", []) if "scout" in m["id"] or "vision" in m["id"]]
-            self.gmodel = ids[0] if ids else ""
-        if not self.gmodel: ERR["Groq：模型列表里没有 scout/vision"] += 1; return None
-        body = {"model": self.gmodel, "temperature": 0, "response_format": {"type": "json_object"}, "messages": [{"role": "user", "content": [{"type": "text", "text": PROMPT}, {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(img).decode()}}]}]}
-        try:
-            r = self.l._post("groq_sv", "https://api.groq.com/openai/v1/chat/completions", {"Authorization": "Bearer " + os.environ["GROQ_API_KEY"], "User-Agent": "parkimo-pipeline/1.0"}, body, dead_on_429=False)
-            self.gq += 1; time.sleep(2)
-            return llm.parse_json(r["choices"][0]["message"]["content"])
-        except llm.QuotaExhausted as e: ERR[f"Groq 额度 {str(e)[:50]}"] += 1; self.gq = self.cap; return None
-        except Exception as e: ERR[f"Groq 出错 {type(e).__name__} {str(e)[:40]}"] += 1; self.gq += 1; return None
+    def gh(self, img):
+        """GitHub Models 视觉（工作流自带 GITHUB_TOKEN，需 permissions: models: read）：gpt-4.1-mini → gpt-4o-mini，新旧入口各试一次"""
+        tok = os.environ.get("GITHUB_MODELS_TOKEN")
+        if not tok: ERR["GitHub Models：没有 GITHUB_MODELS_TOKEN"] += 1; return None
+        if self.gh_n >= self.gh_cap: return None
+        hdr = {"Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json", "User-Agent": "parkimo-pipeline/1.0"}
+        msg = [{"role": "user", "content": [{"type": "text", "text": PROMPT}, {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(img).decode()}}]}]
+        for model in self.gh_models:
+            for url, name in ((llm.GH_URL, model), (llm.GH_URL_OLD, model.split("/")[-1])):
+                try:
+                    r = self.l._post("github_sv", url, hdr, {"model": name, "temperature": 0, "messages": msg}, dead_on_429=False)
+                    self.gh_n += 1; time.sleep(2)
+                    out = llm.parse_json(r["choices"][0]["message"]["content"])
+                    self.gh_models = [model] + [m for m in self.gh_models if m != model]
+                    return out
+                except llm.QuotaExhausted as e: ERR[f"GitHub Models {name} 额度 {str(e)[:40]}"] += 1; self.l.dead.discard("github_sv")
+                except Exception as e: ERR[f"GitHub Models {name} {type(e).__name__} {str(e)[:40]}"] += 1
+        self.gh_n = self.gh_cap  # 候选都不可用，本次不再试
+        return None
+
+    def ocr(self, img):
+        """本地 tesseract 法语 OCR：免费不限量的初筛；整张街景里读到 PAYANT 就当作证据"""
+        if not shutil.which("tesseract"): ERR["OCR：没装 tesseract"] += 1; return None
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "i.jpg"); open(f, "wb").write(img)
+            try: t = subprocess.run(["tesseract", f, "-", "-l", "fra", "--psm", "11"], capture_output=True, text=True, timeout=60).stdout
+            except Exception as e: ERR[f"OCR {type(e).__name__}"] += 1; return None
+        self.ocr_n += 1
+        return bool(re.search(r"P\s?A\s?Y\s?A\s?N\s?T", t.upper()))
 
     def read(self, url):
-        """返回 {payant_text, meter, stalls} 或 None（额度用完/出错）"""
-        img = get_bytes(url) if (self.ok and self.n < self.cap) or self.gq < self.cap else None
+        """返回 {payant_text, via} 或 None：本地 OCR 初筛 → GitHub Models → Gemini（交叉/备用）"""
+        if self.cap <= 0: return None
+        img = get_bytes(url)
         if not img: return None
-        if not self.ok or self.n >= self.cap: return self.groq(img)
+        if self.ocr(img): return {"payant_text": True, "via": "ocr"}
+        r = self.gh(img)
+        if r is not None: return {**r, "via": "github"}
+        if not self.ok or self.n >= self.cap: return None
         body = {"contents": [{"parts": [{"text": PROMPT}, {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(img).decode()}}]}], "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}}
         try:
             r = self.l._post("gemini_sv", f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent", {"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, body, dead_on_429=False)
-            self.n += 1; time.sleep(4)  # 免费层每分钟请求数有限
-            return llm.parse_json(r["candidates"][0]["content"]["parts"][0]["text"])
+            self.n += 1; time.sleep(4)
+            return {**llm.parse_json(r["candidates"][0]["content"]["parts"][0]["text"]), "via": "gemini"}
         except llm.QuotaExhausted as e:
             ERR[f"Gemini 额度 {self.model} {str(e)[:50]}"] += 1
             self.l.dead.discard("gemini_sv"); self.models = self.models[1:]
@@ -163,7 +180,7 @@ def judge(s, vis):
     if meters: return "paid", "meter", {"src": "mapillary", "feature": meters[0][0], "seen": meters[0][1]}
     for im in images(s["g"]):
         r = vis.read(im["url"])
-        if r and (r.get("payant_text") is True): return "paid", "payant_text", {"src": im["src"], "image": im["id"], "date": im["date"]}
+        if r and (r.get("payant_text") is True): return "paid", "payant_" + r["via"], {"src": im["src"], "image": im["id"], "date": im["date"]}
     return None, "none", {}
 
 
@@ -191,7 +208,7 @@ def main():
                 with urllib.request.urlopen(urllib.request.Request("https://graph.mapillary.com/" + what + "?" + urllib.parse.urlencode({"access_token": MLY, **u}), headers=UA), timeout=60) as r: print(f"Mapillary 探针 {what}：HTTP {r.status}，{len(json.loads(r.read()).get('data', []))} 条")
             except Exception as e: print(f"Mapillary 探针 {what}：{getattr(e, 'code', type(e).__name__)} {(e.read()[:120].decode('utf8', 'replace') if hasattr(e, 'read') else '')}")
     vis = Vision(st, 0 if a.no_vision else a.gemini_cap)
-    res = {"paid": 0, "unknown": 0, "meter": 0, "payant_text": 0}
+    res = Counter()
     for s in todo:
         fee, method, ev = judge(s, vis)
         res["paid" if fee else "unknown"] += 1
@@ -206,12 +223,12 @@ def main():
         hit[s["osm_fee"]][1] += 1
         if fee == "paid": hit[s["osm_fee"]][0] += 1
     print("\n=== 试点报告 ===")
-    print(f"待判定街段（OSM 无收费信息）抽样 {len(todo)} 条：判收费 {pct(res['paid'], len(todo))}（收费机 {res['meter']}，地面/标志 PAYANT {res['payant_text']}），其余 {res['unknown']} 条待核实")
+    print(f"待判定街段（OSM 无收费信息）抽样 {len(todo)} 条：判收费 {pct(res['paid'], len(todo))}（收费机 {res['meter']}，照片读到 PAYANT：本地 OCR {res['payant_ocr']} / GitHub Models {res['payant_github']} / Gemini {res['payant_gemini']}），其余 {res['unknown']} 条待核实")
     print(f"验证集（OSM 已标收费）：判出收费 {pct(*hit['paid'])}（召回）")
     print(f"验证集（OSM 已标免费）：误判收费 {pct(*hit['free'])}（假阳性；越低越好）")
     print(f"街景照片覆盖：{pct(STAT['streets_with_img'], STAT['streets'])} 条街段附近有近 4 年的照片（Mapillary {STAT['mly_img']} 张 / Panoramax {STAT['pan_img']} 张，Panoramax 请求失败 {STAT['pan_err']} 次）")
     print("错误统计：" + (", ".join(f"{k}×{v}" for k, v in ERR.most_common(8)) or "无"))
-    print(f"Mapillary 请求失败 {STAT['mly_err']} 次；Gemini 调用 {vis.n} 次，Groq 备用 {vis.gq} 次（上限 {a.gemini_cap}）")
+    print(f"Mapillary 请求失败 {STAT['mly_err']} 次；OCR {vis.ocr_n} 张、GitHub Models {vis.gh_n} 次、Gemini {vis.n} 次（上限 {a.gemini_cap}）")
     return 0
 
 
