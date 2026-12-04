@@ -6,6 +6,7 @@ on:
     inputs:
       dept: { description: '部门号', default: '92' }
       limit: { description: '判定街段抽样数', default: '150' }
+      vision: { description: '是否调用识图模型读照片（PR 自动试跑只做收费机检测）', default: 'true' }
       validate: { description: '验证集（OSM 已标收费）抽样数', default: '60' }
   pull_request:
     paths: ['pipeline/streetview.py', '.github/workflows/streetview.yml']
@@ -25,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Run
         run: |
-          python3 -I pipeline/streetview.py --dept "${{ inputs.dept || '92' }}" --limit "${{ inputs.limit || '150' }}" --validate "${{ inputs.validate || '60' }}" 2>&1 | tee report.txt
+          python3 -I pipeline/streetview.py --dept "${{ inputs.dept || '92' }}" --limit "${{ inputs.limit || '150' }}" --validate "${{ inputs.validate || '60' }}" ${{ inputs.vision == 'true' && ' ' || '--no-vision' }} 2>&1 | tee report.txt
       - name: Summary + PR comment
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }

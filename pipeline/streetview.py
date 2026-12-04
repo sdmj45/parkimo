@@ -171,7 +171,7 @@ def pct(a, b): return f"{a}/{b} ({100 * a // b}%)" if b else "0/0"
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--dept", default="92"); ap.add_argument("--limit", type=int, default=150); ap.add_argument("--validate", type=int, default=60); ap.add_argument("--gemini-cap", type=int, default=150)
+    ap = argparse.ArgumentParser(); ap.add_argument("--dept", default="92"); ap.add_argument("--limit", type=int, default=150); ap.add_argument("--validate", type=int, default=60); ap.add_argument("--gemini-cap", type=int, default=150); ap.add_argument("--no-vision", action="store_true", help="只做收费机检测，不调用识图模型")
     a = ap.parse_args()
     if not (cf.configured() or os.environ.get("PIPELINE_LOCAL")): print("无 Cloudflare 凭据：跳过。"); return 0
     st = cf.Store()
@@ -190,7 +190,7 @@ def main():
             try:
                 with urllib.request.urlopen(urllib.request.Request("https://graph.mapillary.com/" + what + "?" + urllib.parse.urlencode({"access_token": MLY, **u}), headers=UA), timeout=60) as r: print(f"Mapillary 探针 {what}：HTTP {r.status}，{len(json.loads(r.read()).get('data', []))} 条")
             except Exception as e: print(f"Mapillary 探针 {what}：{getattr(e, 'code', type(e).__name__)} {(e.read()[:120].decode('utf8', 'replace') if hasattr(e, 'read') else '')}")
-    vis = Vision(st, a.gemini_cap)
+    vis = Vision(st, 0 if a.no_vision else a.gemini_cap)
     res = {"paid": 0, "unknown": 0, "meter": 0, "payant_text": 0}
     for s in todo:
         fee, method, ev = judge(s, vis)
