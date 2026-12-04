@@ -149,8 +149,8 @@ def main():
     held = {r["fid"] for r in st.query("SELECT fid FROM street_feature_overrides")}  # 人工标过的街段不覆盖
     pool = [s for s in streets if s["fid"] not in held]
     random.seed(20261204)
-    todo = random.sample([s for s in pool if s["osm_fee"] is None], min(a.limit, len(pool)))
-    val = random.sample([s for s in pool if s["osm_fee"]], min(a.validate, len(pool)))
+    unk, known = [s for s in pool if s["osm_fee"] is None], [s for s in pool if s["osm_fee"]]
+    todo, val = random.sample(unk, min(a.limit, len(unk))), random.sample(known, min(a.validate, len(known)))
     print(f"{a.dept} 省：OSM 有停车标签的街段 {len(streets)} 条，其中有收费标签 {sum(1 for s in streets if s['osm_fee'])} 条；人工覆盖跳过 {len(streets) - len(pool)} 条")
     print(f"Mapillary token：{'有' if MLY else '无（只用 Panoramax，且无收费机检测）'}；Gemini：{'有' if os.environ.get('GEMINI_API_KEY') else '无'}")
     vis = Vision(st, a.gemini_cap)
