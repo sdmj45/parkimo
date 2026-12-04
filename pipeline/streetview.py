@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""开放街景判定路边街段是否收费（试点）。只用 Mapillary / Panoramax（均允许再利用），不用 Google 街景。
+判定规则：街段 25 m 内有停车收费机（Mapillary object--parking-meter），或 Gemini 在街景照片里读到地面/标志的"PAYANT"→ paid；
+其他一律 unknown（待核实），绝不判 free。结果存 D1 表 streetview_fee（私有），含来源平台、图片 ID、拍摄日期；照片 CC BY-SA，需署名。
+验证：对 OSM 已有 fee 标签的街段做同样判定，统计准确度（不需要人工抽查）。人工覆盖（street_feature_overrides）的街段跳过。
+用法：python3 -I pipeline/streetview.py [--dept 92] [--limit 150] [--validate 60]
+环境：MAPILLARY_TOKEN（可缺，缺则只用 Panoramax）、GEMINI_API_KEY（可缺，缺则只用收费机）、Cloudflare 凭据或 PIPELINE_LOCAL。"""
+import argparse, base64, json, math, os, random, sys, time, urllib.parse, urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import cf, llm, osm
+
+UA = {"User-Agent": "parkimo-pipeline/1.0"}
+MLY = os.environ.get("MAPILLARY_TOKEN", "")
+FEE = {"yes": "paid", "no": "free"}
+PAN = "https://api.panoramax.xyz/api"
+PROMPT = ("Photo taken from a street in France. Answer in JSON only: "
+          '{"payant_text": true/false, "meter": true/false, "stalls": true/false}. '
+          'payant_text = the word PAYANT is clearly readable painted on the road surface, or a sign clearly says "stationnement payant"/"payant". '
+          "meter = a pay-and-display parking machine (horodateur) is clearly visible. stalls = marked parking bays are visible. "
+          "Do not guess: if unreadable or absent, answer false.")
+
+
+def get_json(url, headers=None, tries=3):
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={**UA, **(headers or {})}), timeout=60) as r: return json.loads(r.read())
+        except Exception as e:
+            if i == tries - 1: return None
+            time.sleep(3 * (i + 1))
+
+
+def get_bytes(url):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r: return r.read()
+    except Exception: return None
+
+
+def dist_to_line(p, line):  # p=(lon,lat)，line=[[lon,lat]]，返回米
+    best = 1e9
+    for a, b in zip(line, line[1:]):
+        ax, ay = (a[0] - p[0]) * 73000, (a[1] - p[1]) * 111000
+        bx, by = (b[0] - p[0]) * 73000, (b[1] - p[1]) * 111000
+        dx, dy = bx - ax, by - ay
+        t = 0 if dx == dy == 0 else max(0, min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy)))
+        best = min(best, math.hypot(ax + t * dx, ay + t * dy))
+    return best
+
+
+def fetch_streets(dept):
+    q = (f'[out:json][timeout:180];area["boundary"="administrative"]["admin_level"="6"]["ref:INSEE"="{dept}"]->.a;'
+         'way(area.a)["highway"]["name"][~"^parking:(lane:)?(left|right|both)$"~"."];out geom tags;')
+    for i in range(4):
+        for ep in osm.OVERPASS:
+            try:
+                req = urllib.request.Request(ep, data=urllib.parse.urlencode({"data": q}).encode(), headers=UA)
+                with urllib.request.urlopen(req, timeout=240) as r: els = json.loads(r.read())["elements"]
+                out = []
+                for e in els:
+                    t, g = e.get("tags", {}), [[p["lon"], p["lat"]] for p in e.get("geometry", [])]
+                    if len(g) < 2: continue
+                    fees = {FEE[t[k]] for k in t if k.startswith("parking:") and k.endswith(":fee") or k.startswith("parking:fee:") if t.get(k) in FEE}
+                    fees |= {FEE[t[k]] for k in ("fee",) if t.get(k) in FEE}
+                    out.append({"fid": f"st-way-{e['id']}", "name": t.get("name"), "g": g, "osm_fee": fees.pop() if len(fees) == 1 else None})
+                return out
+            except Exception: time.sleep(8 + 8 * i)
+    raise RuntimeError("Overpass 失败")
+
+
+def bbox_of(g, pad=0.0003):
+    xs, ys = [p[0] for p in g], [p[1] for p in g]
+    return min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad
+
+
+def mly_meters(g):
+    """Mapillary 地图要素里 25 m 内的停车收费机；返回 [(id, last_seen)]"""
+    if not MLY: return None
+    b = bbox_of(g, 0.0004)
+    d = get_json("https://graph.mapillary.com/map_features?" + urllib.parse.urlencode({"access_token": MLY, "fields": "id,object_value,geometry,last_seen_at", "object_values": "object--parking-meter", "bbox": ",".join(f"{v:.6f}" for v in b)}))
+    if d is None: return None
+    return [(f["id"], (f.get("last_seen_at") or "")[:10]) for f in d.get("data", []) if dist_to_line(f["geometry"]["coordinates"], g) <= 25]
+
+
+def mid(g):
+    return g[len(g) // 2]
+
+
+def images(g, mx=3):
+    """街段附近的开放街景照片，新→旧；返回 [{src,id,date,url}]"""
+    out = []
+    x, y = mid(g); pad = 0.00025
+    if MLY:
+        d = get_json("https://graph.mapillary.com/images?" + urllib.parse.urlencode({"access_token": MLY, "fields": "id,captured_at,thumb_1024_url,is_pano", "bbox": f"{x-pad:.6f},{y-pad:.6f},{x+pad:.6f},{y+pad:.6f}", "limit": 30}))
+        for i in (d or {}).get("data", []):
+            if i.get("thumb_1024_url") and not i.get("is_pano"): out.append({"src": "mapillary", "id": i["id"], "date": time.strftime("%Y-%m-%d", time.gmtime(i["captured_at"] / 1000)), "url": i["thumb_1024_url"]})
+    d = get_json(f"{PAN}/search?" + urllib.parse.urlencode({"bbox": f"{x-pad:.6f},{y-pad:.6f},{x+pad:.6f},{y+pad:.6f}", "limit": 20}))
+    for i in (d or {}).get("features", []):
+        a = i.get("assets", {}); u = (a.get("sd") or a.get("thumb") or {}).get("href")
+        if u: out.append({"src": "panoramax", "id": i["id"], "date": (i.get("properties", {}).get("datetime") or "")[:10], "url": u})
+    out.sort(key=lambda i: i["date"], reverse=True)
+    return [i for i in out if i["date"] >= f"{time.gmtime().tm_year - 4}-01-01"][:mx]
+
+
+class Vision:
+    def __init__(self, st, cap):
+        self.ok = bool(os.environ.get("GEMINI_API_KEY")); self.cap = cap; self.n = 0; self.model = None
+        if not self.ok: return
+        self.l = llm.LLM(st)
+        d = get_json("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {"x-goog-api-key": os.environ["GEMINI_API_KEY"]})
+        names = [m["name"] for m in (d or {}).get("models", []) if "generateContent" in m.get("supportedGenerationMethods", [])]
+        self.model = llm.GEMINI_MODEL or llm.pick_flash(names)
+        self.ok = bool(self.model)
+
+    def read(self, url):
+        """返回 {payant_text, meter, stalls} 或 None（额度用完/出错）"""
+        if not self.ok or self.n >= self.cap: return None
+        img = get_bytes(url)
+        if not img: return None
+        body = {"contents": [{"parts": [{"text": PROMPT}, {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(img).decode()}}]}], "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}}
+        try:
+            r = self.l._post("gemini", f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent", {"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, body, dead_on_429=False)
+            self.n += 1
+            return llm.parse_json(r["candidates"][0]["content"]["parts"][0]["text"])
+        except llm.QuotaExhausted: self.ok = False; return None
+        except Exception: self.n += 1; return None
+
+
+def judge(s, vis):
+    """返回 (fee, method, evidence)；fee 为 paid 或 None"""
+    meters = mly_meters(s["g"])
+    if meters: return "paid", "meter", {"src": "mapillary", "feature": meters[0][0], "seen": meters[0][1]}
+    for im in images(s["g"]):
+        r = vis.read(im["url"])
+        if r and (r.get("payant_text") is True): return "paid", "payant_text", {"src": im["src"], "image": im["id"], "date": im["date"]}
+    return None, "none", {}
+
+
+def pct(a, b): return f"{a}/{b} ({100 * a // b}%)" if b else "0/0"
+
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument("--dept", default="92"); ap.add_argument("--limit", type=int, default=150); ap.add_argument("--validate", type=int, default=60); ap.add_argument("--gemini-cap", type=int, default=150)
+    a = ap.parse_args()
+    if not (cf.configured() or os.environ.get("PIPELINE_LOCAL")): print("无 Cloudflare 凭据：跳过。"); return 0
+    st = cf.Store()
+    st.execute_script("CREATE TABLE IF NOT EXISTS streetview_fee (fid TEXT PRIMARY KEY, name TEXT, fee TEXT, method TEXT, src TEXT, ref TEXT, seen TEXT, checked_at TEXT);")
+    streets = fetch_streets(a.dept)
+    held = {r["fid"] for r in st.query("SELECT fid FROM street_feature_overrides")}  # 人工标过的街段不覆盖
+    pool = [s for s in streets if s["fid"] not in held]
+    random.seed(20261204)
+    todo = random.sample([s for s in pool if s["osm_fee"] is None], min(a.limit, len(pool)))
+    val = random.sample([s for s in pool if s["osm_fee"]], min(a.validate, len(pool)))
+    print(f"{a.dept} 省：OSM 有停车标签的街段 {len(streets)} 条，其中有收费标签 {sum(1 for s in streets if s['osm_fee'])} 条；人工覆盖跳过 {len(streets) - len(pool)} 条")
+    print(f"Mapillary token：{'有' if MLY else '无（只用 Panoramax，且无收费机检测）'}；Gemini：{'有' if os.environ.get('GEMINI_API_KEY') else '无'}")
+    vis = Vision(st, a.gemini_cap)
+    res = {"paid": 0, "unknown": 0, "meter": 0, "payant_text": 0}
+    for s in todo:
+        fee, method, ev = judge(s, vis)
+        res["paid" if fee else "unknown"] += 1
+        if fee:
+            res[method] += 1
+            st.query("INSERT INTO streetview_fee (fid,name,fee,method,src,ref,seen,checked_at) VALUES (?,?,?,?,?,?,?,datetime('now')) ON CONFLICT(fid) DO UPDATE SET fee=excluded.fee,method=excluded.method,src=excluded.src,ref=excluded.ref,seen=excluded.seen,checked_at=excluded.checked_at",
+                     (s["fid"], s["name"], fee, method, ev.get("src"), ev.get("feature") or ev.get("image"), ev.get("seen") or ev.get("date")))
+    # 验证集：对已有 OSM 收费标签的街段做同样判定（不写库）
+    hit = {"paid": [0, 0], "free": [0, 0]}  # [判为 paid 的数量, 总数]
+    for s in val:
+        fee, method, ev = judge(s, vis)
+        hit[s["osm_fee"]][1] += 1
+        if fee == "paid": hit[s["osm_fee"]][0] += 1
+    print("\n=== 试点报告 ===")
+    print(f"待判定街段（OSM 无收费信息）抽样 {len(todo)} 条：判收费 {pct(res['paid'], len(todo))}（收费机 {res['meter']}，地面/标志 PAYANT {res['payant_text']}），其余 {res['unknown']} 条待核实")
+    print(f"验证集（OSM 已标收费）：判出收费 {pct(*hit['paid'])}（召回）")
+    print(f"验证集（OSM 已标免费）：误判收费 {pct(*hit['free'])}（假阳性；越低越好）")
+    print(f"Gemini 调用 {vis.n} 次（上限 {a.gemini_cap}）")
+    return 0
+
+
+if __name__ == "__main__": sys.exit(main())

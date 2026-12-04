@@ -44,3 +44,7 @@ Cloudflare 没有"超额自动封锁"开关，所以流水线自己限：每次�
 
 ## 市镇级收费区域（commune_zones）
 文档只写收费区域、价格和时段而不列街名时（没有任何已核对街段的市镇），流水线另外提取“区域名 + 价格 + 时段”：同样两个模型一致（区域名、收费类别、价格数字、时段数字全部相同）才 verified，价格和时段只保留原文里能找到的字句，不改写不翻译。数据存在私有 D1 的 `commune_zones` 表，构建时由 `export_layers.py` 导出到 `web/static/layers/commune_zones.json`（不提交仓库）。前端点击某条状态未知的 OSM 街道时，按市镇外包框匹配，在详情里显示“该市镇的收费区域（街道待核实）”。仅有区域数据的市镇状态为 published，`manual_reason=zones_only`。
+
+## 开放街景判定收费（试点，`pipeline/streetview.py` + `streetview.yml`）
+只用 Mapillary / Panoramax（CC BY-SA，需署名），不用 Google 街景（条款禁止批量读取）。街段 25 m 内有 Mapillary 停车收费机（`object--parking-meter`），或 Gemini 在近 4 年照片里读到地面/标志的"PAYANT" → `paid`；其余一律待核实，**绝不判 free**。结果（来源平台、图片/要素 ID、拍摄日期）存 D1 表 `streetview_fee`，暂不上图层；`street_feature_overrides` 里人工标过的街段跳过。验证：对 OSM 已有收费标签的街段做同样判定，报告召回和假阳性。
+需要：`MAPILLARY_TOKEN`（仓库变量或 Secret；https://www.mapillary.com/developer 注册应用取 Client Token，已有则复用），`GEMINI_API_KEY`（已有）。Actions → "Streetview fee pilot" 手动运行，参数 `dept`/`limit`/`validate`。
