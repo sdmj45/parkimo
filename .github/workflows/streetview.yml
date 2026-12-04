@@ -1,6 +1,6 @@
 name: Streetview fee pilot
 # 用开放街景（Mapillary 收费机 + Panoramax/Mapillary 照片里的"PAYANT"）判定路边街段是否收费的试点。结果只存私有 D1 表 streetview_fee，不进仓库、暂不上图层。
-# 手动运行，或改动本脚本的 PR 自动试跑并把汇总数字评论到 PR（只含计数，不含街名）。
+# 手动运行，或改动本脚本的 PR 自动试跑（MAPILLARY_TOKEN 已配置）并把汇总数字评论到 PR（只含计数，不含街名）。
 on:
   workflow_dispatch:
     inputs:
