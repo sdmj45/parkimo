@@ -54,7 +54,7 @@ def dist_to_line(p, line):  # p=(lon,lat)，line=[[lon,lat]]，返回米
 def fetch_streets(dept):
     q = (f'[out:json][timeout:180];area["boundary"="administrative"]["admin_level"="6"]["ref:INSEE"="{dept}"]->.a;'
          'way(area.a)["highway"]["name"][~"^parking:(lane:)?(left|right|both)$"~"."];out geom tags;')
-    for i in range(4):
+    for i in range(6):
         for ep in osm.OVERPASS:
             try:
                 req = urllib.request.Request(ep, data=urllib.parse.urlencode({"data": q}).encode(), headers=UA)
@@ -67,7 +67,7 @@ def fetch_streets(dept):
                     fees |= {FEE[t[k]] for k in ("fee",) if t.get(k) in FEE}
                     out.append({"fid": f"st-way-{e['id']}", "name": t.get("name"), "g": g, "osm_fee": fees.pop() if len(fees) == 1 else None})
                 return out
-            except Exception: time.sleep(8 + 8 * i)
+            except Exception: time.sleep(15 + 15 * i)
     raise RuntimeError("Overpass 失败")
 
 
