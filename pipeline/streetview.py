@@ -11,6 +11,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import cf, llm, osm
 
+from collections import Counter
+ERR = Counter()
 STAT = {"mly_img": 0, "pan_img": 0, "pan_err": 0, "mly_err": 0, "streets_with_img": 0, "streets": 0}
 UA = {"User-Agent": "parkimo-pipeline/1.0"}
 MLY = os.environ.get("MAPILLARY_TOKEN", "")
@@ -28,14 +30,14 @@ def get_json(url, headers=None, tries=3):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={**UA, **(headers or {})}), timeout=60) as r: return json.loads(r.read())
         except Exception as e:
-            if i == tries - 1: return None
+            if i == tries - 1: ERR[f"{url.split('?')[0].split('/')[2]} {getattr(e, 'code', type(e).__name__)}"] += 1; return None
             time.sleep(3 * (i + 1))
 
 
 def get_bytes(url):
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r: return r.read()
-    except Exception: return None
+    except Exception as e: ERR[f"下载照片 {url.split('/')[2]} {getattr(e, 'code', type(e).__name__)}"] += 1; return None
 
 
 def dist_to_line(p, line):  # p=(lon,lat)，line=[[lon,lat]]，返回米
@@ -111,6 +113,8 @@ class Vision:
     def __init__(self, st, cap):
         self.ok = bool(os.environ.get("GEMINI_API_KEY")); self.cap = cap; self.n = 0; self.model = None
         if not self.ok: return
+        llm.LLM  # 单独计数，不占流水线每日 Gemini 额度
+        llm.LIMITS["gemini_sv"] = cap
         self.l = llm.LLM(st)
         d = get_json("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {"x-goog-api-key": os.environ["GEMINI_API_KEY"]})
         names = [m["name"] for m in (d or {}).get("models", []) if "generateContent" in m.get("supportedGenerationMethods", [])]
@@ -124,11 +128,11 @@ class Vision:
         if not img: return None
         body = {"contents": [{"parts": [{"text": PROMPT}, {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(img).decode()}}]}], "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}}
         try:
-            r = self.l._post("gemini", f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent", {"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, body, dead_on_429=False)
+            r = self.l._post("gemini_sv", f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent", {"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, body, dead_on_429=False)
             self.n += 1
             return llm.parse_json(r["candidates"][0]["content"]["parts"][0]["text"])
-        except llm.QuotaExhausted: self.ok = False; return None
-        except Exception: self.n += 1; return None
+        except llm.QuotaExhausted as e: ERR[f"Gemini 额度/权限 {str(e)[:60]}"] += 1; self.ok = False; return None
+        except Exception as e: ERR[f"Gemini 出错 {type(e).__name__} {str(e)[:40]}"] += 1; self.n += 1; return None
 
 
 def judge(s, vis):
@@ -179,6 +183,7 @@ def main():
     print(f"验证集（OSM 已标收费）：判出收费 {pct(*hit['paid'])}（召回）")
     print(f"验证集（OSM 已标免费）：误判收费 {pct(*hit['free'])}（假阳性；越低越好）")
     print(f"街景照片覆盖：{pct(STAT['streets_with_img'], STAT['streets'])} 条街段附近有近 4 年的照片（Mapillary {STAT['mly_img']} 张 / Panoramax {STAT['pan_img']} 张，Panoramax 请求失败 {STAT['pan_err']} 次）")
+    print("错误统计：" + (", ".join(f"{k}×{v}" for k, v in ERR.most_common(8)) or "无"))
     print(f"Mapillary 请求失败 {STAT['mly_err']} 次；Gemini 调用 {vis.n} 次（上限 {a.gemini_cap}）")
     return 0
 
