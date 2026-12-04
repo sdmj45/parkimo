@@ -11,6 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import cf, llm, osm
 
+STAT = {"mly_img": 0, "pan_img": 0, "pan_err": 0, "mly_err": 0, "streets_with_img": 0, "streets": 0}
 UA = {"User-Agent": "parkimo-pipeline/1.0"}
 MLY = os.environ.get("MAPILLARY_TOKEN", "")
 FEE = {"yes": "paid", "no": "free"}
@@ -78,7 +79,7 @@ def mly_meters(g):
     if not MLY: return None
     b = bbox_of(g, 0.0004)
     d = get_json("https://graph.mapillary.com/map_features?" + urllib.parse.urlencode({"access_token": MLY, "fields": "id,object_value,geometry,last_seen_at", "object_values": "object--parking-meter", "bbox": ",".join(f"{v:.6f}" for v in b)}))
-    if d is None: return None
+    if d is None: STAT["mly_err"] += 1; return None
     return [(f["id"], (f.get("last_seen_at") or "")[:10]) for f in d.get("data", []) if dist_to_line(f["geometry"]["coordinates"], g) <= 25]
 
 
@@ -95,11 +96,15 @@ def images(g, mx=3):
         for i in (d or {}).get("data", []):
             if i.get("thumb_1024_url") and not i.get("is_pano"): out.append({"src": "mapillary", "id": i["id"], "date": time.strftime("%Y-%m-%d", time.gmtime(i["captured_at"] / 1000)), "url": i["thumb_1024_url"]})
     d = get_json(f"{PAN}/search?" + urllib.parse.urlencode({"bbox": f"{x-pad:.6f},{y-pad:.6f},{x+pad:.6f},{y+pad:.6f}", "limit": 20}))
+    if d is None: STAT["pan_err"] += 1
     for i in (d or {}).get("features", []):
         a = i.get("assets", {}); u = (a.get("sd") or a.get("thumb") or {}).get("href")
         if u: out.append({"src": "panoramax", "id": i["id"], "date": (i.get("properties", {}).get("datetime") or "")[:10], "url": u})
     out.sort(key=lambda i: i["date"], reverse=True)
-    return [i for i in out if i["date"] >= f"{time.gmtime().tm_year - 4}-01-01"][:mx]
+    out = [i for i in out if i["date"] >= f"{time.gmtime().tm_year - 4}-01-01"][:mx]
+    STAT["streets"] += 1; STAT["streets_with_img"] += bool(out)
+    for i in out: STAT["mly_img" if i["src"] == "mapillary" else "pan_img"] += 1
+    return out
 
 
 class Vision:
@@ -152,6 +157,7 @@ def main():
     unk, known = [s for s in pool if s["osm_fee"] is None], [s for s in pool if s["osm_fee"]]
     todo, val = random.sample(unk, min(a.limit, len(unk))), random.sample(known, min(a.validate, len(known)))
     print(f"{a.dept} 省：OSM 有停车标签的街段 {len(streets)} 条，其中有收费标签 {sum(1 for s in streets if s['osm_fee'])} 条；人工覆盖跳过 {len(streets) - len(pool)} 条")
+    print(f"MAPILLARY_TOKEN 环境变量长度：{len(MLY)}（0=工作流没拿到，检查变量/Secret 名是否为 MAPILLARY_TOKEN）")
     print(f"Mapillary token：{'有' if MLY else '无（只用 Panoramax，且无收费机检测）'}；Gemini：{'有' if os.environ.get('GEMINI_API_KEY') else '无'}")
     vis = Vision(st, a.gemini_cap)
     res = {"paid": 0, "unknown": 0, "meter": 0, "payant_text": 0}
@@ -172,7 +178,8 @@ def main():
     print(f"待判定街段（OSM 无收费信息）抽样 {len(todo)} 条：判收费 {pct(res['paid'], len(todo))}（收费机 {res['meter']}，地面/标志 PAYANT {res['payant_text']}），其余 {res['unknown']} 条待核实")
     print(f"验证集（OSM 已标收费）：判出收费 {pct(*hit['paid'])}（召回）")
     print(f"验证集（OSM 已标免费）：误判收费 {pct(*hit['free'])}（假阳性；越低越好）")
-    print(f"Gemini 调用 {vis.n} 次（上限 {a.gemini_cap}）")
+    print(f"街景照片覆盖：{pct(STAT['streets_with_img'], STAT['streets'])} 条街段附近有近 4 年的照片（Mapillary {STAT['mly_img']} 张 / Panoramax {STAT['pan_img']} 张，Panoramax 请求失败 {STAT['pan_err']} 次）")
+    print(f"Mapillary 请求失败 {STAT['mly_err']} 次；Gemini 调用 {vis.n} 次（上限 {a.gemini_cap}）")
     return 0
 
 
