@@ -118,7 +118,8 @@ class Vision:
         self.l = llm.LLM(st)
         d = get_json("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {"x-goog-api-key": os.environ["GEMINI_API_KEY"]})
         names = [m["name"] for m in (d or {}).get("models", []) if "generateContent" in m.get("supportedGenerationMethods", [])]
-        self.model = llm.GEMINI_MODEL or llm.pick_flash(names)
+        self.models = [llm.GEMINI_MODEL] if llm.GEMINI_MODEL else llm.rank_flash(names)[:4]  # 某个模型额度为 0 / 用完时换下一个
+        self.model = self.models[0] if self.models else None
         self.ok = bool(self.model)
 
     def read(self, url):
@@ -129,9 +130,14 @@ class Vision:
         body = {"contents": [{"parts": [{"text": PROMPT}, {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(img).decode()}}]}], "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}}
         try:
             r = self.l._post("gemini_sv", f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent", {"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, body, dead_on_429=False)
-            self.n += 1
+            self.n += 1; time.sleep(4)  # 免费层每分钟请求数有限
             return llm.parse_json(r["candidates"][0]["content"]["parts"][0]["text"])
-        except llm.QuotaExhausted as e: ERR[f"Gemini 额度/权限 {str(e)[:60]}"] += 1; self.ok = False; return None
+        except llm.QuotaExhausted as e:
+            ERR[f"Gemini 额度 {self.model} {str(e)[:50]}"] += 1
+            self.l.dead.discard("gemini_sv"); self.models = self.models[1:]
+            if self.models: self.model = self.models[0]
+            else: self.ok = False
+            return None
         except Exception as e: ERR[f"Gemini 出错 {type(e).__name__} {str(e)[:40]}"] += 1; self.n += 1; return None
 
 
@@ -163,6 +169,11 @@ def main():
     print(f"{a.dept} 省：OSM 有停车标签的街段 {len(streets)} 条，其中有收费标签 {sum(1 for s in streets if s['osm_fee'])} 条；人工覆盖跳过 {len(streets) - len(pool)} 条")
     print(f"MAPILLARY_TOKEN 环境变量长度：{len(MLY)}（0=工作流没拿到，检查变量/Secret 名是否为 MAPILLARY_TOKEN）")
     print(f"Mapillary token：{'有' if MLY else '无（只用 Panoramax，且无收费机检测）'}；Gemini：{'有' if os.environ.get('GEMINI_API_KEY') else '无'}")
+    if MLY:  # 探针：巴黎周边一个较大范围，看 Mapillary 接口是否有数据、报什么错
+        for what, u in (("images", {"fields": "id", "bbox": "2.2400,48.8900,2.2500,48.8950", "limit": 5}), ("map_features", {"fields": "id,object_value", "object_values": "object--parking-meter", "bbox": "2.2400,48.8900,2.2500,48.8950", "limit": 5})):
+            try:
+                with urllib.request.urlopen(urllib.request.Request("https://graph.mapillary.com/" + what + "?" + urllib.parse.urlencode({"access_token": MLY, **u}), headers=UA), timeout=60) as r: print(f"Mapillary 探针 {what}：HTTP {r.status}，{len(json.loads(r.read()).get('data', []))} 条")
+            except Exception as e: print(f"Mapillary 探针 {what}：{getattr(e, 'code', type(e).__name__)} {(e.read()[:120].decode('utf8', 'replace') if hasattr(e, 'read') else '')}")
     vis = Vision(st, a.gemini_cap)
     res = {"paid": 0, "unknown": 0, "meter": 0, "payant_text": 0}
     for s in todo:
