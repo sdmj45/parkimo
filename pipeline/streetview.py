@@ -111,22 +111,37 @@ def images(g, mx=3):
 
 class Vision:
     def __init__(self, st, cap):
-        self.ok = bool(os.environ.get("GEMINI_API_KEY")); self.cap = cap; self.n = 0; self.model = None
-        if not self.ok: return
-        llm.LLM  # 单独计数，不占流水线每日 Gemini 额度
-        llm.LIMITS["gemini_sv"] = cap
+        self.ok = bool(os.environ.get("GEMINI_API_KEY")); self.cap = cap; self.n = 0; self.gq = 0; self.gmodel = None; self.model = None
+        llm.LIMITS["gemini_sv"] = cap; llm.LIMITS["groq_sv"] = cap  # 单独计数，不占流水线每日额度
         self.l = llm.LLM(st)
+        if not self.ok: return
         d = get_json("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {"x-goog-api-key": os.environ["GEMINI_API_KEY"]})
         names = [m["name"] for m in (d or {}).get("models", []) if "generateContent" in m.get("supportedGenerationMethods", [])]
         self.models = [llm.GEMINI_MODEL] if llm.GEMINI_MODEL else llm.rank_flash(names)[:4]  # 某个模型额度为 0 / 用完时换下一个
         self.model = self.models[0] if self.models else None
         self.ok = bool(self.model)
 
+    def groq(self, img):
+        """Gemini 额度用完时的备用：Groq 视觉模型（llama-4-scout），同提示词"""
+        if not os.environ.get("GROQ_API_KEY") or self.gq >= self.cap: return None
+        if self.gmodel is None:
+            d = get_json("https://api.groq.com/openai/v1/models", {"Authorization": "Bearer " + os.environ["GROQ_API_KEY"]})
+            ids = [m["id"] for m in (d or {}).get("data", []) if "scout" in m["id"] or "vision" in m["id"]]
+            self.gmodel = ids[0] if ids else ""
+        if not self.gmodel: return None
+        body = {"model": self.gmodel, "temperature": 0, "response_format": {"type": "json_object"}, "messages": [{"role": "user", "content": [{"type": "text", "text": PROMPT}, {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(img).decode()}}]}]}
+        try:
+            r = self.l._post("groq_sv", "https://api.groq.com/openai/v1/chat/completions", {"Authorization": "Bearer " + os.environ["GROQ_API_KEY"], "User-Agent": "parkimo-pipeline/1.0"}, body, dead_on_429=False)
+            self.gq += 1; time.sleep(2)
+            return llm.parse_json(r["choices"][0]["message"]["content"])
+        except llm.QuotaExhausted as e: ERR[f"Groq 额度 {str(e)[:50]}"] += 1; self.gq = self.cap; return None
+        except Exception as e: ERR[f"Groq 出错 {type(e).__name__} {str(e)[:40]}"] += 1; self.gq += 1; return None
+
     def read(self, url):
         """返回 {payant_text, meter, stalls} 或 None（额度用完/出错）"""
-        if not self.ok or self.n >= self.cap: return None
-        img = get_bytes(url)
+        img = get_bytes(url) if (self.ok and self.n < self.cap) or self.gq < self.cap else None
         if not img: return None
+        if not self.ok or self.n >= self.cap: return self.groq(img)
         body = {"contents": [{"parts": [{"text": PROMPT}, {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(img).decode()}}]}], "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}}
         try:
             r = self.l._post("gemini_sv", f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent", {"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, body, dead_on_429=False)
@@ -195,7 +210,7 @@ def main():
     print(f"验证集（OSM 已标免费）：误判收费 {pct(*hit['free'])}（假阳性；越低越好）")
     print(f"街景照片覆盖：{pct(STAT['streets_with_img'], STAT['streets'])} 条街段附近有近 4 年的照片（Mapillary {STAT['mly_img']} 张 / Panoramax {STAT['pan_img']} 张，Panoramax 请求失败 {STAT['pan_err']} 次）")
     print("错误统计：" + (", ".join(f"{k}×{v}" for k, v in ERR.most_common(8)) or "无"))
-    print(f"Mapillary 请求失败 {STAT['mly_err']} 次；Gemini 调用 {vis.n} 次（上限 {a.gemini_cap}）")
+    print(f"Mapillary 请求失败 {STAT['mly_err']} 次；Gemini 调用 {vis.n} 次，Groq 备用 {vis.gq} 次（上限 {a.gemini_cap}）")
     return 0
 
 
