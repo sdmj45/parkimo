@@ -111,8 +111,8 @@ def images(g, mx=3):
 
 class Vision:
     def __init__(self, st, cap):
-        self.ok = bool(os.environ.get("GEMINI_API_KEY")); self.cap = cap; self.n = 0; self.ocr_n = 0; self.gh_n = 0; self.gh_cap = min(cap, 100); self.gh_models = ["openai/gpt-4.1-mini", "openai/gpt-4o-mini"]; self.model = None
-        llm.LIMITS["gemini_sv"] = cap; llm.LIMITS["github_sv"] = cap  # 单独计数，不占流水线每日额度
+        self.ok = bool(os.environ.get("GEMINI_API_KEY")); self.cap = cap; self.n = 0; self.ocr_n = 0; self.glm_n = 0; self.glm_cap = min(cap, 400); self.gh_n = 0; self.gh_cap = min(cap, 100); self.gh_models = ["openai/gpt-4.1-mini", "openai/gpt-4o-mini"]; self.model = None
+        llm.LIMITS["gemini_sv"] = cap; llm.LIMITS["github_sv"] = cap; llm.LIMITS["glm_sv"] = cap  # 单独计数，不占流水线每日额度
         self.l = llm.LLM(st)
         if not self.ok: self.models = []; return
         d = get_json("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {"x-goog-api-key": os.environ["GEMINI_API_KEY"]})
@@ -141,6 +141,18 @@ class Vision:
         self.gh_n = self.gh_cap  # 候选都不可用，本次不再试
         return None
 
+    def glm(self, img):
+        """z.ai 国际站免费视觉模型 glm-4.6v-flash（定价页标 Free）。模型名写死，绝不调用 FlashX 等付费模型"""
+        key = os.environ.get("ZAI_API_KEY")
+        if not key or self.glm_n >= self.glm_cap: return None
+        body = {"model": "glm-4.6v-flash", "temperature": 0.01, "thinking": {"type": "disabled"}, "messages": [{"role": "user", "content": [{"type": "text", "text": PROMPT}, {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(img).decode()}}]}]}
+        try:
+            r = self.l._post("glm_sv", "https://api.z.ai/api/paas/v4/chat/completions", {"Authorization": "Bearer " + key, "User-Agent": "parkimo-pipeline/1.0"}, body, dead_on_429=False)
+            self.glm_n += 1; time.sleep(1)  # 免费模型并发 1，顺序调用
+            return llm.parse_json(r["choices"][0]["message"]["content"])
+        except llm.QuotaExhausted as e: ERR[f"GLM 额度/权限 {str(e)[:50]}"] += 1; self.glm_n = self.glm_cap; return None
+        except Exception as e: ERR[f"GLM {type(e).__name__} {str(e)[:50]}"] += 1; self.glm_n += 1; return None
+
     def ocr(self, img):
         """本地 tesseract 法语 OCR：免费不限量的初筛；整张街景里读到 PAYANT 就当作证据"""
         if not shutil.which("tesseract"): ERR["OCR：没装 tesseract"] += 1; return None
@@ -152,11 +164,13 @@ class Vision:
         return bool(re.search(r"P\s?A\s?Y\s?A\s?N\s?T", t.upper()))
 
     def read(self, url):
-        """返回 {payant_text, via} 或 None：本地 OCR 初筛 → GitHub Models → Gemini（交叉/备用）"""
+        """返回 {payant_text, via} 或 None：本地 OCR 初筛 → z.ai GLM-4.6V-Flash（免费）→ GitHub Models → Gemini（交叉/备用）"""
         if self.cap <= 0: return None
         img = get_bytes(url)
         if not img: return None
         if self.ocr(img): return {"payant_text": True, "via": "ocr"}
+        r = self.glm(img)
+        if r is not None: return {**r, "via": "glm"}
         r = self.gh(img)
         if r is not None: return {**r, "via": "github"}
         if not self.ok or self.n >= self.cap: return None
@@ -223,12 +237,12 @@ def main():
         hit[s["osm_fee"]][1] += 1
         if fee == "paid": hit[s["osm_fee"]][0] += 1
     print("\n=== 试点报告 ===")
-    print(f"待判定街段（OSM 无收费信息）抽样 {len(todo)} 条：判收费 {pct(res['paid'], len(todo))}（收费机 {res['meter']}，照片读到 PAYANT：本地 OCR {res['payant_ocr']} / GitHub Models {res['payant_github']} / Gemini {res['payant_gemini']}），其余 {res['unknown']} 条待核实")
+    print(f"待判定街段（OSM 无收费信息）抽样 {len(todo)} 条：判收费 {pct(res['paid'], len(todo))}（收费机 {res['meter']}，照片读到 PAYANT：本地 OCR {res['payant_ocr']} / GLM {res['payant_glm']} / GitHub Models {res['payant_github']} / Gemini {res['payant_gemini']}），其余 {res['unknown']} 条待核实")
     print(f"验证集（OSM 已标收费）：判出收费 {pct(*hit['paid'])}（召回）")
     print(f"验证集（OSM 已标免费）：误判收费 {pct(*hit['free'])}（假阳性；越低越好）")
     print(f"街景照片覆盖：{pct(STAT['streets_with_img'], STAT['streets'])} 条街段附近有近 4 年的照片（Mapillary {STAT['mly_img']} 张 / Panoramax {STAT['pan_img']} 张，Panoramax 请求失败 {STAT['pan_err']} 次）")
     print("错误统计：" + (", ".join(f"{k}×{v}" for k, v in ERR.most_common(8)) or "无"))
-    print(f"Mapillary 请求失败 {STAT['mly_err']} 次；OCR {vis.ocr_n} 张、GitHub Models {vis.gh_n} 次、Gemini {vis.n} 次（上限 {a.gemini_cap}）")
+    print(f"Mapillary 请求失败 {STAT['mly_err']} 次；OCR {vis.ocr_n} 张、GLM {vis.glm_n} 次、GitHub Models {vis.gh_n} 次、Gemini {vis.n} 次（上限 {a.gemini_cap}）")
     return 0
 
 
