@@ -168,22 +168,13 @@ class Vision:
         self.ocr_n += 1
         return bool(re.search(r"P\s?A\s?Y\s?A\s?N\s?T", t.upper()))
 
-    def read(self, url):
-        """返回 {payant_text, via} 或 None：本地 OCR 初筛 → z.ai GLM-4.6V-Flash（免费）→ GitHub Models → Gemini（交叉/备用）"""
-        if self.cap <= 0: return None
-        img = get_bytes(url)
-        if not img: return None
-        if self.ocr(img): return {"payant_text": True, "via": "ocr"}
-        r = self.glm(img)
-        if r is not None: return {**r, "via": "glm"}
-        r = self.gh(img)
-        if r is not None: return {**r, "via": "github"}
+    def gemini(self, img):
         if not self.ok or self.n >= self.cap: return None
         body = {"contents": [{"parts": [{"text": PROMPT}, {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(img).decode()}}]}], "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}}
         try:
             r = self.l._post("gemini_sv", f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent", {"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, body, dead_on_429=False)
             self.n += 1; time.sleep(4)
-            return {**llm.parse_json(r["candidates"][0]["content"]["parts"][0]["text"]), "via": "gemini"}
+            return llm.parse_json(r["candidates"][0]["content"]["parts"][0]["text"])
         except llm.QuotaExhausted as e:
             ERR[f"Gemini 额度 {self.model} {str(e)[:50]}"] += 1
             self.l.dead.discard("gemini_sv"); self.models = self.models[1:]
@@ -191,6 +182,20 @@ class Vision:
             else: self.ok = False
             return None
         except Exception as e: ERR[f"Gemini 出错 {type(e).__name__} {str(e)[:40]}"] += 1; self.n += 1; return None
+
+    def read(self, url):
+        """返回 {payant_text, via} 或 None：本地 OCR 初筛 → z.ai GLM-4.6V-Flash（免费）→ GitHub Models → Gemini（交叉/备用）"""
+        if self.cap <= 0: return None
+        img = get_bytes(url)
+        if not img: return None
+        if self.ocr(img): return {"payant_text": True, "via": "ocr"}
+        r = self.gemini(img)
+        if r is not None: return {**r, "via": "gemini"}
+        r = self.glm(img)
+        if r is not None: return {**r, "via": "glm"}
+        r = self.gh(img)
+        if r is not None: return {**r, "via": "github"}
+        return None
 
 
 def judge(s, vis):
@@ -215,8 +220,9 @@ def main():
     streets = fetch_streets(a.dept)
     held = {r["fid"] for r in st.query("SELECT fid FROM street_feature_overrides")}  # 人工标过的街段不覆盖
     pool = [s for s in streets if s["fid"] not in held]
-    random.seed(20261204)
-    unk, known = [s for s in pool if s["osm_fee"] is None], [s for s in pool if s["osm_fee"]]
+    random.seed(time.strftime('%Y-%m-%d', time.gmtime()))
+    done = {r["fid"] for r in st.query("SELECT fid FROM streetview_fee")}  # 已判出收费的不再重判，每天换一批新的
+    unk, known = [s for s in pool if s["osm_fee"] is None and s["fid"] not in done], [s for s in pool if s["osm_fee"]]
     todo, val = random.sample(unk, min(a.limit, len(unk))), random.sample(known, min(a.validate, len(known)))
     print(f"{a.dept} 省：OSM 有停车标签的街段 {len(streets)} 条，其中有收费标签 {sum(1 for s in streets if s['osm_fee'])} 条；人工覆盖跳过 {len(streets) - len(pool)} 条")
     print(f"MAPILLARY_TOKEN 环境变量长度：{len(MLY)}（0=工作流没拿到，检查变量/Secret 名是否为 MAPILLARY_TOKEN）")
