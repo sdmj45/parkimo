@@ -36,3 +36,4 @@ jobs:
           { echo '```'; grep -v -E 'Traceback' report.txt | tail -25; echo '```'; } > body.md
           cat body.md >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ github.event_name }}" = pull_request ]; then gh pr comment "${{ github.event.pull_request.number }}" --repo "$GITHUB_REPOSITORY" --body-file body.md; fi
+# 重跑 2026-12-05（Gemini 额度重置后）
