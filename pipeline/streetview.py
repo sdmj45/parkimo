@@ -111,7 +111,7 @@ def images(g, mx=3):
 
 class Vision:
     def __init__(self, st, cap):
-        self.ok = bool(os.environ.get("GEMINI_API_KEY")); self.cap = cap; self.n = 0; self.ocr_n = 0; self.glm_n = 0; self.glm_cap = min(cap, 400); self.gh_n = 0; self.gh_cap = min(cap, 100); self.gh_models = ["openai/gpt-4.1-mini", "openai/gpt-4o-mini"]; self.model = None
+        self.ok = bool(os.environ.get("GEMINI_API_KEY")); self.cap = cap; self.n = 0; self.ocr_n = 0; self.glm_n = 0; self.glm_bad = 0; self.glm_ok = 0; self.glm_stalls = 0; self.glm_meter = 0; self.glm_cap = min(cap, 400); self.gh_n = 0; self.gh_cap = min(cap, 100); self.gh_models = ["openai/gpt-4.1-mini", "openai/gpt-4o-mini"]; self.model = None
         llm.LIMITS["gemini_sv"] = cap; llm.LIMITS["github_sv"] = cap; llm.LIMITS["glm_sv"] = cap  # 单独计数，不占流水线每日额度
         self.l = llm.LLM(st)
         if not self.ok: self.models = []; return
@@ -148,9 +148,14 @@ class Vision:
         body = {"model": "glm-4.6v-flash", "temperature": 0.01, "thinking": {"type": "disabled"}, "messages": [{"role": "user", "content": [{"type": "text", "text": PROMPT}, {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(img).decode()}}]}]}
         try:
             r = self.l._post("glm_sv", "https://api.z.ai/api/paas/v4/chat/completions", {"Authorization": "Bearer " + key, "User-Agent": "parkimo-pipeline/1.0"}, body, dead_on_429=False)
-            self.glm_n += 1; time.sleep(1)  # 免费模型并发 1，顺序调用
-            return llm.parse_json(r["choices"][0]["message"]["content"])
-        except llm.QuotaExhausted as e: ERR[f"GLM 额度/权限 {str(e)[:50]}"] += 1; self.glm_n = self.glm_cap; return None
+            self.glm_n += 1; self.glm_bad = 0; time.sleep(1)  # 免费模型并发 1，顺序调用
+            out = llm.parse_json(r["choices"][0]["message"]["content"])
+            self.glm_ok += 1; self.glm_stalls += bool(out.get("stalls")); self.glm_meter += bool(out.get("meter"))
+            return out
+        except llm.QuotaExhausted as e:  # 429"服务繁忙"多半是暂时的：连续 5 次才停用
+            ERR[f"GLM 429 {str(e)[:60]}"] += 1; self.glm_bad += 1; time.sleep(30)
+            if self.glm_bad >= 5: self.glm_n = self.glm_cap
+            self.l.dead.discard("glm_sv"); return None
         except Exception as e: ERR[f"GLM {type(e).__name__} {str(e)[:50]}"] += 1; self.glm_n += 1; return None
 
     def ocr(self, img):
@@ -242,7 +247,7 @@ def main():
     print(f"验证集（OSM 已标免费）：误判收费 {pct(*hit['free'])}（假阳性；越低越好）")
     print(f"街景照片覆盖：{pct(STAT['streets_with_img'], STAT['streets'])} 条街段附近有近 4 年的照片（Mapillary {STAT['mly_img']} 张 / Panoramax {STAT['pan_img']} 张，Panoramax 请求失败 {STAT['pan_err']} 次）")
     print("错误统计：" + (", ".join(f"{k}×{v}" for k, v in ERR.most_common(8)) or "无"))
-    print(f"Mapillary 请求失败 {STAT['mly_err']} 次；OCR {vis.ocr_n} 张、GLM {vis.glm_n} 次、GitHub Models {vis.gh_n} 次、Gemini {vis.n} 次（上限 {a.gemini_cap}）")
+    print(f"Mapillary 请求失败 {STAT['mly_err']} 次；OCR {vis.ocr_n} 张、GLM 成功读出 {vis.glm_ok} 张（其中看到停车格 {vis.glm_stalls}、收费机 {vis.glm_meter}）、GitHub Models {vis.gh_n} 次、Gemini {vis.n} 次（上限 {a.gemini_cap}）")
     return 0
 
 
